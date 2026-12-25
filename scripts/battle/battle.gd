@@ -6,6 +6,9 @@ extends RefCounted
 enum Hold { NONE, LOCK, FLOAT }  ## 技を出している間の動き: ふつうに動ける、操作できない、宙に浮く
 enum Hit { MISS, DONE, BOUNCED }  ## 当たりの結果: 当たらない、当たった、弾き返された
 
+const HITSTOP_LIGHT := 3  ## 手応えの仮調整。単位は60Hzのコマ
+const HITSTOP_HEAVY := 7
+
 class Shot:
 	var kind: StringName  ## arrow, fire, ice, orb（番人の弾）
 	var x: float
@@ -158,7 +161,7 @@ func wound(b: Fighter, damage: float, push: float, from: Fighter) -> void:
 		b.on_ground = false
 	tell(&"hurt", b.x, b.y, { damage = roundi(damage), body = b, heavy = heavy, dir = signf(push) })
 	var mine := b == me or from == me
-	feel(b.x, b.y, 0 if not mine else 8 if heavy else 2, 9.0 if heavy else 2.0)
+	feel(b.x, b.y, 0 if not mine else HITSTOP_HEAVY if heavy else HITSTOP_LIGHT, 8.0 if heavy else 2.5)
 	if alive and b.hp <= 0.0:
 		_on_down(b, from)
 

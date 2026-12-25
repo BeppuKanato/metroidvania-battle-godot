@@ -40,12 +40,12 @@ func setup(match_game: Match, h: Hud, e: Effects, c: FollowCamera, d: Discovery)
 	_start_round()
 
 
-func tick() -> void:
+func tick(frozen := false) -> void:
 	effects.tick()
 	for event in game.events:
 		_show(event)
 	game.events.clear()
-	_sync_fighters()
+	_sync_fighters(frozen)
 	_items.tick()
 	if not _in_hall and game.me.hp > 0.0:
 		_look_around()
@@ -89,7 +89,7 @@ func _enter_hall() -> void:
 
 # ---- 人と敵 ----
 
-func _sync_fighters() -> void:
+func _sync_fighters(frozen := false) -> void:
 	for b in game.bodies:
 		if not _fighters.has(b):
 			var view := FighterView.new()
@@ -105,13 +105,16 @@ func _sync_fighters() -> void:
 			_fighters.erase(b)
 			continue
 		view.visible = b.hp > 0.0 and (_in_hall and b.is_player() or not _in_hall and maze_view.is_lit(game.world.cell_at(b.x, b.y)))
-		var sound := view.tick()
+		var sound := view.tick(frozen)
 		if sound != &"" and view.visible:
 			effects.play(sound, _loudness(b.pos) * (1.0 if b == game.me else 0.3))
 			if b == game.me:
 				effects.puff(view.position + Vector2(0, 14))
-		if b.act == &"dash" and game.frame % 2 == 0 and view.visible:
-			effects.ghost(view.position, Color(FighterView.COLORS[b.id][1], 0.5))
+				if sound == &"land":
+					effects.landing(view.position + Vector2(0, 14), view.landing_speed)
+		var trail_step := 2 if b.act == &"dash" else 4
+		if not frozen and b.act in [&"dash", &"combo"] and game.frame % trail_step == 0 and view.visible:
+			effects.trail(view)
 
 
 ## 部屋が変わったら見えるようにする。宝の部屋なら演出を出す
@@ -180,6 +183,9 @@ func _show(e: Dictionary) -> void:
 			effects.ring(at, Color(1.2, 1.1, 0.9, 0.7), 60.0, 0.25)
 			effects.play(&"thud", loud)
 		&"hurt":
+			if _fighters.has(e.body):
+				(_fighters[e.body] as FighterView).impact(e.dir, e.heavy)
+			effects.impact(at - Vector2(e.dir * 7.0, 3), e.dir, e.heavy)
 			effects.words(at + Vector2(randf_range(-8, 8), -24), str(e.damage), Color(1.5, 0.9, 0.7) if e.body == game.me else Color(1.4, 1.3, 1.0), 26 if e.heavy else 17)
 			effects.sparks(at, e.dir, Color(2.2, 1.6, 0.9), 16 if e.heavy else 7)
 			effects.play(&"heavy" if e.heavy else &"hit", loud)

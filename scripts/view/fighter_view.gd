@@ -14,6 +14,9 @@ var _squash := 0.0  ## 着地で潰れ、跳ぶと伸びる
 var _run := 0.0
 var _was_ground := true
 var _was_fall := 0.0
+var _sprite: CharacterSprite
+var _recoil := Vector2.ZERO
+var landing_speed := 0.0
 
 
 func setup(b: Fighter, mine: bool) -> void:
@@ -23,20 +26,32 @@ func setup(b: Fighter, mine: bool) -> void:
 	_scarf.resize(7)
 	_scarf.fill(position)
 	z_index = 1 if mine else 0
+	if b.is_player() and CharacterSprite.supports(b.id):
+		_sprite = CharacterSprite.new()
+		_sprite.setup(b.id)
+		add_child(_sprite)
+		_sprite.advance(b, 0.0, true)
 	reset_physics_interpolation()
 
 
 ## 1コマ進める。戻り値は、出した音の名前（jump, land）
-func tick() -> StringName:
+func tick(frozen := false) -> StringName:
 	var goal := body.pos * Maze.PIXELS
 	var jumped := goal.distance_to(position) > Maze.PIXELS * 3.0
 	position = goal
 	if jumped: # 復活などで遠くへ移った
 		_scarf.fill(goal)
+		_recoil = Vector2.ZERO
 		reset_physics_interpolation()
+	landing_speed = 0.0
+	if frozen:
+		_sync_sprite(jumped, true)
+		queue_redraw()
+		return &""
 	var sound := &""
 	if body.on_ground and not _was_ground and _was_fall > 6.0:
 		_squash = -0.3
+		landing_speed = _was_fall
 		sound = &"land"
 	elif body.vy < -15.0 and _was_fall >= -15.0 and not body.crawling and body.act != &"hook":
 		_squash = 0.25
@@ -50,12 +65,32 @@ func tick() -> StringName:
 	for i in range(1, _scarf.size()):
 		var rest := _scarf[i] + Vector2(-body.face * 0.6, 0.5 + sin(Engine.get_physics_frames() * 0.13 + i) * 0.5)
 		_scarf[i] = _scarf[i - 1] + (rest - _scarf[i - 1]).limit_length(6.0)
+	_sync_sprite(jumped, false)
+	_recoil = _recoil.lerp(Vector2.ZERO, 0.24)
 	queue_redraw()
 	return sound
 
 
+## 表示だけを少し弾く。当たり判定や本体座標は動かさない。
+func impact(direction: float, heavy: bool) -> void:
+	_recoil = Vector2(direction * (3.5 if heavy else 1.8), -0.7)
+
+
+func _sync_sprite(reset: bool, frozen: bool) -> void:
+	if _sprite:
+		_sprite.advance(body, _squash, reset, frozen)
+		_sprite.position += _recoil
+		_sprite.rotation += _recoil.x * 0.025
+		_sprite.modulate = _tint(Color.WHITE)
+		_sprite.visible = not _is_blinking()
+
+
+func _is_blinking() -> bool:
+	return body.invincible > 0 and body.invincible % 6 < 2 and body.act != &"dash"
+
+
 func _draw() -> void:
-	if body.invincible > 0 and body.invincible % 6 < 2 and body.act != &"dash": # 無敵の間は点滅
+	if _is_blinking(): # 無敵の間は点滅
 		return
 	match body.kind:
 		Fighter.Kind.PLAYER: _draw_person()
@@ -75,6 +110,16 @@ func _tint(color: Color) -> Color:
 
 
 func _draw_person() -> void:
+	if _sprite:
+		if body.act == &"hook":
+			_draw_chain()
+		_draw_skill()
+		return
+	_draw_legacy_person()
+
+
+## 画像のない4人目は従来の描画を残す。
+func _draw_legacy_person() -> void:
 	var cloth := _tint(COLORS[body.id][0])
 	var scarf := _tint(COLORS[body.id][1])
 	if body.act == &"hook":
@@ -109,9 +154,14 @@ func _draw_skill() -> void:
 	match body.act:
 		&"hammer": _draw_hammer(t)
 		&"combo", &"slash":
-			var swing := sin(t * 0.8) * 1.1
+			var beat := t % 8 if body.act == &"combo" else t
+			var swing := lerpf(-1.25, 0.95, clampf((beat - 1.0) / 5.0, 0.0, 1.0))
+			if body.act == &"combo" and t % 16 >= 8:
+				swing = -swing
 			var blade := Vector2(cos(swing) * body.face, sin(swing))
-			draw_line(blade * 8.0, blade * 40.0, Color(1.4, 1.5, 1.6), 3.5)
+			draw_line(blade * 4.0, blade * 10.0, Color("9a704b"), 4.0)
+			draw_line(blade * 9.0, blade * 38.0, Color(1.2, 1.5, 1.7), 4.5)
+			draw_line(blade * 10.0, blade * 37.0, Color(1.8, 1.9, 1.8), 1.5)
 		&"bow":
 			var pull := clampf(t / 6.0, 0.0, 1.0) * 7.0 if t <= 6 else 0.0
 			draw_arc(front * 8.0, 15.0, -1.2 if body.face > 0 else PI - 1.2, 1.2 if body.face > 0 else PI + 1.2, 12, Color("c69a63"), 3.0)

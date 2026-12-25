@@ -6,6 +6,7 @@ extends Camera2D
 @export var look_ahead := 60.0  ## 向いている側を、少し広く映す
 @export var hall_zoom := 0.84
 @export var bar_space := 130.0  ## 画面の下の技の枠に、床が隠れないように空ける高さ
+@export_range(0.0, 1.5, 0.05) var impact_shake_scale := 0.85
 
 var _at := Vector2.ZERO
 var _ahead := 0.0
@@ -13,6 +14,7 @@ var _focus := Vector2.ZERO
 var _pull := 0.0
 var _tween: Tween
 var _fixed := false
+var _shake_clock := 0.0
 
 
 ## 迷宮の中で人を追い始める
@@ -61,7 +63,9 @@ func focus(target: Vector2, pull: float, size: float, seconds: float) -> void:
 
 
 func tick(at: Vector2, face: int, shaking: float) -> void:
-	offset = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shaking
+	_shake_clock += Mover.STEP
+	# 毎コマの乱数ジャンプではなく、短くまとまった振動にする。
+	offset = Vector2(sin(_shake_clock * 73.0), cos(_shake_clock * 57.0)) * minf(shaking, 10.0) * impact_shake_scale
 	if _fixed:
 		return
 	if at.distance_to(_at) > 1000.0: # 復活で遠くへ移った

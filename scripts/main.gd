@@ -125,7 +125,7 @@ func _physics_process(delta: float) -> void:
 	_want = &""
 	if not stopped: # 手応えで止まっている間に押したジャンプは、次のコマへ回す
 		_pressed = false
-	view.tick()
+	view.tick(stopped or game.stop > 0)
 	if game.phase == Match.Phase.SHOP or game.phase == Match.Phase.END:
 		_waited += delta
 		if _waited > SHOP_DELAY:

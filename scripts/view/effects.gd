@@ -49,7 +49,7 @@ func flash(at: Vector2, color: Color, reach: float, energy: float, seconds: floa
 
 
 func arc(at: Vector2, face: int, reach: float, flip: bool, color: Color) -> void:
-	var f := _flourish(Flourish.Shape.ARC, at, color, reach * Maze.PIXELS, 0.18)
+	var f := _flourish(Flourish.Shape.ARC, at, color, reach * Maze.PIXELS, 0.14)
 	f.face = face
 	f.flip = flip
 
@@ -60,6 +60,44 @@ func ring(at: Vector2, color: Color, reach: float, seconds := 0.35) -> void:
 
 func ghost(at: Vector2, color: Color) -> void:
 	_flourish(Flourish.Shape.GHOST, at, color, 0.0, 0.28)
+
+
+## 今のポーズそのものを短い残像にする。体への参照は残さない。
+func trail(view: FighterView) -> void:
+	var source := view.get_node_or_null("CharacterSprite") as AnimatedSprite2D
+	if source == null:
+		ghost(view.position, Color(0.6, 0.9, 1.0, 0.28))
+		return
+	var echo := Sprite2D.new()
+	echo.texture = source.sprite_frames.get_frame_texture(source.animation, source.frame)
+	echo.centered = source.centered
+	echo.offset = source.offset
+	echo.flip_h = source.flip_h
+	echo.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	echo.modulate = Color(0.8, 1.1, 1.25, 0.32)
+	echo.z_as_relative = false
+	echo.z_index = 0
+	add_child(echo)
+	echo.global_transform = source.global_transform
+	var tween := create_tween()
+	tween.tween_property(echo, "modulate:a", 0.0, 0.16)
+	tween.tween_callback(echo.queue_free)
+
+
+## 命中の瞬間だけ短く鋭い光。空振りでは呼ばない。
+func impact(at: Vector2, direction: float, heavy: bool) -> void:
+	var color := Color(2.0, 1.65, 0.95) if heavy else Color(1.6, 1.9, 2.0)
+	var f := _flourish(Flourish.Shape.IMPACT, at, color, 27.0 if heavy else 17.0, 0.15 if heavy else 0.10)
+	f.face = -1 if direction < 0 else 1
+	if heavy:
+		ring(at, Color(1.8, 1.5, 0.9, 0.45), 33.0, 0.18)
+		flash(at, Color("ffe0a0"), 1.6, 0.6, 0.08)
+
+
+func landing(at: Vector2, speed: float) -> void:
+	_flourish(Flourish.Shape.LANDING, at, Color(0.85, 0.95, 0.85, 0.5), 20.0 + minf(speed, 22.0) * 0.4, 0.22)
+	if speed > 12.0:
+		shake(minf(2.0, (speed - 10.0) * 0.16))
 
 
 func _flourish(shape: Flourish.Shape, at: Vector2, color: Color, reach: float, seconds: float) -> Flourish:

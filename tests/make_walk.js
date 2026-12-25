@@ -1,5 +1,5 @@
 // JavaScript版で、でたらめに操作した軌跡を書き出す。test_walk.gd が、Godot版で同じ操作をして比べる。
-// 使い方: node tests/make_walk.js ../metroidvania-dungeon-generator maps/map_1.json tests/walk.json
+// 使い方: node tests/make_walk.js ../metroidvania-dungeon-generator tests/walk_map.json tests/walk.json
 const path = require('path'), fs = require('fs'); const [, , source, mapFile, out] = process.argv, target = path.resolve(out);
 const map = JSON.parse(fs.readFileSync(mapFile)), root = path.resolve(source);
 const G = require(path.join(root, 'gen.js')); G.setWorld(true); const { step, newPlayer } = require(path.join(root, 'walk.js'));

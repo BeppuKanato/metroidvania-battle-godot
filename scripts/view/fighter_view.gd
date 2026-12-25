@@ -1,0 +1,205 @@
+class_name FighterView
+extends Node2D
+## 人と敵の見た目。体の状態（Fighter）を読んで描くだけで、動きは変えない。
+
+## 人ごとの [服, 首巻き]。自分、CPU1、CPU2、CPU3
+const COLORS := [[Color("f4f1e4"), Color("e8573a")], [Color("bfe3ee"), Color("2f7fb0")], [Color("f3d9a4"), Color("b9832a")], [Color("d9c8ef"), Color("7a55b5")]]
+const EYE := Color("20282b")
+
+var body: Fighter
+var is_me := false
+
+var _scarf := PackedVector2Array()
+var _squash := 0.0  ## 着地で潰れ、跳ぶと伸びる
+var _run := 0.0
+var _was_ground := true
+var _was_fall := 0.0
+
+
+func setup(b: Fighter, mine: bool) -> void:
+	body = b
+	is_me = mine
+	position = b.pos * Maze.PIXELS
+	_scarf.resize(7)
+	_scarf.fill(position)
+	z_index = 1 if mine else 0
+	reset_physics_interpolation()
+
+
+## 1コマ進める。戻り値は、出した音の名前（jump, land）
+func tick() -> StringName:
+	var goal := body.pos * Maze.PIXELS
+	var jumped := goal.distance_to(position) > Maze.PIXELS * 3.0
+	position = goal
+	if jumped: # 復活などで遠くへ移った
+		_scarf.fill(goal)
+		reset_physics_interpolation()
+	var sound := &""
+	if body.on_ground and not _was_ground and _was_fall > 6.0:
+		_squash = -0.3
+		sound = &"land"
+	elif body.vy < -15.0 and _was_fall >= -15.0 and not body.crawling and body.act != &"hook":
+		_squash = 0.25
+		sound = &"jump"
+	_was_ground = body.on_ground
+	_was_fall = body.vy
+	_squash = lerpf(_squash, 0.0, 0.18)
+	_run = _run + 0.32 if absf(body.vx) > 1.0 and body.on_ground else 0.0
+	# 首巻き。首の後ろから、前の点を追いかける
+	_scarf[0] = position + Vector2(-body.face * 3, -7)
+	for i in range(1, _scarf.size()):
+		var rest := _scarf[i] + Vector2(-body.face * 0.6, 0.5 + sin(Engine.get_physics_frames() * 0.13 + i) * 0.5)
+		_scarf[i] = _scarf[i - 1] + (rest - _scarf[i - 1]).limit_length(6.0)
+	queue_redraw()
+	return sound
+
+
+func _draw() -> void:
+	if body.invincible > 0 and body.invincible % 6 < 2 and body.act != &"dash": # 無敵の間は点滅
+		return
+	match body.kind:
+		Fighter.Kind.PLAYER: _draw_person()
+		Fighter.Kind.GUARD: _draw_guard()
+		Fighter.Kind.MOB: _draw_mob()
+	_draw_state()
+
+
+func _tint(color: Color) -> Color:
+	if body.hurt > 5:
+		return Color(2.2, 2.0, 1.9)
+	if body.frost > 0:
+		return color.lerp(Color(0.7, 1.3, 1.8), 0.65)
+	if body.burn > 0 and body.burn % 12 < 6:
+		return color.lerp(Color(1.8, 0.8, 0.4), 0.45)
+	return color
+
+
+func _draw_person() -> void:
+	var cloth := _tint(COLORS[body.id][0])
+	var scarf := _tint(COLORS[body.id][1])
+	if body.act == &"hook":
+		_draw_chain()
+	var tail := PackedVector2Array()
+	for p in _scarf:
+		tail.append(p - position)
+	draw_polyline(tail, scarf, 5.0)
+
+	var size := Vector2(1.0 - _squash * 0.6, 1.0 + _squash)
+	if body.act == &"dash":
+		size = Vector2(1.5, 0.65)
+	elif body.crawling:
+		size = Vector2(0.95, 0.75)
+	draw_set_transform(Vector2(0, 14.0 * (1.0 - size.y)), clampf(body.vx * 0.012, -0.12, 0.12), size)
+	var step := sin(_run) * 5.0
+	for foot: float in [step, -step]:
+		draw_line(Vector2(foot * 0.4, 6), Vector2(foot, 14), Color("6d5a4b"), 4.0)
+	draw_colored_polygon(PackedVector2Array([Vector2(-5, -7), Vector2(5, -7), Vector2(9, 9), Vector2(-9, 9)]), cloth)
+	draw_circle(Vector2(0, -10), 7.5, cloth)
+	for eye: float in [1.0, 5.0]:
+		draw_line(Vector2(body.face * eye, -12), Vector2(body.face * eye, -8.5), EYE, 2.0)
+	draw_line(Vector2(-5, -4), Vector2(5, -4), scarf, 4.0)
+	draw_set_transform(Vector2.ZERO)
+	_draw_skill()
+
+
+## 出している技に合わせた、手元の絵
+func _draw_skill() -> void:
+	var t := body.act_time
+	var front := Vector2(body.face, 0)
+	match body.act:
+		&"hammer": _draw_hammer(t)
+		&"combo", &"slash":
+			var swing := sin(t * 0.8) * 1.1
+			var blade := Vector2(cos(swing) * body.face, sin(swing))
+			draw_line(blade * 8.0, blade * 40.0, Color(1.4, 1.5, 1.6), 3.5)
+		&"bow":
+			var pull := clampf(t / 6.0, 0.0, 1.0) * 7.0 if t <= 6 else 0.0
+			draw_arc(front * 8.0, 15.0, -1.2 if body.face > 0 else PI - 1.2, 1.2 if body.face > 0 else PI + 1.2, 12, Color("c69a63"), 3.0)
+			draw_line(front * (8.0 - pull), front * 26.0, Color("f4e3b8"), 2.0)
+		&"fire", &"ice":
+			var glow := Color(2.4, 1.1, 0.4) if body.act == &"fire" else Color(0.9, 1.8, 2.4)
+			if t <= 10:
+				draw_circle(front * 16.0 + Vector2(0, -4), t * 0.9, glow)
+		&"counter":
+			if body.guard > 0:
+				draw_arc(Vector2.ZERO, 24.0, 0, TAU, 32, Color(1.4, 2.0, 2.4, 0.9), 4.0)
+			else:
+				draw_arc(Vector2.ZERO, 22.0, 0, TAU, 32, Color(0.7, 0.8, 0.9, 0.25), 2.0)
+
+
+func _draw_hammer(t: int) -> void:
+	var angle := lerpf(-0.6, -2.3, ease(t / 21.0, 0.4)) if t <= 21 else lerpf(-2.3, 0.35, minf(1.0, (t - 21) / 5.0)) # 0が正面、マイナスが上と後ろ
+	var along := Vector2(cos(angle) * body.face, sin(angle))
+	var across := along.orthogonal()
+	var head := along * 62.0
+	draw_line(Vector2.ZERO, head, Color("7b5a37"), 5.0)
+	draw_colored_polygon(PackedVector2Array([
+		head - along * 11 - across * 18, head + along * 11 - across * 18,
+		head + along * 11 + across * 18, head - along * 11 + across * 18]), Color("9aa6ab"))
+	if t > 22 and t < 31: # 振り抜いた跡
+		var arc := PackedVector2Array()
+		for i in 13:
+			var a := lerpf(-2.3, angle, i / 12.0)
+			arc.append(Vector2(cos(a) * body.face, sin(a)) * 66.0)
+		draw_polyline(arc, Color(1.3, 1.25, 1.1, 0.55), 12.0)
+
+
+func _draw_chain() -> void:
+	var end := body.hook_body.pos if body.hook_hold == &"body" and body.hook_body else body.hook_end
+	var tip := (end - body.pos) * Maze.PIXELS * minf(1.0, body.act_time / 7.0)
+	if tip.length() > 1.0:
+		draw_dashed_line(Vector2.ZERO, tip, Color("d9c27a"), 3.0, 6.0)
+	draw_circle(tip, 4.0, Color("ffe9a8"))
+
+
+## 番人。よろいの大きな体。攻撃の前は光って知らせる
+func _draw_guard() -> void:
+	var metal := _tint(Color("8b86a8"))
+	var ready := body.warn > 0
+	var lean := -6.0 if ready else 0.0
+	draw_colored_polygon(PackedVector2Array([Vector2(-10, -10), Vector2(10, -10), Vector2(13, 14), Vector2(-13, 14)]), metal.darkened(0.25))
+	draw_rect(Rect2(-13, -11, 26, 9), metal)
+	draw_circle(Vector2(0, -16), 8.0, metal)
+	draw_line(Vector2(body.face * -1, -16), Vector2(body.face * 7, -16), Color(2.4, 0.9, 0.5) if ready else Color("ffb06b"), 3.0)
+	if body.style == &"slash":
+		var hand := Vector2(body.face * (12 + lean), 0)
+		var tip := hand + Vector2(-body.face * 14, -34) if ready else hand + Vector2(body.face * 16, -22)
+		draw_line(hand, tip, Color(1.9, 1.5, 1.2) if ready else Color("b9c3c9"), 4.0)
+	else:
+		var staff := Vector2(body.face * 14, -18)
+		draw_line(Vector2(body.face * 12, 14), staff, Color("7b5a37"), 3.0)
+		draw_circle(staff + Vector2(0, -4), 5.0 + (34 - body.warn) * 0.16 if ready else 5.0, Color(2.4, 1.0, 0.7) if ready else Color("d88a6b"))
+	if body.holds != &"": # 倒すと落とす技が分かるように、腰に光らせる
+		draw_circle(Vector2(0, 4), 5.0, Color(Skills.color(body.holds)) * 1.4)
+
+
+## 弱い敵。床をはねる丸い体
+func _draw_mob() -> void:
+	var hop := absf(sin(Engine.get_physics_frames() * 0.12 + body.id)) * 4.0
+	var color := _tint(Color("9fb45a"))
+	draw_set_transform(Vector2(0, 14 - hop), 0.0, Vector2(1.0 + (4.0 - hop) * 0.03, 1.0))
+	var shape := PackedVector2Array()
+	for i in 13:
+		var a := PI + PI * i / 12.0
+		shape.append(Vector2(cos(a) * 12.0, sin(a) * 15.0))
+	draw_colored_polygon(shape, color)
+	for eye: float in [1.0, 6.0]:
+		draw_circle(Vector2(body.face * eye, -7), 2.0, EYE)
+	draw_set_transform(Vector2.ZERO)
+
+
+## 体力、名前、凍り、敵の予告
+func _draw_state() -> void:
+	if body.frost > 0:
+		draw_rect(Rect2(-14, -22, 28, 37), Color(0.7, 1.3, 1.9, 0.35))
+		draw_rect(Rect2(-14, -22, 28, 37), Color(1.2, 1.7, 2.0, 0.8), false, 2.0)
+	if body.warn > 0 or body.act == &"hammer" and body.act_time < 24 and not is_me:
+		draw_string(ThemeDB.fallback_font, Vector2(-4, -36), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(2.4, 1.2, 0.5))
+	if body.is_player() or body.hp < body.max_hp:
+		var part := body.hp / body.max_hp
+		draw_rect(Rect2(-18, -31, 36, 5), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(-17, -30, 34 * part, 3), Color("8fdc7a") if part > 0.35 else Color("ff8a5c"))
+	if body.is_player() and not is_me:
+		var font := ThemeDB.fallback_font
+		draw_string_outline(font, Vector2(-30, -36), body.name, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 4, Color(0, 0, 0, 0.8))
+		draw_string(font, Vector2(-30, -36), body.name, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, COLORS[body.id][0])

@@ -1,0 +1,40 @@
+class_name ResultScreen
+extends Screen
+## 試合の結果。
+
+signal again
+signal quit
+
+
+func open_result(game: Match) -> void:
+	clear()
+	var place := game.ranking.find(game.me)
+	add_text("優勝！" if place == 0 else "%d位。優勝は%s" % [place + 1, game.ranking[0].name], 36, GOLD if place == 0 else Color.WHITE)
+	var table := GridContainer.new()
+	table.columns = 5
+	table.add_theme_constant_override("h_separation", 26)
+	table.add_theme_constant_override("v_separation", 10)
+	body.add_child(table)
+	for head: String in ["順位", "名前", "得点", "倒した", "最後の技"]:
+		_cell(table, head, DIM)
+	for i in game.ranking.size():
+		var b := game.ranking[i]
+		var color := GOLD if b == game.me else Color.WHITE
+		var names := "、".join(b.skills().map(func(s: StringName) -> String: return Skills.title(s, b.star(s))))
+		for text: String in [str(i + 1), b.name, str(b.points), str(b.kills), names if names else "なし"]:
+			_cell(table, text, color)
+	var first := add_button("もう一度（新しい迷宮で）", _choose.bind(again), true)
+	add_button("設定に戻る", _choose.bind(quit))
+	open(first)
+
+
+func _choose(what: Signal) -> void:
+	hide()
+	what.emit()
+
+
+static func _cell(table: GridContainer, text: String, color: Color) -> void:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_color_override("font_color", color)
+	table.add_child(label)

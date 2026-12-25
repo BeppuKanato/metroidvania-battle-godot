@@ -1,69 +1,103 @@
 extends Node2D
-## 試作の本体。1コマの流れ（操作を読む → 動かす → 触れたものを調べる → 映す）だけを受け持つ。
+## ゲーム全体の進行。始める前の画面 → 試合 → 店 → … → 結果。
+## 試合のルールは battle フォルダ、見た目は view フォルダ、画面の文字は ui フォルダにある。
 
-@export_file("*.json") var map_file := "res://maps/map_1.json"
+const SHOP_DELAY := 1.4  ## 乱闘が終わってから店を出すまでの秒数。連打で間違って買わないための間
 
-var maze: Maze
-var treasures: Array[Treasure] = []
-var coins := 0
-var record := {}  ## 検査用。ここに操作を入れると、ボタンの代わりに使う
+var game: Match
+var view: MatchView
+var options := {}
+var record := {}         ## 検査用。ここに操作を入れると、ボタンの代わりに使う
 
-var _room := -1
-var _want := &""  ## 止まっている間に押された技を覚えておく
+var _want := &""
 var _pressed := false
+var _waited := 0.0
 
-@onready var view: MazeView = $MazeView
-@onready var player: Player = $Player
 @onready var effects: Effects = $Effects
 @onready var camera: FollowCamera = $Camera
 @onready var discovery: Discovery = $Discovery
 @onready var hud: Hud = $Hud
+@onready var maker: MapMaker = $MapMaker
+@onready var lobby := Lobby.new()
+@onready var shop := ShopScreen.new()
+@onready var result := ResultScreen.new()
+@onready var pause := PauseScreen.new()
 
 
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color("050b0d"))
-	maze = Maze.load_file(map_file)
-	view.setup(maze)
-	for data: Dictionary in maze.treasures:
-		var t := Treasure.new()
-		t.setup(data)
-		$Treasures.add_child(t)
-		treasures.append(t)
-	player.setup(maze, Vector2(maze.start) + Vector2(0.5, 0.55))
-	var lamp := Lights.make(Color("ffe6c4"), 9.0, 0.7)
-	player.add_child(lamp)
-	camera.setup(player.position, Rect2(Vector2.ZERO, Vector2(maze.width, maze.height) * Maze.PIXELS))
-	hud.setup(view, treasures, player)
 	discovery.setup(effects, camera, hud, $Darkness)
-	player.hammer_hit.connect(_on_hammer_hit)
-	player.did.connect(_on_player_did)
-	_enter_room()
+	for screen: Screen in [lobby, shop, result, pause]:
+		$Screens.add_child(screen)
+	lobby.started.connect(start)
+	shop.left_shop.connect(func() -> void: game.next_round())
+	shop.bought.connect(func() -> void: effects.play(&"buy"))
+	result.again.connect(func() -> void: start(options))
+	result.quit.connect(_close_match)
+	pause.quit.connect(_close_match)
+	hud.hide()
+	lobby.open_lobby()
 
+
+func start(chosen: Dictionary) -> void:
+	options = chosen
+	for screen: Screen in $Screens.get_children(): # 開いたままだと、ボタンの入力を取られる
+		screen.hide()
+	_drop_match()
+	var maze := maker.take()
+	game = Match.create(maze, options.merged({ seed = randi() }))
+	view = MatchView.new()
+	add_child(view)
+	move_child(view, effects.get_index()) # 効果は、人や部屋より手前に描く
+	view.setup(game, hud, effects, camera, discovery)
+	game.events.clear()
+	_waited = 0.0
+	hud.show()
+
+
+func _drop_match() -> void:
+	if view:
+		view.queue_free()
+		view = null
+	if game:
+		game.dispose()
+		game = null
+
+
+func _close_match() -> void:
+	_drop_match()
+	hud.hide()
+	lobby.open_lobby()
+
+
+func _is_playing() -> bool:
+	return game != null and not pause.visible and not shop.visible and not result.visible
+
+
+# ---- 操作 ----
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not _is_playing():
+		return
 	if event.is_action_pressed(&"jump"):
 		_pressed = true
-	for skill: StringName in [&"hammer", &"hook", &"dash"]:
-		if event.is_action_pressed(skill):
-			_want = skill
+	for i in 7: # 近接、魔法2つ、投擲2つ、鎖、ステップ
+		var action := Buttons.ACTIONS[i]
+		if event.is_action_pressed(action):
+			_want = Skills.SLOTS[i] if i < Skills.SLOTS.size() else action
 	if event.is_action_pressed(&"map"):
 		hud.toggle_map()
+	if event.is_action_pressed(&"pause"):
+		pause.open_pause()
 
 
-func _physics_process(_delta: float) -> void:
-	var frozen := effects.tick()
-	camera.tick(player, effects.shaking)
-	if frozen:
-		return
-	player.tick(_read_keys(), _want)
-	_want = &""
-	_pressed = false
-	_enter_room()
-	_touch()
+func _input(event: InputEvent) -> void:
+	Buttons.notice(event)
 
 
 func _read_keys() -> Mover.Keys:
 	var k := Mover.Keys.new()
+	k.skill = _want
 	if not record.is_empty():
 		k.dir = record.get("dir", 0)
 		k.jump = record.get("jump", false)
@@ -74,54 +108,29 @@ func _read_keys() -> Mover.Keys:
 	k.dir = int(signf(Input.get_axis(&"left", &"right")))
 	k.down = Input.is_action_pressed(&"down")
 	# つたと細い道では、上でも登れる
-	var at := Vector2i(player.mover.pos.floor())
-	var climbs := player.mover.crawling or maze.tile(at.x, at.y) == Maze.Tile.VINE
+	var me := game.me
+	var climbs := me.crawling or game.maze.tile[game.maze.cell_at(me.x, me.y)] == Maze.Tile.VINE
 	k.jump = Input.is_action_pressed(&"jump") or climbs and Input.is_action_pressed(&"up")
 	k.pressed = _pressed
 	return k
 
 
-## 部屋が変わったら見えるようにする。宝の部屋なら演出を出す
-func _enter_room() -> void:
-	var at := Vector2i(player.mover.pos.floor())
-	var room := maze.room_at(at.x, at.y)
-	if room == _room or room < 0:
+# ---- 1コマ ----
+
+func _physics_process(delta: float) -> void:
+	if not _is_playing():
 		return
-	_room = room
-	view.reveal(room)
-	for t in treasures:
-		if t.room == room and not t.found:
-			discovery.found(t)
-
-
-## 宝箱、細い道、開かない扉
-func _touch() -> void:
-	var at := player.mover.pos
-	for t in treasures:
-		if t.found and not t.taken and t.at.distance_to(at) < 1.3:
-			discovery.taken(t)
-			coins += t.coins
-			hud.coins(coins, treasures.filter(func(q: Treasure) -> bool: return q.taken).size(), treasures.size())
-	var hint := ""
-	for passage in view.passage_views:
-		passage.explore(at)
-		if passage.passage.kind == "sealed" and passage.near(at, 4.0):
-			hint = "この試作では開かない"
-	hud.hint(hint)
-
-
-func _on_hammer_hit(area: Rect2) -> void:
-	var walls := view.cracks_in(area)
-	for wall in walls:
-		wall.open()
-		discovery.wall_broken(wall)
-	if walls.is_empty():
-		effects.shake(5.0)
-		effects.play(&"thud")
-	effects.puff(player.position + Vector2(player.face * 58, 12))
-
-
-func _on_player_did(what: StringName) -> void:
-	effects.play(what)
-	if what == &"land" or what == &"jump":
-		effects.puff(player.position + Vector2(0, 14))
+	var stopped := game.stop > 0
+	game.tick(_read_keys())
+	_want = &""
+	if not stopped: # 手応えで止まっている間に押したジャンプは、次のコマへ回す
+		_pressed = false
+	view.tick()
+	if game.phase == Match.Phase.SHOP or game.phase == Match.Phase.END:
+		_waited += delta
+		if _waited > SHOP_DELAY:
+			_waited = 0.0
+			if game.phase == Match.Phase.SHOP:
+				shop.open_shop(game)
+			else:
+				result.open_result(game)

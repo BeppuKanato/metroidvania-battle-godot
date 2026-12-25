@@ -1,0 +1,238 @@
+class_name MatchView
+extends Node2D
+## 試合を画面に映す係。毎コマ、試合（Match）の状態と、起きたこと（events）を読んで、絵と音にする。
+## 試合の中身は変えない。
+
+var game: Match
+var maze_view: MazeView
+var hall_view: MazeView
+var hud: Hud
+var effects: Effects
+var camera: FollowCamera
+var discovery: Discovery
+
+var _items := ItemsView.new()
+var _fighters := {}   ## Fighter → FighterView
+var _chests := {}     ## 宝箱の部屋 → ChestView
+var _room := -1
+var _in_hall := false
+
+
+func setup(match_game: Match, h: Hud, e: Effects, c: FollowCamera, d: Discovery) -> void:
+	game = match_game
+	hud = h
+	effects = e
+	camera = c
+	discovery = d
+	maze_view = MazeView.new()
+	add_child(maze_view)
+	maze_view.setup(game.world)
+	hall_view = MazeView.new()
+	hall_view.visible = false
+	add_child(hall_view)
+	hall_view.setup(game.hall)
+	hall_view.reveal(0, 0.01)
+	add_child(_items)
+	_items.game = game
+	_items.maze_view = maze_view
+	_items.z_index = 2
+	hud.setup(game, maze_view)
+	_start_round()
+
+
+func tick() -> void:
+	effects.tick()
+	for event in game.events:
+		_show(event)
+	game.events.clear()
+	_sync_fighters()
+	_items.tick()
+	if not _in_hall and game.me.hp > 0.0:
+		_look_around()
+	camera.tick(game.me.pos * Maze.PIXELS, game.me.face, effects.shaking)
+	hud.tick()
+
+
+# ---- 場面の切り替え ----
+
+func _start_round() -> void:
+	_in_hall = false
+	maze_view.visible = true
+	hall_view.visible = false
+	_room = -1
+	for view in maze_view.passage_views:
+		view.barred = false
+		for g in game.all_gates:
+			if is_same(g.passage, view.passage):
+				view.gate = g
+				view.barred = g.round > game.round_now
+		view.refresh()
+	for c in game.chests:
+		if not _chests.has(c.room):
+			var view := ChestView.new()
+			view.setup(c)
+			maze_view.add_child(view)
+			_chests[c.room] = view
+	camera.follow(game.me.pos * Maze.PIXELS, game.world)
+	hud.title("第%dラウンド" % game.round_now if game.rounds > 1 else "探索開始", 1.2)
+	effects.play(&"gong")
+
+
+func _enter_hall() -> void:
+	_in_hall = true
+	maze_view.visible = false
+	hall_view.visible = true
+	camera.hold(game.hall.room_middle(0) * Maze.PIXELS + Vector2(0, 46)) # 床が技の枠より上に来る高さ
+	hud.title("乱闘", 1.6)
+	effects.play(&"gong")
+
+
+# ---- 人と敵 ----
+
+func _sync_fighters() -> void:
+	for b in game.bodies:
+		if not _fighters.has(b):
+			var view := FighterView.new()
+			add_child(view)
+			view.setup(b, b == game.me)
+			if b == game.me:
+				view.add_child(Lights.make(Color("ffe6c4"), 9.0, 0.7))
+			_fighters[b] = view
+	for b: Fighter in _fighters.keys():
+		var view: FighterView = _fighters[b]
+		if b.hp <= 0.0 and not b.is_player():
+			view.queue_free()
+			_fighters.erase(b)
+			continue
+		view.visible = b.hp > 0.0 and (_in_hall and b.is_player() or not _in_hall and maze_view.is_lit(game.world.cell_at(b.x, b.y)))
+		var sound := view.tick()
+		if sound != &"" and view.visible:
+			effects.play(sound, _loudness(b.pos) * (1.0 if b == game.me else 0.3))
+			if b == game.me:
+				effects.puff(view.position + Vector2(0, 14))
+		if b.act == &"dash" and game.frame % 2 == 0 and view.visible:
+			effects.ghost(view.position, Color(FighterView.COLORS[b.id][1], 0.5))
+
+
+## 部屋が変わったら見えるようにする。宝の部屋なら演出を出す
+func _look_around() -> void:
+	var me := game.me
+	var cell := game.world.cell_at(me.x, me.y)
+	for view in maze_view.passage_views:
+		view.explore(me.pos, me.crawling)
+	var room := game.world.room[cell]
+	if room == _room or room < 0:
+		return
+	_room = room
+	maze_view.reveal(room)
+	if _chests.has(room):
+		var view: ChestView = _chests[room]
+		if not view.shining and not view.chest.taken:
+			discovery.found(view)
+		elif not view.visible: # ほかの人が先に開けていた
+			view.visible = true
+			view.open(false)
+			hud.title("先を越された…", 1.0)
+
+
+# ---- 起きたことを、絵と音にする ----
+
+func _loudness(at: Vector2) -> float:
+	return clampf(1.4 - at.distance_to(game.me.pos) / 18.0, 0.0, 1.0)
+
+
+func _show(e: Dictionary) -> void:
+	var at := Vector2(e.x, e.y) * Maze.PIXELS
+	match e.what: # どこにいても伝えるもの
+		&"news":
+			hud.news(e.text)
+			return
+		&"round":
+			_start_round()
+			return
+		&"hall":
+			_enter_hall()
+			return
+		&"fight":
+			hud.title("始め", 0.4)
+			effects.play(&"gong")
+			return
+		&"over":
+			effects.play(&"over")
+			return
+		&"shake":
+			effects.shake(e.power)
+			return
+	var loud := _loudness(Vector2(e.x, e.y))
+	if loud <= 0.0 or not _in_hall and not maze_view.is_lit(game.world.cell_at(e.x, e.y)):
+		if e.what == &"chest" and _chests.has(e.chest.room): # 見えていない所で開けられた
+			_chests[e.chest.room].open(false)
+		elif e.what == &"open" and e.gate.has("passage"):
+			_refresh_gate(e.gate)
+		return
+	match e.what:
+		&"use": _show_use(e, loud)
+		&"arc":
+			effects.arc(at + Vector2(0, -2), e.face, e.reach, e.get("flip", false), Color(1.6, 1.0, 0.7) if e.body.is_player() == false else Color(1.5, 1.5, 1.4))
+			effects.play(&"slash", loud)
+		&"slam":
+			effects.puff(at)
+			effects.ring(at, Color(1.2, 1.1, 0.9, 0.7), 60.0, 0.25)
+			effects.play(&"thud", loud)
+		&"hurt":
+			effects.words(at + Vector2(randf_range(-8, 8), -24), str(e.damage), Color(1.5, 0.9, 0.7) if e.body == game.me else Color(1.4, 1.3, 1.0), 26 if e.heavy else 17)
+			effects.sparks(at, e.dir, Color(2.2, 1.6, 0.9), 16 if e.heavy else 7)
+			effects.play(&"heavy" if e.heavy else &"hit", loud)
+		&"burn": effects.words(at + Vector2(0, -24), str(e.damage), Color(2.2, 1.0, 0.5), 15)
+		&"freeze":
+			effects.dust(at, Color(1.0, 1.8, 2.4), 16, 90.0)
+			effects.play(&"freeze", loud)
+		&"bounce":
+			effects.ring(at, Color(1.6, 2.2, 2.6), 90.0 if e.rank == 0 else 60.0, 0.4)
+			effects.flash(at, Color("bfeaff"), 8.0, 2.0 if e.rank == 0 else 1.0, 0.3)
+			effects.words(at + Vector2(0, -40), ["パーフェクト", "グレート", "グッド"][e.rank], Color(1.4, 1.9, 2.2), 30 if e.rank == 0 else 22)
+			effects.play(&"perfect" if e.rank == 0 else &"bounce", loud)
+		&"spark": effects.sparks(at, 0.0, Color(2.2, 1.1, 0.5) if e.kind == &"fire" else Color(1.1, 1.8, 2.2) if e.kind == &"ice" else Color(1.4, 1.3, 1.0), 8)
+		&"boom":
+			effects.flash(at, Color("ffb066"), 10.0, 2.6, 0.5)
+			effects.ring(at, Color(2.4, 1.6, 0.8), 3.0 * Maze.PIXELS, 0.35)
+			effects.sparks(at, 0.0, Color(2.4, 1.3, 0.5), 30)
+			effects.play(&"boom", loud)
+		&"open":
+			if e.gate.has("passage"):
+				_refresh_gate(e.gate)
+				discovery.gate_opened(e.gate, game.world)
+		&"coin":
+			effects.sparks(at, 0.0, Color(2.0, 1.6, 0.7), 5)
+			if e.body == game.me:
+				effects.words(at + Vector2(0, -20), "+%d" % e.value, Color(1.7, 1.4, 0.6), 16)
+				effects.play(&"coin")
+		&"chest":
+			if e.body == game.me:
+				discovery.chest_opened(_chests[e.chest.room], e.value)
+			else:
+				_chests[e.chest.room].open(false)
+		&"orb":
+			if e.body == game.me:
+				discovery.skill_got(at, e.skill, e.star)
+			else:
+				effects.ring(at, Skills.color(e.skill), 40.0)
+		&"steal":
+			effects.dust((e.from as Fighter).pos * Maze.PIXELS, Color(2.2, 1.0, 1.6), 40, 200.0)
+			effects.play(&"steal")
+		&"down":
+			effects.rubble(at, FighterView.COLORS[e.body.id][0] if e.body.is_player() else Color("8b86a8"))
+			effects.ring(at, Color(1.8, 1.4, 1.0), 70.0)
+			effects.play(&"down" if e.body.is_player() else &"pop", loud)
+
+
+func _show_use(e: Dictionary, loud: float) -> void:
+	var sounds := { &"hammer": &"swing", &"fire": &"fire", &"ice": &"ice", &"orb": &"fire", &"bow": &"bow", &"bomb": &"throw", &"counter": &"guard", &"hook": &"hook", &"dash": &"dash" }
+	if sounds.has(e.skill):
+		effects.play(sounds[e.skill], loud * (1.0 if e.body == game.me else 0.6))
+
+
+func _refresh_gate(gate: Dictionary) -> void:
+	for view in maze_view.passage_views:
+		if is_same(view.passage, gate.passage):
+			view.refresh()

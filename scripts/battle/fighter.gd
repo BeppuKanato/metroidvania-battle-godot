@@ -1,8 +1,8 @@
 class_name Fighter
 extends Mover
-## 戦う体。自分、CPU、番人、弱い敵のどれもこれ。動きは Mover、技の処理は Battle がする。
+## 戦う体。自分、CPU、中ボス、弱い敵のどれもこれ。動きは Mover、技の処理は Battle がする。
 
-enum Kind { PLAYER, GUARD, MOB }  ## 人（自分とCPU）、番人、弱い敵
+enum Kind { PLAYER, BOSS, MOB }  ## 人（自分とCPU）、中ボス、弱い敵
 
 var kind := Kind.PLAYER
 var id := 0
@@ -44,6 +44,7 @@ var coins := 0
 var points := 0
 var gain := 0            ## 直前の乱闘で得た点
 var levels := { hp = 0, attack = 0, speed = 0 }  ## 店で買った回数
+var shards := { hp = 0, attack = 0, speed = 0 }  ## 拾ったかけら。拾った瞬間に強くなる
 var fast := Mover.RUN
 var kills := 0
 var roads := 0
@@ -54,15 +55,41 @@ var on_orb: Dictionary = {}  ## 入れ替えられる玉に触れている
 var mind := Cpu.Mind.new()
 
 # 敵だけ
-var style := &""         ## slash=斬る番人 shoot=撃つ番人 walk=歩くだけ
-var holds := &""         ## 倒すと落とす技
 var home := -1           ## 持ち場の部屋
-var plan := 60           ## 次に攻撃するまで
-var warn := 0            ## 攻撃の予告
+var warn := 0            ## 攻撃が出るまでの残りコマ（予告）
+var boss: Boss.State     ## 中ボスだけ
+var half_w := Mover.HALF_W          ## 当たる大きさ。横は半分の幅
+var tall := Mover.HALF_H * 2.0
 
 
 func is_player() -> bool:
 	return kind == Kind.PLAYER
+
+
+func is_big() -> bool:
+	return boss != null
+
+
+## 攻撃が当たる四角
+func box() -> Rect2:
+	return Rect2(x - half_w, y + Mover.HALF_H - tall, half_w * 2.0, tall)
+
+
+## 狙う場所。体の真ん中
+func core() -> Vector2:
+	return Vector2(x, y + Mover.HALF_H - tall / 2.0)
+
+
+## その点から reach マス以内にいるか
+func is_near(at: Vector2, reach: float) -> bool:
+	if is_big():
+		return box().grow(reach - Mover.HALF_W).has_point(at)
+	return pos.distance_to(at) < reach
+
+
+## 与えるダメージの倍率（店と、かけら）
+func attack_rate() -> float:
+	return 1.0 + 0.1 * levels.attack + 0.05 * shards.attack
 
 
 func skills() -> Array[StringName]:

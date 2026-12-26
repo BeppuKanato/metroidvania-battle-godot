@@ -16,6 +16,7 @@ var _fighters := {}   ## Fighter → FighterView
 var _chests := {}     ## 宝箱の部屋 → ChestView
 var _room := -1
 var _in_hall := false
+var _met := {}        ## 名乗りを見た中ボスの部屋
 
 
 func setup(match_game: Match, h: Hud, e: Effects, c: FollowCamera, d: Discovery) -> void:
@@ -128,6 +129,12 @@ func _look_around() -> void:
 		return
 	_room = room
 	maze_view.reveal(room)
+	for b in game.mobs:
+		if b.is_big() and b.home == room and not _met.has(room): # 名乗り
+			_met[room] = true
+			hud.title(b.name, 1.4)
+			effects.play(&"boss")
+			effects.shake(6.0)
 	if _chests.has(room):
 		var view: ChestView = _chests[room]
 		if not view.shining and not view.chest.taken:
@@ -165,6 +172,15 @@ func _show(e: Dictionary) -> void:
 			return
 		&"shake":
 			effects.shake(e.power)
+			return
+		&"stomp": # 姿が見えなくても、隣の部屋から足音と揺れが伝わる
+			var near := clampf(1.0 - Vector2(e.x, e.y).distance_to(game.me.pos) / 26.0, 0.0, 1.0)
+			if near > 0.0 and not _in_hall:
+				effects.play(&"stomp", near)
+				effects.shake(1.0 + near * 2.2)
+			return
+		&"boss_down":
+			_praise_boss(e, at)
 			return
 	var loud := _loudness(Vector2(e.x, e.y))
 	if loud <= 0.0 or not _in_hall and not maze_view.is_lit(game.world.cell_at(e.x, e.y)):
@@ -250,11 +266,37 @@ func _show(e: Dictionary) -> void:
 				discovery.skill_got(at, e.skill, e.star)
 			else:
 				effects.ring(at, Skills.color(e.skill), 40.0)
+		&"boss_ready": effects.play(&"growl", loud)
+		&"angry":
+			effects.ring(at, Color(2.6, 0.8, 0.4), 150.0, 0.5)
+			effects.dust(at, Color(2.4, 0.8, 0.4), 40, 240.0)
+			effects.words(at + Vector2(0, -60), "怒り", Color(2.4, 0.8, 0.5), 30)
+			effects.play(&"boss", loud)
+		&"quake":
+			effects.ring(at, Color(1.6, 1.4, 0.9, 0.8), 110.0, 0.3)
+			for x: float in [-60.0, 0.0, 60.0]:
+				effects.rubble(at + Vector2(x, 0))
+			effects.play(&"break", loud)
+		&"crash":
+			effects.rubble(at)
+			effects.rubble(at + Vector2(0, -30))
+			effects.play(&"boom", loud)
+		&"shard":
+			effects.ring(at, ItemsView.SHARD_COLORS[e.stat] * 1.4, 55.0, 0.35)
+			if e.body == game.me:
+				effects.words(at + Vector2(0, -34), "%sアップ" % Match.SHARD_NAMES[e.stat], ItemsView.SHARD_COLORS[e.stat] * 1.4, 24)
+				effects.dust(at, ItemsView.SHARD_COLORS[e.stat] * 1.4, 18, 120.0)
+				effects.play(&"shard")
 		&"steal":
+			if e.from == game.me: # 人を倒したのは大きな手柄
+				hud.praise("%sを倒した！" % e.body.name, "%s を奪った" % "・".join(e.names) if e.names else "", Color(1.6, 1.0, 0.9))
+				effects.slow(0.35)
 			effects.dust((e.from as Fighter).pos * Maze.PIXELS, Color(2.2, 1.0, 1.6), 40, 200.0)
 			effects.play(&"steal")
 		&"down":
-			effects.rubble(at, FighterView.COLORS[e.body.id][0] if e.body.is_player() else Color("8b86a8"))
+			if e.body.is_big():
+				return
+			effects.rubble(at, FighterView.COLORS[e.body.id][0] if e.body.is_player() else Color("9fb45a"))
 			effects.ring(at, Color(1.8, 1.4, 1.0), 70.0)
 			effects.play(&"down" if e.body.is_player() else &"pop", loud)
 
@@ -269,3 +311,22 @@ func _refresh_gate(gate: Dictionary) -> void:
 	for view in maze_view.passage_views:
 		if is_same(view.passage, gate.passage):
 			view.refresh()
+
+
+## 中ボスを倒した瞬間。とどめを刺したのが自分なら、時間をゆっくりにしてたたえる
+func _praise_boss(e: Dictionary, at: Vector2) -> void:
+	if not maze_view.is_lit(game.world.cell_at(e.x, e.y)):
+		return
+	var color: Color = Boss.KINDS[e.body.boss.kind].glow
+	for i in 3:
+		effects.ring(at, color, 90.0 + i * 70.0, 0.5 + i * 0.2)
+	for x: float in [-24.0, 0.0, 24.0]:
+		effects.rubble(at + Vector2(x, 0), Boss.KINDS[e.body.boss.kind].color)
+	effects.dust(at, color, 90, 320.0)
+	effects.flash(at, Color("ffe0a0"), 14.0, 3.0, 1.0)
+	effects.shake(14.0)
+	effects.play(&"boom", _loudness(Vector2(e.x, e.y)))
+	if e.from == game.me:
+		effects.play(&"over")
+		hud.praise("%sを倒した！" % e.body.name, "★★の技とかけらが出た", Color(1.6, 1.35, 0.7))
+		effects.slow(0.7, 0.22)

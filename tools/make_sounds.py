@@ -68,3 +68,9 @@ save("gravity", sweep(1.0, 60, 190) * np.sin(np.pi * time(1.0)) + sweep(1.0, 90,
 save("glass", fade(notes(.5, [(0, 2489, .7), (.03, 3322, .6), (.07, 2794, .5)]) + hiss(.5, 3) * .5, 9), .4)
 save("set", fade(sweep(.1, 700, 300) + hiss(.1, 6) * .5, 34), .3)
 save("snap", fade(hiss(.16, 3) + sweep(.16, 1400, 200), 24), .55)
+
+# 中ボスとかけら
+save("stomp", fade(sweep(.35, 80, 34) * 1.3 + hiss(.35, 60) * .6, 11), .7)
+save("growl", fade(sweep(.6, 130, 70) * (1 + .6 * np.sin(2 * np.pi * 27 * time(.6))) + hiss(.6, 30) * .4, 4), .5)
+save("boss", fade(sweep(1.6, 95, 48) * (1 + .5 * np.sin(2 * np.pi * 19 * time(1.6))) + hiss(1.6, 25) * .5, 2.2) + bell(1.6, 73.4, 1.6) * .8, .9)
+save("shard", notes(1.0, [(0, 783.99, .8), (.06, 1174.66, .9), (.12, 1567.98, 1), (.18, 2349.32, .7)]), .5)

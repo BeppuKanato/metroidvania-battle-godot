@@ -43,6 +43,11 @@ func _draw() -> void:
 	for c in _game.chests:
 		if _view.is_seen(c.room):
 			draw_circle(Vector2(c.x, c.y), 3.0, Color("6b6b5a") if c.taken else Color("ffe08a"))
+	for b in _game.mobs: # 見つけた中ボスは、居場所が残る
+		if b.is_big() and _view.is_seen(b.home):
+			var at := maze.room_middle(b.home)
+			var half := 4.5 if not large else 3.2
+			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -half), at + Vector2(half, 0), at + Vector2(0, half), at + Vector2(-half, 0)]), Color("e0523a"))
 	var here := maze.room[maze.cell_at(_game.me.x, _game.me.y)]
 	for b in _game.players:
 		var near := here >= 0 and maze.room[maze.cell_at(b.x, b.y)] == here

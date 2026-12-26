@@ -18,10 +18,10 @@ static func skill_price(level: int) -> int:
 	return 30 + 20 * level  # 30, 50, 70
 
 
-## 買った回数を、実際の強さに反映する（攻撃は battle.gd の wound が計算する）
+## 買った回数を、実際の強さに反映する（攻撃は fighter.gd の attack_rate が計算する）
 static func apply(b: Fighter) -> void:
-	b.max_hp = 100.0 + 15.0 * b.levels.hp
-	b.fast = Mover.RUN * (1.0 + 0.06 * b.levels.speed)
+	b.max_hp = 100.0 + 15.0 * b.levels.hp + 8.0 * b.shards.hp
+	b.fast = Mover.RUN * minf(1.5, 1.0 + 0.06 * b.levels.speed + 0.03 * b.shards.speed)
 
 
 ## 店に並ぶもの。{ key, name, text, level, most, price, can }

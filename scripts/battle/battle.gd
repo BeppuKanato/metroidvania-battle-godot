@@ -10,7 +10,7 @@ const HITSTOP_LIGHT := 3  ## 手応えの仮調整。単位は60Hzのコマ
 const HITSTOP_HEAVY := 7
 
 class Shot:
-	var kind: StringName  ## arrow, fire, ice, orb（番人の弾）
+	var kind: StringName  ## arrow, fire, ice, orb（中ボスの弾）, wave（地面を走る衝撃波）…
 	var x: float
 	var y: float
 	var vx: float
@@ -107,9 +107,9 @@ func aim(b: Fighter, reach: float, gate_kind := &"") -> Dictionary:
 	var least := reach
 	for o in bodies:
 		var d := b.distance_to(o)
-		if are_enemies(b, o) and d < least and _in_front(b, o.pos) and maze.sees(b.pos, o.pos):
+		if are_enemies(b, o) and d < least and _in_front(b, o.core()) and maze.sees(b.pos, o.core()):
 			least = d
-			best = { body = o, to = o.pos }
+			best = { body = o, to = o.core() }
 	if gate_kind != &"" and b.is_player():
 		for g in gates:
 			var to := Vector2(g.x, g.y)
@@ -169,16 +169,20 @@ func wound(b: Fighter, damage: float, push: float, from: Fighter) -> void:
 	var alive := b.hp > 0.0
 	b.calm = 0
 	if from:
-		damage *= 1.0 + 0.1 * from.levels.attack # 店で上げた攻撃
+		damage *= from.attack_rate()
+	if b.is_big() and b.boss.tired: # 隙のある間は、よく効く
+		damage *= 1.3
 	var heavy := damage >= 20.0
 	b.hp = maxf(0.0, b.hp - damage)
 	b.hurt = 10
-	if heavy or not _is_steady(b):
+	if not b.is_big() and (heavy or not _is_steady(b)): # 中ボスはひるまない
 		b.push = push
 		b.stun = maxi(b.stun, 24 if heavy else 10)
-	if heavy:
+	if heavy and not b.is_big():
 		b.vy = -11.0
 		b.on_ground = false
+	if from and from.is_big(): # 中ボスの攻撃で、続けて何度も当たって動けなくならないように
+		b.invincible = maxi(b.invincible, 32)
 	tell(&"hurt", b.x, b.y, { damage = roundi(damage), body = b, heavy = heavy, dir = signf(push) })
 	var mine := b == me or from == me
 	feel(b.x, b.y, 0 if not mine else HITSTOP_HEAVY if heavy else HITSTOP_LIGHT, 8.0 if heavy else 2.5)
@@ -204,7 +208,7 @@ func strike_area(b: Fighter, area: Rect2, damage: float, push: float, skip: Arra
 	var count := 0
 	var power := b.power(b.act)
 	for o in bodies.duplicate():
-		if o in skip or not are_enemies(b, o) or not area.intersects(Rect2(o.x - 0.35, o.y - 0.45, 0.7, 0.9)):
+		if o in skip or not are_enemies(b, o) or not area.intersects(o.box()):
 			continue
 		if hit(b, o, damage * power, b.face * push) == Hit.DONE:
 			count += 1
@@ -222,7 +226,7 @@ func smash_front(b: Fighter, reach := 3.0) -> void:
 func seep(b: Fighter, damage: float, from: Fighter) -> void:
 	if b.hp <= 0.0:
 		return
-	damage *= 1.0 + 0.1 * from.levels.attack
+	damage *= from.attack_rate()
 	b.hp = maxf(0.0, b.hp - damage)
 	b.calm = 0
 	tell(&"poison", b.x, b.y, { damage = maxi(1, roundi(damage)) })
@@ -535,6 +539,10 @@ func _pull_hook(b: Fighter, t: int) -> Hold:
 				hit(b, o, 0, 0)
 			b.act = &""
 			return Hold.NONE
+		if o.is_big(): # 重くて引き寄せられないので、自分が飛びつく
+			if absf(o.x - b.x) < o.half_w + 0.9 or t > 34 or not slide(b, signf(o.x - b.x) * 0.6):
+				b.act = &""
+			return Hold.FLOAT
 		o.stun = maxi(o.stun, 20)
 		o.push = 0.0
 		slide(o, signf(b.x - o.x) * 0.6)
@@ -669,7 +677,7 @@ func _check_shot(s: Shot) -> void:
 	for o in bodies:
 		if s.kind == &"gravity" or o in s.struck: # 引力の玉は、敵を通り抜けてから止まる
 			continue
-		if not are_enemies(s.by, o) or absf(o.x - s.x) >= 0.6 or absf(o.y - s.y) >= 0.75:
+		if not are_enemies(s.by, o) or not o.box().grow_individual(0.25, 0.3, 0.25, 0.3).has_point(at):
 			continue
 		var result := hit(s.by, o, s.damage, signf(s.vx) * 5.0, s)
 		if result == Hit.DONE and s.kind == &"boomerang" and not s.chase:
@@ -681,11 +689,12 @@ func _check_shot(s: Shot) -> void:
 				o.burn = 180
 				o.burn_by = s.by
 			elif s.kind == &"ice" and o.thaw <= 0:
-				o.stun = 50
+				if not o.is_big(): # 中ボスは凍っても動ける（雷はよく効く）
+					o.stun = 50
+					o.warn = 0
 				o.frost = 50
 				o.thaw = 200
 				o.act = &""
-				o.warn = 0
 				tell(&"freeze", o.x, o.y)
 		if result != Hit.MISS:
 			break
@@ -739,7 +748,7 @@ func _move_jar(q: Lob) -> void:
 	else:
 		q.y = ny
 	if q.kind == &"poison":
-		breaks = breaks or bodies.any(func(o: Fighter) -> bool: return are_enemies(q.by, o) and o.pos.distance_to(Vector2(q.x, q.y)) < 0.9)
+		breaks = breaks or bodies.any(func(o: Fighter) -> bool: return are_enemies(q.by, o) and o.is_near(Vector2(q.x, q.y), 0.9))
 		if breaks:
 			q.time = 0
 			_add_zone(&"poison", q.x, q.y, q.by, 250)
@@ -770,23 +779,22 @@ func _tick_zone(z: Zone) -> void:
 		var dy: float = z.y - o.y
 		match z.kind:
 			&"gravity":
-				if Vector2(dx, dy).length() < PULL_REACH and o.invincible <= 0:
+				if not o.is_big() and Vector2(dx, dy).length() < PULL_REACH and o.invincible <= 0:
 					if absf(dx) > 0.4:
 						slide(o, signf(dx) * 0.12)
 					if dy < -0.8:
 						o.vy -= 0.7
 			&"trap":
-				if z.age > TRAP_READY and absf(dx) < 0.8 and absf(dy) < 0.9 and o.invincible <= 0:
+				if z.age > TRAP_READY and absf(dx) < o.half_w + 0.45 and absf(dy) < 0.9 and o.invincible <= 0:
 					z.life = 0
 					tell(&"snap", z.x, z.y)
-					if hit(z.by, o, 8.0 * z.by.power(&"trap"), 0.0) == Hit.DONE and o.thaw <= 0:
+					if hit(z.by, o, 8.0 * z.by.power(&"trap"), 0.0) == Hit.DONE and o.thaw <= 0 and not o.is_big():
 						o.stun = 70
 						o.thaw = 200 # 止まり続けないように、凍りと同じ間は続けて止まらない
 						o.act = &""
-						o.warn = 0
 					return
 			&"poison":
-				if z.age % 20 == 0 and absf(dx) < POISON_REACH and dy > -1.0 and dy < 1.6 and o.invincible <= 0:
+				if z.age % 20 == 0 and absf(dx) < POISON_REACH + o.half_w - Mover.HALF_W and dy > -1.0 and dy < 1.6 and o.invincible <= 0:
 					seep(o, 3.0 * z.by.power(&"poison"), z.by)
 
 
@@ -805,7 +813,7 @@ func _move_bomb(q: Lob) -> void:
 	else:
 		q.y = ny
 	var at := Vector2(q.x, q.y)
-	var touches := bodies.any(func(o: Fighter) -> bool: return are_enemies(q.by, o) and o.pos.distance_to(at) < 1.15)
+	var touches := bodies.any(func(o: Fighter) -> bool: return are_enemies(q.by, o) and o.is_near(at, 1.15))
 	touches = touches or not _is_near_target(at, 1.3).is_empty()
 	if q.time <= 0 or touches:
 		q.time = 0
@@ -820,7 +828,7 @@ func _explode(q: Lob) -> void:
 		if g.kind == Maze.TARGET and not g.open and at.distance_to(Vector2(g.x, g.y)) < 3.0:
 			open_gate(g, q.by)
 	for b in bodies.duplicate():
-		if b.hp <= 0.0 or b.pos.distance_to(at) > 3.0:
+		if b.hp <= 0.0 or not b.is_near(at, 3.0):
 			continue
 		if b == q.by: # 自分は傷つかず、爆風で浮く
 			b.vy = -21.0

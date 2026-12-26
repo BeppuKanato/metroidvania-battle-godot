@@ -27,6 +27,14 @@ func _draw() -> void:
 	var coins := "通貨 %d" % me.coins
 	draw_string_outline(font, Vector2(x + width + 6, y + 34), coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color(0, 0, 0, 0.8))
 	draw_string(font, Vector2(x + width + 6, y + 34), coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("f7cf6a"))
+	var line := 0
+	for stat: String in Match.SHARD_NAMES: # 拾ったかけら
+		if me.shards[stat] > 0:
+			var text := "%s+%d" % [Match.SHARD_NAMES[stat], me.shards[stat]]
+			var at := Vector2(x - 78, y + 14 + line * 20)
+			draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_RIGHT, 70, 15, 5, Color(0, 0, 0, 0.8))
+			draw_string(font, at, text, HORIZONTAL_ALIGNMENT_RIGHT, 70, 15, ItemsView.SHARD_COLORS[stat])
+			line += 1
 	for i in count:
 		_draw_box(Vector2(x, y), me.hands[i], Skills.HANDS[i], Buttons.ACTIONS[i])
 		x += BOX + GAP

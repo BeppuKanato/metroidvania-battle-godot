@@ -70,7 +70,9 @@ static func _look_for_foe(game: Match, b: Fighter) -> Fighter:
 		if not game.are_enemies(b, o):
 			continue
 		var reach := 10.0
-		if o.kind == Fighter.Kind.GUARD or not o.is_player() and is_same(o, b.mind.thing):
+		if o.is_big(): # 中ボスには、勝てそうなときだけ挑む
+			reach = 11.0 if _dares(b) else 0.0
+		elif not o.is_player() and is_same(o, b.mind.thing):
 			reach = 8.0
 		elif o.kind == Fighter.Kind.MOB:
 			reach = 3.0
@@ -81,6 +83,14 @@ static func _look_for_foe(game: Match, b: Fighter) -> Fighter:
 	if best and (b.hp > 25.0 or not best.is_player() or best.hp < b.hp):
 		return best
 	return null
+
+
+## 中ボスに挑めるくらい育っているか
+static func _dares(b: Fighter) -> bool:
+	var grown: int = b.skills().size() + b.levels.hp + b.levels.attack + b.shards.hp + b.shards.attack
+	for skill: StringName in b.stars:
+		grown += b.stars[skill]
+	return grown >= 5 and b.hp > (30.0 if b.mind.foe and b.mind.foe.is_big() else b.max_hp * 0.7)
 
 
 # ---- 目標を選ぶ ----
@@ -111,10 +121,13 @@ static func _choose(game: Match, b: Fighter) -> void:
 	for c in game.chests:
 		if not c.taken and game.world.links.has(c.cell) and not _skips(a, c):
 			offer.call(&"chest", c, Vector2(c.x, c.y), random.randf_range(0.5, 1.0))
+	for c in game.shards:
+		if game.world.links.has(c.cell) and not _skips(a, c):
+			offer.call(&"shard", c, Vector2(c.x, c.y), random.randf_range(0.4, 0.8))
 	if skill_count > 0:
 		for g in game.mobs:
-			if g.hp > 0.0:
-				offer.call(&"foe", g, g.pos, (1.0 if g.holds != &"" else 2.0) * random.randf_range(1.0, 2.0))
+			if g.hp > 0.0 and (not g.is_big() or _dares(b)):
+				offer.call(&"foe", g, g.pos, (0.6 if g.is_big() else 2.0) * random.randf_range(1.0, 2.0))
 	for g in game.gates:
 		if not g.open and not b.of_kind(_opener(g.kind)).is_empty() and not _skips(a, g):
 			offer.call(&"gate", g, Vector2(g.x, g.y), 0.9)
@@ -131,7 +144,7 @@ static func _choose(game: Match, b: Fighter) -> void:
 	a.kind = best[1]
 	a.thing = best[2]
 	match a.kind:
-		&"orb", &"coin", &"chest":
+		&"orb", &"coin", &"chest", &"shard":
 			var cell: int = a.thing.cell
 			a.goal = func(c: int) -> bool: return c == cell
 		&"gate": a.goal = _before_gate(game, a.thing)
@@ -344,7 +357,7 @@ static func fight(game: Match, b: Fighter, t: Fighter, k: Mover.Keys) -> void:
 	var in_hall := game.phase == Match.Phase.BRAWL
 	var dx := t.x - b.x
 	var dy := t.y - b.y
-	var gap := absf(dx)
+	var gap := maxf(0.0, absf(dx) - t.half_w + Mover.HALF_W)
 	var toward := 1 if dx >= 0.0 else -1
 	b.face = toward
 
@@ -399,8 +412,8 @@ static func _danger(game: Match, b: Fighter, t: Fighter) -> StringName:
 		return &"hammer"
 	if t.act == &"iai" and t.act_time > 6 and t.act_time < 15 and absf(t.y - b.y) < 1.5:
 		return &"iai"
-	if t.warn > 0 and t.warn < 8:
-		return &"guard"
+	if t.is_big() and (t.warn > 0 and t.warn < 9 or t.boss.move == &"charge" and t.warn == 0 and absf(t.x - b.x) < 5.0):
+		return t.boss.move
 	for s in game.shots:
 		if s.by != b and Vector2(s.x - b.x, s.y - b.y).length() < 2.6 and signf(s.vx) == signf(b.x - s.x):
 			return &"shot"

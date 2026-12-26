@@ -94,7 +94,7 @@ func _draw() -> void:
 		return
 	match body.kind:
 		Fighter.Kind.PLAYER: _draw_person()
-		Fighter.Kind.GUARD: _draw_guard()
+		Fighter.Kind.BOSS: BossArt.draw(self, body, Engine.get_physics_frames(), _tint(Color.WHITE) if body.hurt <= 5 else Color.WHITE, body.hurt > 7)
 		Fighter.Kind.MOB: _draw_mob()
 	_draw_state()
 
@@ -219,27 +219,6 @@ func _draw_chain() -> void:
 	draw_circle(tip, 4.0, Color("ffe9a8"))
 
 
-## 番人。よろいの大きな体。攻撃の前は光って知らせる
-func _draw_guard() -> void:
-	var metal := _tint(Color("8b86a8"))
-	var ready := body.warn > 0
-	var lean := -6.0 if ready else 0.0
-	draw_colored_polygon(PackedVector2Array([Vector2(-10, -10), Vector2(10, -10), Vector2(13, 14), Vector2(-13, 14)]), metal.darkened(0.25))
-	draw_rect(Rect2(-13, -11, 26, 9), metal)
-	draw_circle(Vector2(0, -16), 8.0, metal)
-	draw_line(Vector2(body.face * -1, -16), Vector2(body.face * 7, -16), Color(2.4, 0.9, 0.5) if ready else Color("ffb06b"), 3.0)
-	if body.style == &"slash":
-		var hand := Vector2(body.face * (12 + lean), 0)
-		var tip := hand + Vector2(-body.face * 14, -34) if ready else hand + Vector2(body.face * 16, -22)
-		draw_line(hand, tip, Color(1.9, 1.5, 1.2) if ready else Color("b9c3c9"), 4.0)
-	else:
-		var staff := Vector2(body.face * 14, -18)
-		draw_line(Vector2(body.face * 12, 14), staff, Color("7b5a37"), 3.0)
-		draw_circle(staff + Vector2(0, -4), 5.0 + (34 - body.warn) * 0.16 if ready else 5.0, Color(2.4, 1.0, 0.7) if ready else Color("d88a6b"))
-	if body.holds != &"": # 倒すと落とす技が分かるように、腰に光らせる
-		draw_circle(Vector2(0, 4), 5.0, Color(Skills.color(body.holds)) * 1.4)
-
-
 ## 弱い敵。床をはねる丸い体
 func _draw_mob() -> void:
 	var hop := absf(sin(Engine.get_physics_frames() * 0.12 + body.id)) * 4.0
@@ -257,10 +236,16 @@ func _draw_mob() -> void:
 
 ## 体力、名前、凍り、敵の予告
 func _draw_state() -> void:
+	if body.is_big(): # 体力は画面の上に出す
+		if body.warn > 0:
+			draw_string(ThemeDB.fallback_font, Vector2(-6, -98), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(2.4, 1.2, 0.5))
+		if body.frost > 0:
+			draw_rect(Rect2(-38, -80, 76, 95), Color(0.7, 1.3, 1.9, 0.22))
+		return
 	if body.frost > 0:
 		draw_rect(Rect2(-14, -22, 28, 37), Color(0.7, 1.3, 1.9, 0.35))
 		draw_rect(Rect2(-14, -22, 28, 37), Color(1.2, 1.7, 2.0, 0.8), false, 2.0)
-	if body.warn > 0 or (body.act == &"hammer" and body.act_time < 24 or body.act == &"iai" and body.act_time < 15) and not is_me:
+	if (body.act == &"hammer" and body.act_time < 24 or body.act == &"iai" and body.act_time < 15) and not is_me:
 		draw_string(ThemeDB.fallback_font, Vector2(-4, -36), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(2.4, 1.2, 0.5))
 	if body.is_player() or body.hp < body.max_hp:
 		var part := body.hp / body.max_hp

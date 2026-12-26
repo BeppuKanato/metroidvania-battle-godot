@@ -28,6 +28,17 @@ func play(sound: StringName, loud := 1.0) -> void:
 		player.play()
 
 
+## 決定的な瞬間だけ、全体をゆっくりにする
+func slow(seconds: float, speed := 0.3) -> void:
+	Engine.time_scale = speed
+	await get_tree().create_timer(seconds, true, false, true).timeout
+	Engine.time_scale = 1.0
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+
 func shake(power: float) -> void:
 	shaking = maxf(shaking, power)
 	if power >= 5.0:

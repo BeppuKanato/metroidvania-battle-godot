@@ -7,6 +7,7 @@ var game: Match
 var _news: Array[Dictionary] = []  ## { text, left }
 var _tween: Tween
 var _banner_tween: Tween
+var _praise_tween: Tween
 
 @onready var _clock: Label = $Clock
 @onready var _people: RichTextLabel = $People
@@ -16,6 +17,8 @@ var _banner_tween: Tween
 @onready var _banner: Label = $Banner
 @onready var _bar: SkillBar = $SkillBar
 @onready var _map: MiniMap = $MiniMap
+@onready var _boss: BossBar = $BossBar
+@onready var _praise: Label = $Praise
 
 
 func setup(match_game: Match, view: MazeView) -> void:
@@ -24,6 +27,8 @@ func setup(match_game: Match, view: MazeView) -> void:
 	_title.modulate.a = 0.0
 	_banner.modulate.a = 0.0
 	_bar.game = game
+	_boss.game = game
+	_praise.modulate.a = 0.0
 	_map.setup(game, view)
 
 
@@ -57,6 +62,21 @@ func banner(skill: StringName, star: int) -> void:
 	_banner_tween.tween_property(_banner, "modulate:a", 1.0, 0.15)
 	_banner_tween.tween_interval(2.4)
 	_banner_tween.tween_property(_banner, "modulate:a", 0.0, 0.5)
+
+
+## 大きな手柄をたたえる。上の行が何をしたか、下の行が何を得たか
+func praise(deed: String, gained: String, color: Color) -> void:
+	if _praise_tween:
+		_praise_tween.kill()
+	_praise.text = deed + ("\n" + gained if gained else "")
+	_praise.add_theme_color_override("font_color", color)
+	_praise.pivot_offset = _praise.size / 2.0
+	_praise.scale = Vector2.ONE * 1.6
+	_praise.modulate.a = 1.0
+	_praise_tween = create_tween()
+	_praise_tween.tween_property(_praise, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_praise_tween.tween_interval(1.9)
+	_praise_tween.tween_property(_praise, "modulate:a", 0.0, 0.5)
 
 
 func toggle_map() -> void:

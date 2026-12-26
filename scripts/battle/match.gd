@@ -8,11 +8,13 @@ enum Phase { EXPLORE, READY, BRAWL, SHOP, END }
 const NAMES := ["自分", "CPU1", "CPU2", "CPU3"]
 const RESPAWN := 240          ## 復活までのコマ
 const BRAWL_SECONDS := 75
+const SHARD_NAMES := { "hp": "体力", "attack": "攻撃", "speed": "速さ" }
+const SHARD_CHANCE := 0.15    ## 弱い敵がかけらを落とす割合
 
 # 通貨の額。乱闘の後は、負けた人ほど多くもらえる
 const COIN_PILE := 4
 const COIN_MOB := 5
-const COIN_GUARD := 14
+const COIN_BOSS := 8          ## 中ボスは、これを6つばらまく
 const COIN_CHEST := 30
 const COIN_ROAD := 15
 
@@ -31,11 +33,12 @@ var players: Array[Fighter] = []
 var mobs: Array[Fighter] = []
 var orbs: Array[Dictionary] = []    ## 技の玉 { skill, star, x, y, cell, lock }
 var coins: Array[Dictionary] = []   ## 落ちている通貨 { value, x, y, cell }
+var shards: Array[Dictionary] = []  ## 落ちているかけら { stat, x, y, cell, lock }
 var chests: Array[Dictionary] = []  ## 宝箱 { x, y, cell, room, skill, secret, taken }
 var places: Array[Fighter] = []     ## 直前の乱闘の順位
 var ranking: Array[Fighter] = []    ## 最終順位
 var show_all := false               ## 全員の居場所が地図に出るか
-var stats := { meets = 0, steals = 0, coins = 0, roads = 0 }  ## 検査で数えるもの
+var stats := { meets = 0, steals = 0, coins = 0, roads = 0, bosses = 0, shards = 0 }  ## 検査で数えるもの
 var random := RandomNumberGenerator.new()
 var world: Maze                     ## 探索の地図（maze は、乱闘の間だけ広間に替わる）
 var scout: Scout
@@ -45,6 +48,7 @@ var all_gates: Array[Dictionary] = []  ## まだ開けられないラウンド�
 var _open_rooms := PackedInt32Array()  ## 物を置いてよい部屋
 var _bag: Array[StringName] = []
 var _fallen: Array[Fighter] = []       ## 乱闘で脱落した人。新しい順
+var _lairs: Array[Dictionary] = []     ## 中ボスの居場所 { room, left, right, y, kind, body }
 var _recheck := PackedInt32Array()     ## 道が開いて、行き方を調べ直すマス
 var _met := {}
 var _keep := &""                       ## 止まっている間に押された技
@@ -71,6 +75,7 @@ func _setup(map: Maze, options: Dictionary) -> void:
 		if not (i in world.pockets or i in world.secrets or i in world.starts) and not world.spots[i].is_empty():
 			_open_rooms.append(i)
 	_make_gates()
+	_choose_lairs()
 	for i: int in options.get("people", 4):
 		var b := Fighter.new()
 		b.id = i
@@ -176,7 +181,7 @@ func _drop_coin(cell: int, value: int) -> void:
 	coins.append({ value = value, x = at.x, y = at.y, cell = cell })
 
 
-## 探索の始めに、技・敵・通貨・宝箱を置く。2ラウンド目からは、減った分を足す
+## 探索の始めに、技・中ボス・弱い敵・通貨・宝箱を置く。2ラウンド目からは、減った分を足す
 func _fill_maze() -> void:
 	var first := round_now == 1
 	var used := Array(world.starts)
@@ -185,16 +190,13 @@ func _fill_maze() -> void:
 			_drop_orb(_spot(r), _next_skill())
 	var people := players.size()
 	var plain := orbs.filter(func(o: Dictionary) -> bool: return o.star == 0).size() if not first else 0
-	for i in people * 3 - plain:
+	for i in people * 4 - plain:
 		var r := _far_room(used)
 		if r >= 0:
 			_drop_orb(_spot(r), _next_skill())
-	for i in people * 2 - mobs.filter(func(m: Fighter) -> bool: return m.kind == Fighter.Kind.GUARD).size():
-		var r := _far_room(used)
-		if r >= 0:
-			mobs.append(_make_foe(r, Fighter.Kind.GUARD))
+	_wake_bosses()
 	for i in _open_rooms.size() / 3 - mobs.filter(func(m: Fighter) -> bool: return m.kind == Fighter.Kind.MOB).size():
-		mobs.append(_make_foe(_open_rooms[random.randi() % _open_rooms.size()], Fighter.Kind.MOB))
+		mobs.append(_make_mob(_open_rooms[random.randi() % _open_rooms.size()]))
 	for r in _open_rooms:
 		var has_coin := coins.any(func(c: Dictionary) -> bool: return world.room[c.cell] == r)
 		if random.randf() < 0.6 and not has_coin:
@@ -235,22 +237,88 @@ func _far_room(used: Array) -> int:
 	return best
 
 
-func _make_foe(room: int, kind: Fighter.Kind) -> Fighter:
+func _make_mob(room: int) -> Fighter:
 	var b := Fighter.new()
-	b.kind = kind
+	b.kind = Fighter.Kind.MOB
 	b.maze = world
 	b.id = 100 + random.randi() % 100000
 	b.home = room
 	b.can_double = false
-	b.max_hp = 45.0 if kind == Fighter.Kind.GUARD else 12.0
+	b.max_hp = 12.0
 	b.reset(_feet_at(_spot(room)))
 	b.face = 1 if random.randf() < 0.5 else -1
-	if kind == Fighter.Kind.GUARD:
-		b.style = &"slash" if random.randf() < 0.5 else &"shoot"
-		b.holds = _next_skill()
-	else:
-		b.style = &"walk"
 	return b
+
+
+## 中ボスの部屋を、広くて平らな床のある部屋から、互いに離して3つ選ぶ
+func _choose_lairs() -> void:
+	var list: Array[Dictionary] = []
+	for room in _open_rooms:
+		var lane := _widest_floor(room)
+		if lane.right - lane.left + 1 >= Boss.LANE:
+			list.append(lane)
+	var kinds := Boss.KINDS.keys()
+	_shuffle(kinds)
+	var used := Array(world.starts)
+	while not kinds.is_empty() and not list.is_empty():
+		var best := {}
+		var score := -1.0
+		for lane in list:
+			var least := INF
+			for u: int in used:
+				least = minf(least, world.room_middle(u).distance_to(world.room_middle(lane.room)))
+			least *= random.randf_range(0.8, 1.2)
+			if least > score:
+				score = least
+				best = lane
+		list.erase(best)
+		used.append(best.room)
+		best.kind = kinds.pop_back()
+		_lairs.append(best)
+
+
+## 部屋の中で、大きな体が通れる一番長い床
+func _widest_floor(room: int) -> Dictionary:
+	var w := world.width
+	var r := world.rooms[room]
+	var known := {}
+	for c in world.spots[room]:
+		known[c] = true
+	var best := { room = room, left = 0, right = -1, y = 0, body = null }
+	for y in range(r.y + 4, r.y + r.h):
+		var begin := -1
+		for x in range(r.x, r.x + r.w + 1):
+			var c: int = y * w + x
+			var fits: bool = known.has(c) and world.tile[c + w] == Maze.Tile.ROCK
+			for up in 4:
+				fits = fits and world.solid[c - up * w] == 0 and world.room[c - up * w] == room
+			if fits and begin < 0:
+				begin = x
+			elif not fits and begin >= 0:
+				if x - 1 - begin > best.right - best.left:
+					best.left = begin
+					best.right = x - 1
+					best.y = y
+				begin = -1
+	return best
+
+
+## ラウンドの始めに、倒された中ボスを復活させ、残っているものは回復させる
+func _wake_bosses() -> void:
+	for lair in _lairs:
+		var b: Fighter = lair.body
+		if b == null or b.hp <= 0.0:
+			b = Boss.create(lair.kind)
+			b.maze = world
+			b.id = 100 + random.randi() % 100000
+			b.home = lair.room
+			b.boss.left = lair.left + Boss.WIDE
+			b.boss.right = lair.right + 1 - Boss.WIDE
+			lair.body = b
+			mobs.append(b)
+		b.reset(Vector2((lair.left + lair.right + 1) / 2.0, lair.y + 0.55))
+		b.boss.angry = false
+		b.boss.move = &""
 
 
 # ---- 拾う・奪う ----
@@ -317,10 +385,12 @@ func _on_down(b: Fighter, from: Fighter) -> void:
 	tell(&"down", b.x, b.y, { body = b })
 	if not b.is_player():
 		var cell := _floor_under(b)
-		if b.holds != &"":
-			_drop_orb(cell, b.holds, 0, 30)
-			b.holds = &""
-		_drop_coin(cell, COIN_GUARD if b.kind == Fighter.Kind.GUARD else COIN_MOB)
+		if b.is_big():
+			_drop_boss_prize(b, cell, from)
+		else:
+			_drop_coin(cell, COIN_MOB)
+			if random.randf() < SHARD_CHANCE:
+				_drop_shard(cell, SHARD_NAMES.keys().pick_random())
 		if from and from.hp > 0.0 and from.is_player():
 			from.hp = minf(from.max_hp, from.hp + 12.0)
 		return
@@ -337,6 +407,41 @@ func _on_down(b: Fighter, from: Fighter) -> void:
 		_steal(from, b)
 	else:
 		news("%sが倒れた" % b.name)
+
+
+## 中ボスのごほうび。★2の技、かけら2つ、通貨の山
+func _drop_boss_prize(b: Fighter, cell: int, from: Fighter) -> void:
+	stats.bosses += 1
+	stop = maxi(stop, 12)
+	tell(&"boss_down", b.x, b.y - 1.2, { body = b, from = from })
+	news("%sが%sを倒した" % [from.name if from else "誰か", b.name])
+	_drop_orb(cell, _next_skill(), 2, 45)
+	var kinds := SHARD_NAMES.keys()
+	_shuffle(kinds)
+	var near := PackedInt32Array()
+	for x in range(-3, 4):
+		if x != 0 and maze.can_stand(cell + x):
+			near.append(cell + x)
+	if near.is_empty():
+		near.append(cell)
+	for i in 2:
+		_drop_shard(near[i * (near.size() - 1)], kinds[i])
+	for i in 6:
+		_drop_coin(near[i % near.size()], COIN_BOSS)
+
+
+func _drop_shard(cell: int, stat: String) -> void:
+	var at := _feet_at(cell)
+	shards.append({ stat = stat, x = at.x, y = at.y, cell = cell, lock = 30 })
+
+
+## かけらを拾うと、その場で強くなる
+func _take_shard(b: Fighter, stat: String) -> void:
+	var before := b.max_hp
+	b.shards[stat] += 1
+	Shop.apply(b)
+	b.hp += b.max_hp - before
+	stats.shards += 1
 
 
 ## 倒した相手の技と通貨を半分奪う。入らない技はその場に落ちる
@@ -359,7 +464,7 @@ func _steal(from: Fighter, b: Fighter) -> void:
 		earn(from, cash)
 		names.append("通貨%d" % cash)
 	stats.steals += count
-	tell(&"steal", b.x, b.y, { from = from, body = b })
+	tell(&"steal", b.x, b.y, { from = from, body = b, names = names })
 	news("%sが%sから %s を奪った" % [from.name, b.name, "・".join(names)] if names else "%sが%sを倒した" % [from.name, b.name])
 
 
@@ -458,7 +563,11 @@ func _tick_body(b: Fighter, keys: Mover.Keys) -> void:
 	b.calm += 1
 	if not b.is_player():
 		if _is_watched(b):
-			move_body(b, Foe.think(self, b))
+			if b.is_big():
+				Boss.think(self, b)
+				move_body(b, idle)
+			else:
+				move_body(b, Foe.think(self, b))
 		return
 	var k := Cpu.think(self, b) if b.is_cpu else keys
 	b.lean = k.dir
@@ -546,6 +655,14 @@ func _collect() -> void:
 		if not taken:
 			rest.append(c)
 	coins = rest
+	for c in shards.duplicate():
+		c.lock = maxi(0, c.lock - 1)
+		for b in players:
+			if c.lock <= 0 and b.hp > 0.0 and b.is_near(Vector2(c.x, c.y), 0.95):
+				_take_shard(b, c.stat)
+				shards.erase(c)
+				tell(&"shard", c.x, c.y, { body = b, stat = c.stat })
+				break
 	for c in chests:
 		if c.taken:
 			continue

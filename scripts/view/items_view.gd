@@ -17,6 +17,9 @@ func _draw() -> void:
 		for c in game.coins:
 			if maze_view.is_lit(game.world.cell_at(c.x, c.y)):
 				_draw_coin(c)
+		for c in game.shards:
+			if maze_view.is_lit(c.cell):
+				_draw_shard(c)
 		for o in game.orbs:
 			if maze_view.is_lit(o.cell):
 				_draw_orb(o)
@@ -42,6 +45,19 @@ func _draw_coin(c: Dictionary) -> void:
 	draw_circle(Vector2.ZERO, 7.0, Color(1.35, 1.0, 0.35))
 	draw_circle(Vector2.ZERO, 4.0, Color("b8842a"))
 	draw_set_transform(Vector2.ZERO)
+
+
+const SHARD_COLORS := { "hp": Color("7fe08a"), "attack": Color("ff8a5c"), "speed": Color("7fd0ff") }
+
+
+## かけら。色で、何が上がるか分かる（緑=体力 赤=攻撃 青=速さ）
+func _draw_shard(c: Dictionary) -> void:
+	var at := Vector2(c.x, c.y) * Maze.PIXELS + Vector2(0, -4 + sin(game.frame * 0.08 + c.cell) * 3.0 - c.lock * 0.8)
+	var color: Color = SHARD_COLORS[c.stat]
+	var wide := 5.0 + 3.0 * absf(cos(game.frame * 0.05 + c.cell))
+	draw_circle(at, 17.0, Color(color, 0.16))
+	draw_colored_polygon(PackedVector2Array([at + Vector2(0, -13), at + Vector2(wide, 0), at + Vector2(0, 13), at + Vector2(-wide, 0)]), color * 1.5)
+	draw_line(at + Vector2(0, -13), at + Vector2(0, 13), Color(1.8, 1.8, 1.8, 0.7), 1.5)
 
 
 func _draw_orb(o: Dictionary) -> void:
@@ -124,6 +140,12 @@ func _draw_shot(s: Battle.Shot) -> void:
 			for turn: float in [0.0, 1.9]:
 				draw_line(at, at + Vector2.from_angle(spin + turn) * 14.0, Color(1.35, 1.05, 0.6), 6.0)
 			draw_arc(at, 14.0, spin, spin + 2.6, 12, Color(1.4, 1.3, 0.9, 0.35), 3.0)
+		&"wave":
+			var way := signf(s.vx)
+			for i in 3:
+				var tall := 30.0 - i * 8.0
+				var foot := at + Vector2(-way * i * 13.0, 13)
+				draw_colored_polygon(PackedVector2Array([foot + Vector2(-9, 0), foot + Vector2(9, 0), foot + Vector2(way * 7, -tall)]), Color(1.7 - i * 0.35, 1.4 - i * 0.3, 0.9 - i * 0.2, 0.95 - i * 0.25))
 		&"gravity":
 			draw_circle(at, 10.0, Color(0.15, 0.06, 0.24))
 			draw_arc(at, 11.0, 0, TAU, 20, Color(1.8, 1.0, 2.6), 3.0)

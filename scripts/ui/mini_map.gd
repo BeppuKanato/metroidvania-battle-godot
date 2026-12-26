@@ -48,6 +48,14 @@ func _draw() -> void:
 			var at := maze.room_middle(b.home)
 			var half := 4.5 if not large else 3.2
 			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -half), at + Vector2(half, 0), at + Vector2(0, half), at + Vector2(-half, 0)]), Color("e0523a"))
+	var marks: Array = _game.gifts.duplicate() # イベントの場所は、まだ見ていない部屋でも載る
+	if not _game.happening.is_empty():
+		marks.append(_game.happening)
+	for m: Dictionary in marks:
+		var color: Color = Happening.KINDS[m.kind].color if Happening.KINDS.has(m.kind) and m.has("soon") else Happening.GIFTS[m.kind].color
+		var pulse := fposmod(_game.frame / 40.0, 1.0)
+		draw_arc(Vector2(m.x, m.y), 3.0 + pulse * 11.0, 0, TAU, 24, Color(color, 1.0 - pulse), 2.0)
+		draw_circle(Vector2(m.x, m.y), 3.6, color)
 	var here := maze.room[maze.cell_at(_game.me.x, _game.me.y)]
 	for b in _game.players:
 		var near := here >= 0 and maze.room[maze.cell_at(b.x, b.y)] == here

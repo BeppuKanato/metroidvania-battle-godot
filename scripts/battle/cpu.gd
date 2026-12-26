@@ -71,7 +71,7 @@ static func _look_for_foe(game: Match, b: Fighter) -> Fighter:
 			continue
 		var reach := 10.0
 		if o.is_big(): # 中ボスには、勝てそうなときだけ挑む
-			reach = 11.0 if _dares(b) else 0.0
+			reach = 11.0 if _dares(b, o.boss.king) else 0.0
 		elif not o.is_player() and is_same(o, b.mind.thing):
 			reach = 8.0
 		elif o.kind == Fighter.Kind.MOB:
@@ -85,12 +85,14 @@ static func _look_for_foe(game: Match, b: Fighter) -> Fighter:
 	return null
 
 
+## 賞金がかかっているか、特別なアイテムを持っている人は、狙う価値がある
+static func _is_wanted(game: Match, o: Fighter) -> bool:
+	return o.gift != &"" or game.happening.get("kind", &"") == &"bounty" and not game.happening.soon and game.happening.who == o
+
+
 ## 中ボスに挑めるくらい育っているか
-static func _dares(b: Fighter) -> bool:
-	var grown: int = b.skills().size() + b.levels.hp + b.levels.attack + b.shards.hp + b.shards.attack
-	for skill: StringName in b.stars:
-		grown += b.stars[skill]
-	return grown >= 5 and b.hp > (30.0 if b.mind.foe and b.mind.foe.is_big() else b.max_hp * 0.7)
+static func _dares(b: Fighter, king := false) -> bool:
+	return b.strength() >= (11 if king else 5) and b.hp > (30.0 if b.mind.foe and b.mind.foe.is_big() else b.max_hp * 0.7)
 
 
 # ---- 目標を選ぶ ----
@@ -121,12 +123,18 @@ static func _choose(game: Match, b: Fighter) -> void:
 	for c in game.chests:
 		if not c.taken and game.world.links.has(c.cell) and not _skips(a, c):
 			offer.call(&"chest", c, Vector2(c.x, c.y), random.randf_range(0.5, 1.0))
+	for c in game.gifts:
+		if b.gift == &"" and game.world.links.has(c.cell) and not _skips(a, c):
+			offer.call(&"gift", c, Vector2(c.x, c.y), random.randf_range(0.3, 0.6))
+	var h := game.happening
+	if h.get("kind", &"") == &"underdog" and not h.soon and h.who == b and game.world.links.has(h.cell):
+		offer.call(&"light", h, Vector2(h.x, h.y), 0.2)
 	for c in game.shards:
 		if game.world.links.has(c.cell) and not _skips(a, c):
 			offer.call(&"shard", c, Vector2(c.x, c.y), random.randf_range(0.4, 0.8))
 	if skill_count > 0:
 		for g in game.mobs:
-			if g.hp > 0.0 and (not g.is_big() or _dares(b)):
+			if g.hp > 0.0 and (not g.is_big() or _dares(b, g.boss.king)):
 				offer.call(&"foe", g, g.pos, (0.6 if g.is_big() else 2.0) * random.randf_range(1.0, 2.0))
 	for g in game.gates:
 		if not g.open and not b.of_kind(_opener(g.kind)).is_empty() and not _skips(a, g):
@@ -135,7 +143,7 @@ static func _choose(game: Match, b: Fighter) -> void:
 		for o in game.players:
 			if o != b and o.hp > 0.0:
 				var few: float = [1.0, 1.0, 1.0, 9.0, 30.0][game.players.size()] # 人が多いほど、わざわざ探しに行かない
-				offer.call(&"hunt", o, o.pos, (0.7 if full else 1.5) * few * random.randf_range(0.8, 1.4), 40.0 if skill_count < o.skills().size() else 0.0)
+				offer.call(&"hunt", o, o.pos, (0.7 if full else 1.5) * (0.4 if _is_wanted(game, o) else few) * random.randf_range(0.8, 1.4), 40.0 if skill_count < o.skills().size() else 0.0)
 
 	var best := [INF, &"roam", null]
 	for one: Array in offers:
@@ -144,7 +152,7 @@ static func _choose(game: Match, b: Fighter) -> void:
 	a.kind = best[1]
 	a.thing = best[2]
 	match a.kind:
-		&"orb", &"coin", &"chest", &"shard":
+		&"orb", &"coin", &"chest", &"shard", &"gift", &"light":
 			var cell: int = a.thing.cell
 			a.goal = func(c: int) -> bool: return c == cell
 		&"gate": a.goal = _before_gate(game, a.thing)
@@ -378,6 +386,9 @@ static func fight(game: Match, b: Fighter, t: Fighter, k: Mover.Keys) -> void:
 			k.pressed = true
 			k.jump = true
 
+	if in_hall and b.gift in [&"storm", &"giant"] and game.left < 71 * 60 and random.randf() < 0.012 and (b.gift == &"storm" or gap < 4.0):
+		k.skill = &"gift"
+		return
 	a.timer -= 1
 	if a.timer > 0:
 		if gap > 1.7:

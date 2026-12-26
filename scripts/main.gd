@@ -85,6 +85,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var action := Buttons.ACTIONS[i]
 		if event.is_action_pressed(action):
 			_want = Skills.SLOTS[i] if i < Skills.SLOTS.size() else action
+	if event.is_action_pressed(&"gift") and game.phase == Match.Phase.BRAWL: # 特別なアイテム
+		_want = &"gift"
 	if event.is_action_pressed(&"map"):
 		hud.toggle_map()
 	if event.is_action_pressed(&"pause"):

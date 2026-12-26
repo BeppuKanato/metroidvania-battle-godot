@@ -21,7 +21,7 @@ func _draw() -> void:
 		if not b.is_big() or b.home != here or b.hp <= 0.0:
 			continue
 		_shown = b.hp if _shown < b.hp else lerpf(_shown, b.hp, 0.05)
-		var at := Vector2((size.x - WIDTH) / 2.0, 82.0)
+		var at := Vector2((size.x - WIDTH) / 2.0, 122.0)
 		var font := ThemeDB.fallback_font
 		draw_string_outline(font, at + Vector2(0, -7), b.name, HORIZONTAL_ALIGNMENT_CENTER, WIDTH, 18, 6, Color(0, 0, 0, 0.85))
 		draw_string(font, at + Vector2(0, -7), b.name, HORIZONTAL_ALIGNMENT_CENTER, WIDTH, 18)

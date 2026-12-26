@@ -17,6 +17,10 @@ func _draw() -> void:
 		for c in game.coins:
 			if maze_view.is_lit(game.world.cell_at(c.x, c.y)):
 				_draw_coin(c)
+		_draw_happening()
+		for c in game.gifts:
+			if maze_view.is_lit(c.cell):
+				_draw_gift(c)
 		for c in game.shards:
 			if maze_view.is_lit(c.cell):
 				_draw_shard(c)
@@ -45,6 +49,50 @@ func _draw_coin(c: Dictionary) -> void:
 	draw_circle(Vector2.ZERO, 7.0, Color(1.35, 1.0, 0.35))
 	draw_circle(Vector2.ZERO, 4.0, Color("b8842a"))
 	draw_set_transform(Vector2.ZERO)
+
+
+## イベントの場所に立つ光の柱
+func _draw_happening() -> void:
+	var h := game.happening
+	if h.is_empty() or h.room < 0 or not maze_view.is_seen(h.room):
+		return
+	var color: Color = Happening.KINDS[h.kind].color
+	if h.kind == &"underdog" and not h.soon and h.who != game.me:
+		color = Color(color, 0.35) # 取れない人には、薄く見える
+	if h.kind == &"rush" and not h.soon: # 部屋じゅうに光の粒が降る
+		var room := game.world.rooms[h.room]
+		for i in 26:
+			var x: float = room.x + 1.0 + fposmod(i * 7.31, room.w - 2.0)
+			var y: float = room.y + 1.0 + fposmod(i * 3.7 + game.frame * 0.05, room.h - 2.0)
+			draw_rect(Rect2(Vector2(x, y) * Maze.PIXELS, Vector2(3, 9)), Color(1.9, 1.5, 0.6, 0.55))
+		return
+	if h.kind in [&"king", &"bounty"] and not h.soon:
+		return
+	_draw_pillar(Vector2(h.x, h.y + 0.5) * Maze.PIXELS, color, 1.0 if not h.soon else 0.5 + 0.3 * sin(game.frame * 0.15))
+	if h.kind == &"gift" and h.soon and h.left < 60: # 空から落ちてくる
+		var at := Vector2(h.x, h.y) * Maze.PIXELS + Vector2(h.left * 1.6, -h.left * 9.0)
+		draw_line(at, at + Vector2(24, -130), Color(1.8, 1.6, 0.8, 0.5), 9.0)
+		draw_circle(at, 11.0, Color(2.6, 2.3, 1.4))
+
+
+func _draw_pillar(foot: Vector2, color: Color, strength: float) -> void:
+	for i in 3:
+		var half := 26.0 - i * 9.0
+		draw_colored_polygon(PackedVector2Array([foot + Vector2(-half, 0), foot + Vector2(half, 0), foot + Vector2(half * 0.7, -230), foot + Vector2(-half * 0.7, -230)]), Color(color * 1.3, color.a * strength * 0.16))
+	draw_set_transform(foot, 0.0, Vector2(1.0, 0.25))
+	draw_arc(Vector2.ZERO, 30.0 + 5.0 * sin(game.frame * 0.1), 0, TAU, 32, Color(color * 1.6, color.a * strength), 5.0)
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_gift(c: Dictionary) -> void:
+	var color: Color = Happening.GIFTS[c.kind].color
+	_draw_pillar(Vector2(c.x, c.y + 0.5) * Maze.PIXELS, color, 1.0)
+	var at := Vector2(c.x, c.y) * Maze.PIXELS + Vector2(0, -16 + sin(game.frame * 0.07) * 4.0)
+	draw_circle(at, 24.0, Color(0.05, 0.07, 0.1, 0.8))
+	draw_arc(at, 24.0, 0, TAU, 32, color * 1.6, 3.0)
+	for i in 4:
+		draw_circle(at + Vector2.from_angle(game.frame * 0.04 + TAU * i / 4.0) * 31.0, 3.0, color * 1.7)
+	GiftIcon.draw(self, c.kind, at, 30.0)
 
 
 const SHARD_COLORS := { "hp": Color("7fe08a"), "attack": Color("ff8a5c"), "speed": Color("7fd0ff") }

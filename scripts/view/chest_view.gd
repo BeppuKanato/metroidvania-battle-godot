@@ -33,6 +33,13 @@ func open(bright: bool) -> void:
 		tween.tween_property(_light, "energy", 0.8, 0.9)
 
 
+## 宝が戻った。もう一度見つけられるようにする
+func close() -> void:
+	shining = false
+	_set_lid(0.0)
+	_light.energy = 0.0
+
+
 func _set_lid(value: float) -> void:
 	_lid = value
 	queue_redraw()

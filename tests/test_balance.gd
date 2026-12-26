@@ -42,7 +42,7 @@ func _init() -> void:
 
 func _give_random(game: Match, b: Fighter) -> void:
 	var pool := Skills.collectable()
-	game._shuffle(pool)
+	game.shuffle(pool)
 	b.hands.assign([&"", &"", &"", &"", &""])
 	b.stars.clear()
 	for skill in pool:

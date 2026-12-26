@@ -18,6 +18,7 @@ var _praise_tween: Tween
 @onready var _bar: SkillBar = $SkillBar
 @onready var _map: MiniMap = $MiniMap
 @onready var _boss: BossBar = $BossBar
+@onready var _event: EventMark = $EventMark
 @onready var _praise: Label = $Praise
 
 
@@ -28,6 +29,7 @@ func setup(match_game: Match, view: MazeView) -> void:
 	_banner.modulate.a = 0.0
 	_bar.game = game
 	_boss.game = game
+	_event.game = game
 	_praise.modulate.a = 0.0
 	_map.setup(game, view)
 
@@ -68,10 +70,14 @@ func banner(skill: StringName, star: int) -> void:
 func praise(deed: String, gained: String, color: Color) -> void:
 	if _praise_tween:
 		_praise_tween.kill()
+	_praise.add_theme_font_size_override("font_size", 38 if gained.length() < 18 else 30)
 	_praise.text = deed + ("\n" + gained if gained else "")
 	_praise.add_theme_color_override("font_color", color)
 	_praise.pivot_offset = _praise.size / 2.0
 	_praise.scale = Vector2.ONE * 1.6
+	_title.modulate.a = 0.0 # 重ならないように、ほかの大きな文字は消す
+	if _tween:
+		_tween.kill()
 	_praise.modulate.a = 1.0
 	_praise_tween = create_tween()
 	_praise_tween.tween_property(_praise, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

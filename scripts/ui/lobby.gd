@@ -65,8 +65,8 @@ func _process(_delta: float) -> void:
 func _write_keys() -> void:
 	_was_pad = Buttons.using_pad
 	var b := func(action: StringName) -> String: return Buttons.label(action)
-	_keys.text = "近接 %s　魔法 %s・%s　投擲 %s・%s　ジャンプ %s　鎖 %s　ステップ %s　地図 %s　中断 %s" % [
-		b.call(&"melee"), b.call(&"magic1"), b.call(&"magic2"), b.call(&"throw1"), b.call(&"throw2"), b.call(&"jump"), b.call(&"hook"), b.call(&"dash"), b.call(&"map"), b.call(&"pause")]
+	_keys.text = "近接 %s　魔法 %s・%s　投擲 %s・%s　ジャンプ %s　鎖 %s　ステップ %s　地図 %s　中断 %s　特別なアイテム %s" % [
+		b.call(&"melee"), b.call(&"magic1"), b.call(&"magic2"), b.call(&"throw1"), b.call(&"throw2"), b.call(&"jump"), b.call(&"hook"), b.call(&"dash"), b.call(&"map"), b.call(&"pause"), b.call(&"gift")]
 
 
 func _on_start() -> void:

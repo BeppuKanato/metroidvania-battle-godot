@@ -25,12 +25,24 @@ class State:
 	var rest := 60         ## 次に動くまで
 	var tired := false     ## 隙ができている。受けるダメージが増える
 	var angry := false     ## 体力が半分を切った
+	var king := false      ## イベントで現れる、さらに強いもの
 	var awake := false
 	var struck: Array[Fighter] = []
 
 
-static func title(b: Fighter) -> String:
-	return KINDS[b.boss.kind].name
+## イベントで現れる王。大きくて、体力が倍、攻撃も重い
+static func create_king(kind: StringName) -> Fighter:
+	var b := create(kind)
+	b.name = "番人の王"
+	b.boss.king = true
+	b.half_w = WIDE * 1.3
+	b.tall = TALL * 1.3
+	b.max_hp = HP * 2.0
+	return b
+
+
+static func _might(b: Fighter) -> float:
+	return 1.25 if b.boss.king else 1.0
 
 
 static func create(kind: StringName) -> Fighter:
@@ -124,9 +136,9 @@ static func _slam(game: Match, b: Fighter) -> void:
 	s.time += 1
 	b.warn = maxi(0, ready - s.time)
 	if s.time == ready or s.angry and s.time == ready + 28:
-		game.strike_area(b, Rect2(b.x - 2.6, b.y - 1.6, 5.2, 2.1), 20, 12)
+		game.strike_area(b, Rect2(b.x - 2.6, b.y - 1.6, 5.2, 2.1), 20 * _might(b), 12)
 		for dir: float in [-1.0, 1.0]:
-			game.fire_shot(b, &"wave", Vector2(b.x + dir * 1.4, b.y + 0.1), Vector2(dir * 13.0, 0), 15, 70)
+			game.fire_shot(b, &"wave", Vector2(b.x + dir * 1.4, b.y + 0.1), Vector2(dir * 13.0, 0), 15 * _might(b), 70)
 		game.tell(&"quake", b.x, b.y + 0.4)
 		game.feel(b.x, b.y, 0, 9.0)
 	if s.time > ready + (40 if s.angry else 14):
@@ -144,11 +156,11 @@ static func _charge(game: Match, b: Fighter) -> void:
 			_walk(b, -0.02)
 		return
 	var free := _walk(b, 0.36)
-	game.strike_area(b, b.box().grow(0.15), 24, 18, s.struck)
+	game.strike_area(b, b.box().grow(0.15), 24 * _might(b), 18, s.struck)
 	if s.time % 5 == 0:
 		game.tell(&"stomp", b.x, b.y)
 	if not free:
-		game.tell(&"crash", b.x + b.face * WIDE, b.y - 1.0, { body = b })
+		game.tell(&"crash", b.x + b.face * b.half_w, b.y - 1.0, { body = b })
 		game.feel(b.x, b.y, 3, 12.0)
 		_finish(b, 110, true)
 
@@ -163,9 +175,9 @@ static func _volley(game: Match, b: Fighter, target: Fighter) -> void:
 	b.warn = maxi(0, ready - s.time)
 	var shot := s.time - ready
 	if shot >= 0 and shot % EVERY == 0 and shot / EVERY < count:
-		var from := b.pos + Vector2(b.face * 0.5, -2.6)
+		var from := b.pos + Vector2(b.face * 0.5, 0.3 - b.tall)
 		var way := Vector2(b.face, -0.2) if target == null else from.direction_to(target.pos)
-		game.fire_shot(b, &"orb", from, way.normalized() * 10.0, 8, 130)
+		game.fire_shot(b, &"orb", from, way.normalized() * 10.0, 8 * _might(b), 130)
 		game.tell(&"use", b.x, b.y, { skill = &"orb", body = b })
 	if shot > count * EVERY + 10:
 		_finish(b, 70)

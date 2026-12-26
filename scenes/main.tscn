@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://scripts/ui/skill_bar.gd" id="skill_bar"]
 [ext_resource type="Script" path="res://scripts/ui/mini_map.gd" id="mini_map"]
 [ext_resource type="Script" path="res://scripts/ui/boss_bar.gd" id="boss_bar"]
+[ext_resource type="Script" path="res://scripts/ui/event_mark.gd" id="event_mark"]
 
 [sub_resource type="Environment" id="glow"]
 background_mode = 3
@@ -93,9 +94,9 @@ horizontal_alignment = 1
 
 [node name="Banner" type="Label" parent="Hud"]
 anchor_left = 0.5
-anchor_top = 0.38
+anchor_top = 0.44
 anchor_right = 0.5
-anchor_bottom = 0.38
+anchor_bottom = 0.44
 offset_left = -400.0
 offset_top = -30.0
 offset_right = 400.0
@@ -107,9 +108,9 @@ horizontal_alignment = 1
 
 [node name="Title" type="Label" parent="Hud"]
 anchor_left = 0.5
-anchor_top = 0.24
+anchor_top = 0.3
 anchor_right = 0.5
-anchor_bottom = 0.24
+anchor_bottom = 0.3
 offset_left = -500.0
 offset_top = -40.0
 offset_right = 500.0
@@ -132,6 +133,12 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("boss_bar")
+
+[node name="EventMark" type="Control" parent="Hud"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("event_mark")
 
 [node name="Praise" type="Label" parent="Hud"]
 anchor_left = 0.5

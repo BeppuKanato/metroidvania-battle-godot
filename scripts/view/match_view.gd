@@ -182,6 +182,43 @@ func _show(e: Dictionary) -> void:
 		&"boss_down":
 			_praise_boss(e, at)
 			return
+		&"happening":
+			var info: Dictionary = Happening.KINDS[e.kind]
+			effects.play(&"alarm" if e.soon else &"event")
+			if not e.soon:
+				hud.title(info.start, 1.3)
+			return
+		&"refill":
+			_chests[e.chest.room].close()
+			if maze_view.is_seen(e.chest.room) and e.chest.room == _room:
+				discovery.found(_chests[e.chest.room])
+			return
+		&"gift":
+			if e.body == game.me:
+				var gift: Dictionary = Happening.GIFTS[e.kind]
+				hud.praise("「%s」を手に入れた！" % gift.name, gift.text + "（次の乱闘で使える）", Color(1.6, 1.4, 0.8))
+				effects.ring(at, gift.color * 1.6, 130.0, 0.6)
+				effects.dust(at, gift.color * 1.6, 60, 240.0)
+				effects.flash(at, gift.color, 11.0, 2.4, 0.9)
+				effects.play(&"gift")
+				effects.slow(0.3)
+			return
+		&"underdog":
+			if e.body == game.me:
+				hud.praise("逆転の光！", "体力・攻撃・速さがすべて上がった", Color(0.9, 1.6, 1.8))
+				effects.ring(at, Color(1.0, 2.0, 2.4), 150.0, 0.7)
+				effects.dust(at, Color(1.0, 2.0, 2.4), 80, 260.0)
+				effects.play(&"gift")
+			return
+		&"bounty":
+			if e.from == game.me:
+				hud.praise("賞金%dを獲得！" % Happening.BOUNTY, "%sを倒した" % e.body.name, Color(1.7, 1.2, 1.5))
+				effects.play(&"over")
+			return
+		&"storm_soon":
+			hud.title("天の雷", 0.5)
+			effects.play(&"alarm")
+			return
 	var loud := _loudness(Vector2(e.x, e.y))
 	if loud <= 0.0 or not _in_hall and not maze_view.is_lit(game.world.cell_at(e.x, e.y)):
 		if e.what == &"chest" and _chests.has(e.chest.room): # 見えていない所で開けられた
@@ -287,6 +324,22 @@ func _show(e: Dictionary) -> void:
 				effects.words(at + Vector2(0, -34), "%sアップ" % Match.SHARD_NAMES[e.stat], ItemsView.SHARD_COLORS[e.stat] * 1.4, 24)
 				effects.dust(at, ItemsView.SHARD_COLORS[e.stat] * 1.4, 18, 120.0)
 				effects.play(&"shard")
+		&"storm":
+			effects.bolt(at + Vector2(randf_range(-40, 40), -620), at)
+			effects.bolt(at + Vector2(randf_range(-60, 60), -620), at)
+			effects.flash(at, Color("fff0a0"), 12.0, 3.0, 0.3)
+			effects.ring(at, Color(2.4, 2.2, 1.0), 80.0, 0.3)
+			effects.play(&"thunder")
+		&"giant":
+			effects.ring(at, Color(2.3, 1.4, 0.8), 140.0, 0.5)
+			effects.dust(at, Color(2.3, 1.4, 0.8), 50, 240.0)
+			effects.play(&"grow")
+		&"shrink": effects.puff(at + Vector2(0, 14))
+		&"revive":
+			effects.ring(at, Color(1.0, 2.0, 2.4), 120.0, 0.6)
+			effects.dust(at, Color(1.0, 2.0, 2.4), 60, 220.0)
+			effects.words(at + Vector2(0, -56), "身代わり", Color(1.0, 1.9, 2.3), 26)
+			effects.play(&"gift")
 		&"steal":
 			if e.from == game.me: # 人を倒したのは大きな手柄
 				hud.praise("%sを倒した！" % e.body.name, "%s を奪った" % "・".join(e.names) if e.names else "", Color(1.6, 1.0, 0.9))

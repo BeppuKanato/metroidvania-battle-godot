@@ -38,6 +38,9 @@ func setup(b: Fighter, mine: bool) -> void:
 func tick(frozen := false) -> StringName:
 	var goal := body.pos * Maze.PIXELS
 	var jumped := goal.distance_to(position) > Maze.PIXELS * 3.0
+	var size := lerpf(scale.x, 1.8 if body.giant > 0 else 1.0, 0.2) # 巨大化。足元をそろえて大きくなる
+	scale = Vector2.ONE * size
+	goal.y -= Mover.HALF_H * Maze.PIXELS * (size - 1.0)
 	position = goal
 	if jumped: # 復活などで遠くへ移った
 		_scarf.fill(goal)
@@ -238,7 +241,7 @@ func _draw_mob() -> void:
 func _draw_state() -> void:
 	if body.is_big(): # 体力は画面の上に出す
 		if body.warn > 0:
-			draw_string(ThemeDB.fallback_font, Vector2(-6, -98), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(2.4, 1.2, 0.5))
+			draw_string(ThemeDB.fallback_font, Vector2(-6, 14 - body.tall * Maze.PIXELS - 18), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(2.4, 1.2, 0.5))
 		if body.frost > 0:
 			draw_rect(Rect2(-38, -80, 76, 95), Color(0.7, 1.3, 1.9, 0.22))
 		return
@@ -251,6 +254,11 @@ func _draw_state() -> void:
 		var part := body.hp / body.max_hp
 		draw_rect(Rect2(-18, -31, 36, 5), Color(0, 0, 0, 0.6))
 		draw_rect(Rect2(-17, -30, 34 * part, 3), Color("8fdc7a") if part > 0.35 else Color("ff8a5c"))
+	if body.gift != &"": # 特別なアイテムを持っていることは、全員に見える
+		var at := Vector2(0, -58 + sin(Engine.get_physics_frames() * 0.08) * 3.0)
+		draw_circle(at, 12.0, Color(0.05, 0.08, 0.1, 0.75))
+		draw_arc(at, 12.0, 0, TAU, 20, Happening.GIFTS[body.gift].color, 1.5)
+		GiftIcon.draw(self, body.gift, at, 15.0)
 	if body.is_player() and not is_me:
 		var font := ThemeDB.fallback_font
 		draw_string_outline(font, Vector2(-30, -36), body.name, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 4, Color(0, 0, 0, 0.8))

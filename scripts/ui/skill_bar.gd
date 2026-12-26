@@ -27,6 +27,17 @@ func _draw() -> void:
 	var coins := "通貨 %d" % me.coins
 	draw_string_outline(font, Vector2(x + width + 6, y + 34), coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 5, Color(0, 0, 0, 0.8))
 	draw_string(font, Vector2(x + width + 6, y + 34), coins, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("f7cf6a"))
+	if me.gift != &"": # 特別なアイテム
+		var gift: Dictionary = Happening.GIFTS[me.gift]
+		var box := Rect2(x + width + 100, y, BOX, BOX)
+		draw_rect(box, Color(0.04, 0.09, 0.1, 0.85))
+		draw_rect(box, gift.color, false, 3.0)
+		GiftIcon.draw(self, me.gift, box.get_center(), 34.0)
+		var note := "自動で復活" if me.gift == &"double" else Buttons.label(&"gift") if game.phase == Match.Phase.BRAWL else "乱闘で使える"
+		draw_string_outline(font, box.position + Vector2(-30, BOX + 16), note, HORIZONTAL_ALIGNMENT_CENTER, BOX + 60, 13, 4, Color(0, 0, 0, 0.8))
+		draw_string(font, box.position + Vector2(-30, BOX + 16), note, HORIZONTAL_ALIGNMENT_CENTER, BOX + 60, 13, gift.color)
+		draw_string_outline(font, box.position + Vector2(-30, -7), gift.name, HORIZONTAL_ALIGNMENT_CENTER, BOX + 60, 14, 4, Color(0, 0, 0, 0.8))
+		draw_string(font, box.position + Vector2(-30, -7), gift.name, HORIZONTAL_ALIGNMENT_CENTER, BOX + 60, 14, gift.color)
 	var line := 0
 	for stat: String in Match.SHARD_NAMES: # 拾ったかけら
 		if me.shards[stat] > 0:

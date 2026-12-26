@@ -60,6 +60,8 @@ var warn := 0            ## 攻撃が出るまでの残りコマ（予告）
 var boss: Boss.State     ## 中ボスだけ
 var half_w := Mover.HALF_W          ## 当たる大きさ。横は半分の幅
 var tall := Mover.HALF_H * 2.0
+var gift := &""          ## 持っている特別なアイテム
+var giant := 0           ## 巨大化の残りコマ
 
 
 func is_player() -> bool:
@@ -89,7 +91,30 @@ func is_near(at: Vector2, reach: float) -> bool:
 
 ## 与えるダメージの倍率（店と、かけら）
 func attack_rate() -> float:
-	return 1.0 + 0.1 * levels.attack + 0.05 * shards.attack
+	return (1.0 + 0.1 * levels.attack + 0.05 * shards.attack) * (1.3 if giant > 0 else 1.0)
+
+
+## 巨大化する。当たる範囲も大きくなる
+func grow(frames: int) -> void:
+	giant = frames
+	half_w = Mover.HALF_W * 1.7
+	tall = Mover.HALF_H * 2.0 * 1.8
+
+
+func shrink() -> void:
+	giant = 0
+	if not is_big():
+		half_w = Mover.HALF_W
+		tall = Mover.HALF_H * 2.0
+
+
+## どれだけ育っているか（技の数、強化、かけらの合計）
+func strength() -> int:
+	var sum: int = skills().size()
+	for table: Dictionary in [levels, shards, stars]:
+		for key: Variant in table:
+			sum += table[key]
+	return sum
 
 
 func skills() -> Array[StringName]:
@@ -154,6 +179,7 @@ func reset(at: Vector2) -> void:
 	burn_by = null
 	frost = 0
 	thaw = 0
+	shrink()
 	dead = 0
 	on_orb = {}
 	mind = Cpu.Mind.new()

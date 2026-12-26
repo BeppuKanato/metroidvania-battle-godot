@@ -7,9 +7,13 @@ const FOOT := 14.4  ## 体の中心から足元まで
 
 
 static func draw(on: CanvasItem, b: Fighter, frame: int, tint: Color, flash: bool) -> void:
+	var big := b.tall / Boss.TALL
+	on.draw_set_transform(Vector2(0, FOOT * (1.0 - big)), 0.0, Vector2.ONE * big) # 番人の王は、足元をそろえて大きく描く
 	var s := b.boss
 	var kind: Dictionary = Boss.KINDS[s.kind]
 	var stone: Color = Color(2.0, 1.9, 1.8) if flash else (kind.color as Color) * tint
+	if s.king and not flash:
+		stone = Color("b08a3e") * tint
 	var dark := stone.darkened(0.35)
 	var glow: Color = Color(2.6, 0.7, 0.4) if s.angry else kind.glow
 	var f := float(b.face)
@@ -59,6 +63,10 @@ static func draw(on: CanvasItem, b: Fighter, frame: int, tint: Color, flash: boo
 		for i in 3:
 			var a := frame * 0.08 + TAU * i / 3.0
 			on.draw_circle(head + Vector2(cos(a) * 22.0, -18.0 + sin(a) * 5.0), 3.5, Color(2.3, 2.0, 0.8))
+	if s.king: # 王冠
+		var crown := head + Vector2(0, -12)
+		on.draw_colored_polygon(PackedVector2Array([crown + Vector2(-13, 2), crown + Vector2(-15, -14), crown + Vector2(-7, -6), crown + Vector2(0, -18), crown + Vector2(7, -6), crown + Vector2(15, -14), crown + Vector2(13, 2)]), Color(2.2, 1.7, 0.6))
+	on.draw_set_transform(Vector2.ZERO)
 
 
 ## [手前の手, 奥の手]

@@ -190,9 +190,9 @@ func wound(b: Fighter, damage: float, push: float, from: Fighter) -> void:
 		_on_down(b, from)
 
 
-## 大槌を振りかぶっている間は、軽い攻撃ではひるまない
+## 大槌を振りかぶっている間と巨大化の間は、軽い攻撃ではひるまない
 static func _is_steady(b: Fighter) -> bool:
-	return b.act == &"hammer" and b.act_time <= 27
+	return b.act == &"hammer" and b.act_time <= 27 or b.giant > 0
 
 
 ## 前の四角い範囲に当てる。当てた範囲を返す
@@ -604,6 +604,11 @@ func move_body(b: Fighter, k: Mover.Keys) -> void:
 			b.cooldown[skill] -= 1
 	b.invincible = maxi(0, b.invincible - 1)
 	b.hurt = maxi(0, b.hurt - 1)
+	if b.giant > 0:
+		b.giant -= 1
+		if b.giant == 0:
+			b.shrink()
+			tell(&"shrink", b.x, b.y, { body = b })
 	if absf(b.push) > 0.3:
 		slide(b, b.push * Mover.STEP)
 		b.push *= 0.88

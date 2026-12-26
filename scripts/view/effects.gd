@@ -62,6 +62,14 @@ func ghost(at: Vector2, color: Color) -> void:
 	_flourish(Flourish.Shape.GHOST, at, color, 0.0, 0.28)
 
 
+func bolt(from: Vector2, to: Vector2) -> void:
+	_flourish(Flourish.Shape.BOLT, from, Color(2.4, 2.2, 1.0), 0.0, 0.32).to = to - from
+
+
+func cut(from: Vector2, to: Vector2) -> void:
+	_flourish(Flourish.Shape.CUT, from, Color(1.7, 1.9, 2.3), 0.0, 0.28).to = to - from
+
+
 ## 今のポーズそのものを短い残像にする。体への参照は残さない。
 func trail(view: FighterView) -> void:
 	var source := view.get_node_or_null("CharacterSprite") as AnimatedSprite2D

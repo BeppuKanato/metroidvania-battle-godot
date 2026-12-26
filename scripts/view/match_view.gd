@@ -113,7 +113,7 @@ func _sync_fighters(frozen := false) -> void:
 				if sound == &"land":
 					effects.landing(view.position + Vector2(0, 14), view.landing_speed)
 		var trail_step := 2 if b.act == &"dash" else 4
-		if not frozen and b.act in [&"dash", &"combo"] and game.frame % trail_step == 0 and view.visible:
+		if not frozen and b.act in [&"dash", &"combo", &"iai"] and game.frame % trail_step == 0 and view.visible:
 			effects.trail(view)
 
 
@@ -190,6 +190,33 @@ func _show(e: Dictionary) -> void:
 			effects.sparks(at, e.dir, Color(2.2, 1.6, 0.9), 16 if e.heavy else 7)
 			effects.play(&"heavy" if e.heavy else &"hit", loud)
 		&"burn": effects.words(at + Vector2(0, -24), str(e.damage), Color(2.2, 1.0, 0.5), 15)
+		&"poison": effects.words(at + Vector2(randf_range(-6, 6), -24), str(e.damage), Color(1.1, 1.8, 0.7), 15)
+		&"heal":
+			effects.words(at + Vector2(0, -40), "+%d" % e.amount, Color(0.8, 1.9, 0.9), 16)
+			effects.dust(at, Color(0.9, 2.0, 1.0), 6, 60.0)
+		&"thrust": effects.sparks(at + Vector2(e.face * 105, 0), e.face, Color(1.5, 1.6, 1.8), 5)
+		&"cut": effects.cut(at, Vector2(e.to * Maze.PIXELS, at.y))
+		&"bolt":
+			effects.bolt(at, e.to * Maze.PIXELS)
+			effects.flash(e.to * Maze.PIXELS, Color("fff0a0"), 6.0, 1.8, 0.18)
+			effects.play(&"thunder", loud)
+		&"shatter": # 凍った相手に雷が落ちた
+			effects.rubble(at, Color(0.9, 1.5, 1.9))
+			effects.ring(at, Color(1.3, 2.0, 2.5), 80.0, 0.35)
+			effects.words(at + Vector2(0, -56), "粉砕", Color(1.4, 2.0, 2.4), 26)
+			effects.play(&"freeze", loud)
+		&"settle":
+			if e.kind == &"poison":
+				effects.dust(at, Color(1.0, 1.8, 0.6), 24, 90.0)
+				effects.play(&"glass", loud)
+			elif e.kind == &"gravity":
+				effects.ring(at, Color(1.5, 0.8, 2.3), 5.0 * Maze.PIXELS, 0.5)
+				effects.play(&"gravity", loud)
+			else:
+				effects.play(&"set", loud)
+		&"snap":
+			effects.sparks(at, 0.0, Color(1.8, 1.7, 1.4), 14)
+			effects.play(&"snap", loud)
 		&"freeze":
 			effects.dust(at, Color(1.0, 1.8, 2.4), 16, 90.0)
 			effects.play(&"freeze", loud)
@@ -233,7 +260,7 @@ func _show(e: Dictionary) -> void:
 
 
 func _show_use(e: Dictionary, loud: float) -> void:
-	var sounds := { &"hammer": &"swing", &"fire": &"fire", &"ice": &"ice", &"orb": &"fire", &"bow": &"bow", &"bomb": &"throw", &"counter": &"guard", &"hook": &"hook", &"dash": &"dash" }
+	var sounds := { &"hammer": &"swing", &"fire": &"fire", &"ice": &"ice", &"orb": &"fire", &"bow": &"bow", &"bomb": &"throw", &"trap": &"throw", &"poison": &"throw", &"boomerang": &"throw", &"spear": &"throw", &"iai": &"guard", &"gravity": &"ice", &"counter": &"guard", &"hook": &"hook", &"dash": &"dash" }
 	if sounds.has(e.skill):
 		effects.play(sounds[e.skill], loud * (1.0 if e.body == game.me else 0.6))
 

@@ -19,8 +19,12 @@ class Shot:
 	var damage: float
 	var life: int
 	var chase: Fighter    ## 弾き返されて、この相手を追っている
+	var returning := false           ## ブーメランが戻っている
+	var struck: Array[Fighter] = []  ## ブーメランが、この行き（帰り）でもう当たった相手
 
-class Bomb:
+## 放り投げて、山なりに飛ぶもの
+class Lob:
+	var kind: StringName  ## bomb, trap, poison
 	var x: float
 	var y: float
 	var vx: float
@@ -28,11 +32,26 @@ class Bomb:
 	var by: Fighter
 	var time := 60
 
+## その場に残るもの
+class Zone:
+	var kind: StringName  ## gravity, trap, poison
+	var x: float
+	var y: float
+	var by: Fighter
+	var age := 0
+	var life := 0
+
+const TRAP_LIMIT := 3     ## 1人が同時に置ける罠の数
+const TRAP_READY := 30    ## 置いてから効くまでのコマ
+const PULL_REACH := 5.0
+const POISON_REACH := 2.1
+
 var maze: Maze
 var me: Fighter                    ## 画面に映す人
 var bodies: Array[Fighter] = []
 var shots: Array[Shot] = []
-var bombs: Array[Bomb] = []
+var lobs: Array[Lob] = []
+var zones: Array[Zone] = []
 var gates: Array[Dictionary] = []  ## 技で開く道。{ kind, cells, x, y, open, passage }
 var events: Array[Dictionary] = [] ## このコマに起きたこと
 var frame := 0
@@ -154,8 +173,9 @@ func wound(b: Fighter, damage: float, push: float, from: Fighter) -> void:
 	var heavy := damage >= 20.0
 	b.hp = maxf(0.0, b.hp - damage)
 	b.hurt = 10
-	b.push = push
-	b.stun = maxi(b.stun, 24 if heavy else 10)
+	if heavy or not _is_steady(b):
+		b.push = push
+		b.stun = maxi(b.stun, 24 if heavy else 10)
 	if heavy:
 		b.vy = -11.0
 		b.on_ground = false
@@ -166,15 +186,48 @@ func wound(b: Fighter, damage: float, push: float, from: Fighter) -> void:
 		_on_down(b, from)
 
 
+## 大槌を振りかぶっている間は、軽い攻撃ではひるまない
+static func _is_steady(b: Fighter) -> bool:
+	return b.act == &"hammer" and b.act_time <= 27
+
+
 ## 前の四角い範囲に当てる。当てた範囲を返す
 func strike(b: Fighter, reach: float, up: float, down: float, damage: float, push: float) -> Rect2:
 	var left := b.x - 0.3 if b.face > 0 else b.x - reach
 	var area := Rect2(left, b.y - up, reach + 0.3, up + down)
-	var by := b.act
-	for o in bodies.duplicate():
-		if are_enemies(b, o) and area.intersects(Rect2(o.x - 0.35, o.y - 0.45, 0.7, 0.9)):
-			hit(b, o, damage * b.power(by), b.face * push)
+	strike_area(b, area, damage, push)
 	return area
+
+
+## 四角い範囲の敵に当てる。当たった人数を返す
+func strike_area(b: Fighter, area: Rect2, damage: float, push: float, skip: Array[Fighter] = []) -> int:
+	var count := 0
+	var power := b.power(b.act)
+	for o in bodies.duplicate():
+		if o in skip or not are_enemies(b, o) or not area.intersects(Rect2(o.x - 0.35, o.y - 0.45, 0.7, 0.9)):
+			continue
+		if hit(b, o, damage * power, b.face * push) == Hit.DONE:
+			count += 1
+			skip.append(o)
+	return count
+
+
+## 前の壁を壊す範囲。間合いの短い近接でも、壁の前に立てば壊せる
+func smash_front(b: Fighter, reach := 3.0) -> void:
+	var left := b.x - 0.3 if b.face > 0 else b.x - reach
+	smash(Rect2(left, b.y - 1.8, reach + 0.3, 2.5), b)
+
+
+## のけぞらせずに、じわじわ削る（毒）
+func seep(b: Fighter, damage: float, from: Fighter) -> void:
+	if b.hp <= 0.0:
+		return
+	damage *= 1.0 + 0.1 * from.levels.attack
+	b.hp = maxf(0.0, b.hp - damage)
+	b.calm = 0
+	tell(&"poison", b.x, b.y, { damage = maxi(1, roundi(damage)) })
+	if b.hp <= 0.0:
+		_on_down(b, from)
 
 
 # ---- 道を開く ----
@@ -219,6 +272,8 @@ func use(b: Fighter, want: StringName) -> bool:
 	match skill:
 		&"counter": b.guard = 17
 		&"dash": b.invincible = 15
+		&"spear": b.diving = b.low and not b.on_ground and not b.on_vine and not b.crawling
+		&"iai": b.struck.clear()
 		&"hook":
 			_throw_hook(b)
 			if b.hook_hold == &"":
@@ -269,6 +324,9 @@ func _perform(b: Fighter) -> Hold:
 			_end_after(b, t, 44)
 			return Hold.LOCK if b.on_ground else Hold.NONE
 		&"combo": return _combo(b, t)
+		&"spear": return _spear(b, t)
+		&"claw": return _claw(b, t)
+		&"iai": return _iai(b, t)
 		&"bow":
 			if t == 6:
 				_shoot(b, &"arrow", aim(b, 24.0, Maze.TARGET), 30.0, 9.0 * b.power(&"bow"), 60)
@@ -280,6 +338,21 @@ func _perform(b: Fighter) -> Hold:
 				_shoot(b, b.act, aim(b, 20.0, Maze.SEAL), 14.0 if ice else 19.0, (8.0 if ice else 12.0) * b.power(b.act), 90)
 			_end_after(b, t, 18)
 			return Hold.NONE
+		&"thunder":
+			if t == 10:
+				_strike_bolt(b)
+			_end_after(b, t, 20)
+			return Hold.NONE
+		&"gravity":
+			if t == 9:
+				_shoot(b, &"gravity", aim(b, 12.0, Maze.SEAL), 16.0, 0.0, 36)
+			_end_after(b, t, 20)
+			return Hold.NONE
+		&"boomerang":
+			if t == 6:
+				_shoot(b, &"boomerang", aim(b, 12.0, Maze.TARGET), 26.0, 8.0 * b.power(&"boomerang"), 150)
+			_end_after(b, t, 14)
+			return Hold.NONE
 		&"counter":
 			if t == 1: # 封印の近くで構えると、封印も解ける
 				for g in gates:
@@ -289,9 +362,9 @@ func _perform(b: Fighter) -> Hold:
 				b.guard = 0
 			_end_after(b, t, 34)
 			return Hold.LOCK if b.on_ground else Hold.NONE
-		&"bomb":
+		&"bomb", &"trap", &"poison":
 			if t == 5:
-				_throw_bomb(b)
+				_throw_lob(b, b.act)
 			_end_after(b, t, 12)
 			return Hold.NONE
 		&"dash":
@@ -314,7 +387,7 @@ static func _end_after(b: Fighter, t: int, last: int) -> void:
 func _combo(b: Fighter, t: int) -> Hold:
 	if t % 8 == 3 and t < 32:
 		var last := t > 26
-		var area := strike(b, 3.0 if last else 2.2, 1.0, 0.7, 14 if last else 7, 13 if last else 1)
+		var area := strike(b, 3.0 if last else 2.2, 1.0, 0.7, 11 if last else 5, 13 if last else 1)
 		tell(&"arc", b.x, b.y, { face = b.face, reach = 2.3 if last else 1.9, flip = t % 16 > 8, body = b })
 		smash(area.grow_individual(0.3, 0, 0.3, 0), b)
 	var o := nearest(b)
@@ -325,6 +398,93 @@ func _combo(b: Fighter, t: int) -> Hold:
 	b.vy = minf(b.vy, 2.0)
 	_end_after(b, t, 38)
 	return Hold.LOCK
+
+
+## 槍。空中で下を押しながら出すと、真下へ突き降りて、当たると跳ね上がる
+func _spear(b: Fighter, t: int) -> Hold:
+	if not b.diving:
+		if t == 7:
+			strike(b, 4.0, 0.7, 0.5, 18, 10)
+			tell(&"thrust", b.x, b.y, { face = b.face })
+			smash_front(b, 4.0)
+		_end_after(b, t, 17)
+		return Hold.LOCK if b.on_ground else Hold.NONE
+	if t < 5:
+		b.vy = minf(b.vy, 0.0)
+		return Hold.NONE
+	if strike_area(b, Rect2(b.x - 0.75, b.y, 1.5, 1.7), 17, 3) > 0:
+		b.act = &""
+		b.vy = -18.0
+		b.on_ground = false
+		b.jumped_twice = false
+		return Hold.NONE
+	if b.on_ground or b.on_vine or b.crawling or t > 70:
+		b.act = &""
+		if b.on_ground:
+			tell(&"slam", b.x, b.y + 0.4)
+			smash(Rect2(b.x - 1.0, b.y, 2.0, 1.6), b)
+		return Hold.NONE
+	b.vy = 20.0
+	return Hold.NONE
+
+
+func _claw(b: Fighter, t: int) -> Hold:
+	if t in [4, 10, 16]:
+		var area := strike_area(b, Rect2(b.x - 0.3 if b.face > 0 else b.x - 1.8, b.y - 0.95, 2.1, 1.6), 5, 2)
+		tell(&"arc", b.x, b.y, { face = b.face, reach = 1.7, flip = t == 10, body = b })
+		smash_front(b)
+		if area > 0:
+			var heal := 2.0 * area * b.power(&"claw")
+			b.hp = minf(b.max_hp, b.hp + heal)
+			tell(&"heal", b.x, b.y, { amount = roundi(heal), body = b })
+	_end_after(b, t, 22)
+	return Hold.NONE
+
+
+## 居合。溜め（15コマ）→ 駆け抜け（8コマ）→ 残心。外すと残心が長い
+func _iai(b: Fighter, t: int) -> Hold:
+	const START := 15
+	const FINISH := 23
+	if t < START:
+		return Hold.LOCK if b.on_ground else Hold.NONE
+	if t < FINISH:
+		if t == START:
+			b.invincible = maxi(b.invincible, FINISH - START)
+			b.cut_from = b.x
+		var from := b.x
+		slide(b, b.face * 0.85)
+		b.vy = 0.0
+		var area := Rect2(minf(from, b.x) - 0.8, b.y - 1.0, absf(b.x - from) + 1.6, 1.7)
+		strike_area(b, area, 32, 12, b.struck)
+		smash_front(b, 1.5)
+		if t == FINISH - 1:
+			tell(&"cut", b.cut_from, b.y, { to = b.x })
+		return Hold.FLOAT
+	_end_after(b, t, 36 if not b.struck.is_empty() else 44)
+	return Hold.LOCK
+
+
+## 雷。狙った相手か封印に、すぐ届く
+func _strike_bolt(b: Fighter) -> void:
+	const REACH := 12.0
+	var at := aim(b, REACH, Maze.SEAL)
+	var to := b.pos
+	if at.is_empty(): # 狙うものがなければ、正面の壁まで
+		while absf(to.x - b.x) < REACH and not maze.is_solid(floori(to.x + b.face * 0.5), floori(to.y)):
+			to.x += b.face * 0.5
+	else:
+		to = at.to
+	tell(&"bolt", b.x, b.y - 0.1, { to = to, body = b })
+	if at.has("gate"):
+		open_gate(at.gate, b)
+	elif at.has("body"):
+		var o: Fighter = at.body
+		var damage := 11.0 * b.power(&"thunder")
+		if o.frost > 0:
+			damage *= 2.5
+			o.frost = 0
+			tell(&"shatter", o.x, o.y)
+		hit(b, o, damage, b.face * 5.0)
 
 
 func _shoot(b: Fighter, kind: StringName, at: Dictionary, speed: float, damage: float, life: int) -> void:
@@ -345,19 +505,21 @@ func fire_shot(by: Fighter, kind: StringName, from: Vector2, speed: Vector2, dam
 	shots.append(s)
 
 
-func _throw_bomb(b: Fighter) -> void:
-	var q := Bomb.new()
+func _throw_lob(b: Fighter, kind: StringName) -> void:
+	var q := Lob.new()
+	q.kind = kind
 	q.x = b.x + b.face * 0.4
 	q.y = b.y - 0.3
-	q.vx = b.face * 9.0 + b.vx * 0.3
-	q.vy = -8.0
+	q.vx = b.face * (4.0 if kind == &"trap" else 9.0) + b.vx * 0.3
+	q.vy = -4.0 if kind == &"trap" else -8.0
+	q.time = 60 if kind == &"bomb" else 240
 	q.by = b
 	var at := aim(b, 17.0, Maze.TARGET)
 	if at.has("gate"): # 的が狙えるなら、0.7秒で届くように投げ上げる
 		const FLY := 0.7
 		q.vx = (at.to.x - q.x) / FLY
 		q.vy = (at.to.y - q.y - 22.5 * FLY * FLY) / FLY
-	bombs.append(q)
+	lobs.append(q)
 
 
 func _pull_hook(b: Fighter, t: int) -> Hold:
@@ -459,30 +621,60 @@ func move_shots() -> void:
 			var toward := Vector2(s.x, s.y).direction_to(s.chase.pos) * 26.0
 			s.vx = toward.x
 			s.vy = toward.y
+		if s.kind == &"boomerang" and not s.chase:
+			_steer_boomerang(s)
 		for i in 2:
 			if s.life > 0:
 				s.x += s.vx * Mover.STEP / 2.0
 				s.y += s.vy * Mover.STEP / 2.0
 				_check_shot(s)
 		s.life -= 1
+		if s.kind == &"gravity" and s.life <= 0:
+			_add_zone(&"gravity", s.x - s.vx * Mover.STEP, s.y - s.vy * Mover.STEP, s.by, 85)
 	shots.assign(shots.filter(func(s: Shot) -> bool: return s.life > 0))
-	for q in bombs:
-		_move_bomb(q)
-	bombs.assign(bombs.filter(func(q: Bomb) -> bool: return q.time > 0))
+	for q in lobs:
+		if q.kind == &"bomb":
+			_move_bomb(q)
+		else:
+			_move_jar(q)
+	lobs.assign(lobs.filter(func(q: Lob) -> bool: return q.time > 0))
+	for z in zones:
+		_tick_zone(z)
+	zones.assign(zones.filter(func(z: Zone) -> bool: return z.life > 0))
+
+
+## 飛び始めてしばらくするか壁に当たると、投げた人へ戻る。戻りは壁を抜ける
+func _steer_boomerang(s: Shot) -> void:
+	if not s.returning and s.life < 128:
+		s.returning = true
+		s.struck.clear()
+	if s.returning:
+		var home := s.by.pos - Vector2(s.x, s.y)
+		if home.length() < 0.8 or s.by.hp <= 0.0:
+			s.life = 0
+			return
+		s.vx = home.normalized().x * 26.0
+		s.vy = home.normalized().y * 26.0
 
 
 func _check_shot(s: Shot) -> void:
 	var at := Vector2(s.x, s.y)
-	if s.kind == &"arrow" and s.by.is_player():
+	if s.kind in [&"arrow", &"boomerang"] and s.by.is_player():
 		for g in gates:
 			if g.kind == Maze.TARGET and not g.open and at.distance_to(Vector2(g.x, g.y)) < 1.0:
 				open_gate(g, s.by)
-				s.life = 0
+				if s.kind == &"arrow":
+					s.life = 0
 				return
 	for o in bodies:
+		if s.kind == &"gravity" or o in s.struck: # 引力の玉は、敵を通り抜けてから止まる
+			continue
 		if not are_enemies(s.by, o) or absf(o.x - s.x) >= 0.6 or absf(o.y - s.y) >= 0.75:
 			continue
 		var result := hit(s.by, o, s.damage, signf(s.vx) * 5.0, s)
+		if result == Hit.DONE and s.kind == &"boomerang" and not s.chase:
+			s.struck.append(o)
+			continue
 		if result == Hit.DONE:
 			s.life = 0
 			if s.kind == &"fire":
@@ -499,7 +691,12 @@ func _check_shot(s: Shot) -> void:
 			break
 	var cell := maze.cell_at(s.x, s.y)
 	if s.life > 0 and not s.chase and maze.is_solid(floori(s.x), floori(s.y)):
-		if (s.kind == &"fire" or s.kind == &"ice") and s.by.is_player():
+		if s.kind == &"boomerang":
+			if not s.returning:
+				s.returning = true
+				s.struck.clear()
+			return
+		if s.kind in [&"fire", &"ice", &"gravity"] and s.by.is_player():
 			for g in gates:
 				if g.kind == Maze.SEAL and not g.open and g.cells.has(cell):
 					open_gate(g, s.by)
@@ -507,7 +704,93 @@ func _check_shot(s: Shot) -> void:
 		tell(&"spark", s.x, s.y, { kind = s.kind })
 
 
-func _move_bomb(q: Bomb) -> void:
+func _is_near_target(at: Vector2, reach: float) -> Dictionary:
+	for g in gates:
+		if g.kind == Maze.TARGET and not g.open and at.distance_to(Vector2(g.x, g.y)) < reach:
+			return g
+	return {}
+
+
+## 罠と毒の瓶。罠は床に落ちて残り、瓶は当たった所で割れる
+func _move_jar(q: Lob) -> void:
+	q.time -= 1
+	q.vy += 45.0 * Mover.STEP
+	var target := _is_near_target(Vector2(q.x, q.y), 1.3)
+	if not target.is_empty() and q.by.is_player():
+		open_gate(target, q.by)
+		q.time = 0
+		return
+	var nx := q.x + q.vx * Mover.STEP
+	var ny := q.y + q.vy * Mover.STEP
+	var breaks := false
+	if maze.is_solid(floori(nx), floori(q.y)):
+		q.vx *= -0.3
+		breaks = true
+	else:
+		q.x = nx
+	var row := floori(ny + 0.35)
+	var on_plank := maze.tile_at(floori(q.x), row) == Maze.Tile.PLANK and q.y + 0.35 <= row + 0.01
+	if q.vy > 0.0 and (maze.is_solid(floori(q.x), row) or on_plank):
+		q.time = 0
+		_add_zone(q.kind, q.x, row - 0.45, q.by, 1500 if q.kind == &"trap" else 250)
+		return
+	if maze.is_solid(floori(q.x), floori(ny - 0.2)):
+		q.vy = maxf(q.vy, 0.0)
+	else:
+		q.y = ny
+	if q.kind == &"poison":
+		breaks = breaks or bodies.any(func(o: Fighter) -> bool: return are_enemies(q.by, o) and o.pos.distance_to(Vector2(q.x, q.y)) < 0.9)
+		if breaks:
+			q.time = 0
+			_add_zone(&"poison", q.x, q.y, q.by, 250)
+
+
+func _add_zone(kind: StringName, x: float, y: float, by: Fighter, life: int) -> void:
+	var z := Zone.new()
+	z.kind = kind
+	z.x = x
+	z.y = y
+	z.by = by
+	z.life = life
+	if kind == &"trap": # 多すぎたら、古いものから消える
+		var mine := zones.filter(func(o: Zone) -> bool: return o.kind == &"trap" and o.by == by and o.life > 0)
+		if mine.size() >= TRAP_LIMIT:
+			mine[0].life = 0
+	zones.append(z)
+	tell(&"settle", x, y, { kind = kind })
+
+
+func _tick_zone(z: Zone) -> void:
+	z.age += 1
+	z.life -= 1
+	for o in bodies.duplicate():
+		if not are_enemies(z.by, o):
+			continue
+		var dx: float = z.x - o.x
+		var dy: float = z.y - o.y
+		match z.kind:
+			&"gravity":
+				if Vector2(dx, dy).length() < PULL_REACH and o.invincible <= 0:
+					if absf(dx) > 0.4:
+						slide(o, signf(dx) * 0.12)
+					if dy < -0.8:
+						o.vy -= 0.7
+			&"trap":
+				if z.age > TRAP_READY and absf(dx) < 0.8 and absf(dy) < 0.9 and o.invincible <= 0:
+					z.life = 0
+					tell(&"snap", z.x, z.y)
+					if hit(z.by, o, 8.0 * z.by.power(&"trap"), 0.0) == Hit.DONE and o.thaw <= 0:
+						o.stun = 70
+						o.thaw = 200 # 止まり続けないように、凍りと同じ間は続けて止まらない
+						o.act = &""
+						o.warn = 0
+					return
+			&"poison":
+				if z.age % 20 == 0 and absf(dx) < POISON_REACH and dy > -1.0 and dy < 1.6 and o.invincible <= 0:
+					seep(o, 3.0 * z.by.power(&"poison"), z.by)
+
+
+func _move_bomb(q: Lob) -> void:
 	q.time -= 1
 	q.vy += 45.0 * Mover.STEP
 	var nx := q.x + q.vx * Mover.STEP
@@ -523,13 +806,13 @@ func _move_bomb(q: Bomb) -> void:
 		q.y = ny
 	var at := Vector2(q.x, q.y)
 	var touches := bodies.any(func(o: Fighter) -> bool: return are_enemies(q.by, o) and o.pos.distance_to(at) < 1.15)
-	touches = touches or gates.any(func(g: Dictionary) -> bool: return g.kind == Maze.TARGET and not g.open and at.distance_to(Vector2(g.x, g.y)) < 1.3)
+	touches = touches or not _is_near_target(at, 1.3).is_empty()
 	if q.time <= 0 or touches:
 		q.time = 0
 		_explode(q)
 
 
-func _explode(q: Bomb) -> void:
+func _explode(q: Lob) -> void:
 	var at := Vector2(q.x, q.y)
 	tell(&"boom", q.x, q.y)
 	feel(q.x, q.y, 4, 13.0)

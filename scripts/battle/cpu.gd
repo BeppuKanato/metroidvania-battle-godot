@@ -397,6 +397,8 @@ static func fight(game: Match, b: Fighter, t: Fighter, k: Mover.Keys) -> void:
 static func _danger(game: Match, b: Fighter, t: Fighter) -> StringName:
 	if t.act == &"hammer" and t.act_time > 12 and t.act_time < 24:
 		return &"hammer"
+	if t.act == &"iai" and t.act_time > 6 and t.act_time < 15 and absf(t.y - b.y) < 1.5:
+		return &"iai"
 	if t.warn > 0 and t.warn < 8:
 		return &"guard"
 	for s in game.shots:
@@ -412,6 +414,27 @@ static func _options(b: Fighter, t: Fighter, gap: float, dy: float) -> Array[Str
 		if (b.has(skill) or Skills.kind(skill) == Skills.FREE) and b.ready_to(skill):
 			for i in count:
 				out.append(skill)
+	if t.frost > 6 and gap < 11.0 and b.has(&"thunder") and b.ready_to(&"thunder"): # 凍った相手には雷
+		return [&"thunder"]
+	if t.stun > 20 and absf(dy) < 1.2: # 止まった相手には、重い一撃
+		for skill: StringName in [&"iai", &"hammer"]:
+			if b.has(skill) and b.ready_to(skill) and gap < (6.5 if skill == &"iai" else 2.8):
+				return [skill]
+	if gap < 4.0 and absf(dy) < 0.9:
+		add.call(&"spear", 2)
+	if gap > 1.5 and gap < 6.0 and absf(dy) < 0.9:
+		add.call(&"iai", 1)
+	if gap < 1.9 and absf(dy) < 1.1:
+		add.call(&"claw", 4 if b.hp < b.max_hp * 0.7 else 2)
+	if gap > 1.5 and gap < 6.0 and b.on_ground:
+		add.call(&"trap", 1)
+	if gap > 2.0 and gap < 9.0:
+		add.call(&"boomerang", 2)
+		add.call(&"gravity", 1)
+		if absf(dy) < 3.0:
+			add.call(&"poison", 1)
+	if gap < 11.0:
+		add.call(&"thunder", 2)
 	if gap < 2.9 and absf(dy) < 1.4:
 		add.call(&"combo", 2)
 		add.call(&"hammer", 3 if t.stun > 10 else 1)

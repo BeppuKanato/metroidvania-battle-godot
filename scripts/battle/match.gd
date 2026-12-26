@@ -106,7 +106,8 @@ func next_round() -> void:
 	show_all = false
 	stop = 0
 	shots.clear()
-	bombs.clear()
+	lobs.clear()
+	zones.clear()
 	_met.clear()
 	gates.assign(all_gates.filter(func(g: Dictionary) -> bool: return g.round <= round_now))
 	var from := Array(world.starts)
@@ -461,6 +462,7 @@ func _tick_body(b: Fighter, keys: Mover.Keys) -> void:
 		return
 	var k := Cpu.think(self, b) if b.is_cpu else keys
 	b.lean = k.dir
+	b.low = k.down
 	if k.skill != &"":
 		var slot := Skills.SLOTS.find(k.skill)
 		if phase != Phase.EXPLORE or not swap(b, slot):
@@ -577,7 +579,8 @@ func _to_hall() -> void:
 	left = 150
 	maze = hall
 	shots.clear()
-	bombs.clear()
+	lobs.clear()
+	zones.clear()
 	gates.clear()
 	_fallen.clear()
 	bodies.assign(players)
@@ -633,6 +636,9 @@ func dispose() -> void:
 	for b in players + mobs:
 		b.hook_body = null
 		b.burn_by = null
+		b.struck.clear()
 		b.mind = null
 	shots.clear()
+	lobs.clear()
+	zones.clear()
 	bodies.clear()

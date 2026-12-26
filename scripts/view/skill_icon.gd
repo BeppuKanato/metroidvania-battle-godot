@@ -38,6 +38,36 @@ static func draw(on: CanvasItem, skill: StringName, at: Vector2, size: float, co
 			on.draw_circle(at + Vector2(-0.1, 0.2) * s, s * 0.6, color)
 			line.call(Vector2(0.3, -0.25), Vector2(0.55, -0.6))
 			on.draw_circle(at + Vector2(0.65, -0.72) * s, s * 0.16, color)
+		&"spear":
+			line.call(Vector2(-0.75, 0.75), Vector2(0.4, -0.4), 1.1)
+			on.draw_colored_polygon(_shape(at, s, [Vector2(0.9, -0.9), Vector2(0.62, -0.12), Vector2(0.12, -0.62)]), color)
+		&"claw":
+			for i in 3:
+				var o := (i - 1) * 0.45
+				on.draw_arc(at + Vector2(o - 0.75, 0) * s, s * 0.95, -0.75, 0.75, 10, color, thick * 1.2)
+		&"iai":
+			line.call(Vector2(-0.95, 0.35), Vector2(0.95, -0.35), 1.3)
+			line.call(Vector2(-0.5, -0.35), Vector2(0.3, -0.62), 0.7)
+			line.call(Vector2(-0.3, 0.65), Vector2(0.5, 0.38), 0.7)
+		&"thunder":
+			on.draw_colored_polygon(_shape(at, s, [Vector2(0.25, -0.95), Vector2(-0.5, 0.15), Vector2(-0.05, 0.15), Vector2(-0.25, 0.95), Vector2(0.55, -0.2), Vector2(0.08, -0.2)]), color)
+		&"gravity":
+			on.draw_circle(at, s * 0.28, color)
+			for i in 3:
+				var a := TAU * i / 3.0
+				on.draw_arc(at, s * 0.75, a, a + 1.4, 10, color, thick)
+		&"trap":
+			line.call(Vector2(-0.85, 0.6), Vector2(0.85, 0.6), 1.3)
+			for i in 4:
+				var x := -0.63 + i * 0.42
+				on.draw_colored_polygon(_shape(at, s, [Vector2(x - 0.18, 0.5), Vector2(x, -0.45), Vector2(x + 0.18, 0.5)]), color)
+		&"boomerang":
+			line.call(Vector2(-0.7, 0.6), Vector2(0.15, -0.65), 2.0)
+			line.call(Vector2(0.1, -0.6), Vector2(0.8, 0.5), 2.0)
+		&"poison":
+			on.draw_circle(at + Vector2(0, 0.25) * s, s * 0.6, color)
+			on.draw_rect(Rect2(at + Vector2(-0.2, -0.75) * s, Vector2(0.4, 0.6) * s), color)
+			line.call(Vector2(-0.32, -0.8), Vector2(0.32, -0.8))
 		&"hook":
 			line.call(Vector2(0, 0.9), Vector2(0, -0.3))
 			on.draw_arc(at + Vector2(0, -0.35) * s, s * 0.5, PI * 0.15, PI * 1.5, 14, color, thick)

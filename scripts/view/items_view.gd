@@ -22,7 +22,13 @@ func _draw() -> void:
 				_draw_orb(o)
 	for s in game.shots:
 		_draw_shot(s)
-	for q in game.bombs:
+	for z in game.zones:
+		if game.phase != Match.Phase.EXPLORE or maze_view.is_lit(game.world.cell_at(z.x, z.y)):
+			_draw_zone(z)
+	for q in game.lobs:
+		if q.kind != &"bomb":
+			SkillIcon.draw(self, q.kind, Vector2(q.x, q.y) * Maze.PIXELS, 18.0, Color(1.2, 1.7, 0.8) if q.kind == &"poison" else Color("b9c3c9"))
+			continue
 		var at := Vector2(q.x, q.y) * Maze.PIXELS
 		draw_circle(at, 9.0, Color("39424a"))
 		draw_circle(at + Vector2(3, -3), 2.5, Color("7f8b94"))
@@ -58,6 +64,39 @@ func _draw_orb(o: Dictionary) -> void:
 		draw_string(font, at + Vector2(-80, -26), text, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color.WHITE)
 
 
+## 床の罠、毒、引力
+func _draw_zone(z: Battle.Zone) -> void:
+	var at := Vector2(z.x, z.y) * Maze.PIXELS
+	var fade := minf(1.0, z.life / 30.0)
+	match z.kind:
+		&"trap": # 自分の罠ははっきり、相手の罠はよく見れば分かるくらいに
+			var mine := z.by == game.me
+			var ready := z.age > Battle.TRAP_READY
+			var color := Color(0.9, 1.5, 0.7) if mine else Color("8b7f86")
+			color.a = (1.0 if mine else 0.5) * fade * (1.0 if ready else 0.5)
+			draw_line(at + Vector2(-17, 13), at + Vector2(17, 13), color, 3.0)
+			for i in 5:
+				var x := -14.0 + i * 7.0
+				draw_colored_polygon(PackedVector2Array([at + Vector2(x - 3, 12), at + Vector2(x, 2 if ready else 9), at + Vector2(x + 3, 12)]), color)
+		&"poison":
+			var wide := Battle.POISON_REACH * Maze.PIXELS
+			draw_set_transform(at + Vector2(0, 13), 0.0, Vector2(1.0, 0.16))
+			draw_circle(Vector2.ZERO, wide, Color(0.45, 0.8, 0.25, 0.4 * fade))
+			draw_set_transform(Vector2.ZERO)
+			for i in 9: # 立ちのぼる泡
+				var rise := fposmod(z.age * 0.5 + i * 13.0, 44.0)
+				var x := sin(i * 2.4 + z.age * 0.02) * wide * 0.85
+				draw_circle(at + Vector2(x, 12 - rise), 5.0 - rise * 0.07, Color(0.8, 1.6, 0.45, 0.55 * fade * (1.0 - rise / 44.0)))
+		&"gravity":
+			draw_circle(at, 11.0 + sin(z.age * 0.4) * 2.0, Color(0.12, 0.05, 0.2, fade))
+			draw_arc(at, 13.0, 0, TAU, 24, Color(1.8, 1.0, 2.6, fade), 3.0)
+			for i in 10: # 中心へ流れ込む筋
+				var near := fposmod(1.0 - z.age / 40.0 + i * 0.37, 1.0)
+				var way := Vector2.from_angle(i * 2.399 + z.age * 0.03)
+				var far := near * Battle.PULL_REACH * Maze.PIXELS
+				draw_line(at + way * (14.0 + far), at + way * (26.0 + far), Color(1.6, 1.0, 2.4, 0.6 * fade * (1.0 - near)), 2.0)
+
+
 func _draw_shot(s: Battle.Shot) -> void:
 	var at := Vector2(s.x, s.y) * Maze.PIXELS
 	var speed := Vector2(s.vx, s.vy)
@@ -80,6 +119,14 @@ func _draw_shot(s: Battle.Shot) -> void:
 				var a := Vector2.from_angle(game.frame / 12.0 + i * PI / 3.0) * 14.0
 				draw_line(at - a, at + a, Color(0.9, 1.7, 2.3), 4.0)
 			draw_circle(at, 5.0, Color(1.8, 2.2, 2.5))
+		&"boomerang":
+			var spin := game.frame * 0.55
+			for turn: float in [0.0, 1.9]:
+				draw_line(at, at + Vector2.from_angle(spin + turn) * 14.0, Color(1.35, 1.05, 0.6), 6.0)
+			draw_arc(at, 14.0, spin, spin + 2.6, 12, Color(1.4, 1.3, 0.9, 0.35), 3.0)
+		&"gravity":
+			draw_circle(at, 10.0, Color(0.15, 0.06, 0.24))
+			draw_arc(at, 11.0, 0, TAU, 20, Color(1.8, 1.0, 2.6), 3.0)
 		_:
 			draw_circle(at, 9.0, Color(2.2, 0.9, 0.6))
 			draw_circle(at, 4.5, Color(2.6, 2.2, 1.8))

@@ -13,6 +13,7 @@ var hp := 100.0
 var max_hp := 100.0
 var face := 1
 var lean := 0            ## 押している向き
+var low := false         ## 下を押している
 
 # 技
 var hands: Array[StringName] = [&"", &"", &"", &"", &""]
@@ -20,6 +21,9 @@ var stars := {}          ## 技 → 強化の段階
 var cooldown := {}       ## 技 → 残りコマ
 var act := &""           ## 出している技
 var act_time := 0
+var cut_from := 0.0      ## 居合で駆け出した位置
+var diving := false      ## 槍で突き降りている
+var struck: Array[Fighter] = []  ## 居合の1回で、もう斬った相手
 var hook_end := Vector2.ZERO
 var hook_hold := &""     ## 鎖が掛かったもの。"wall" か "body"、空なら空振り
 var hook_body: Fighter
@@ -112,6 +116,8 @@ func reset(at: Vector2) -> void:
 	hp = max_hp
 	act = &""
 	hook_body = null
+	diving = false
+	struck.clear()
 	invincible = 0
 	stun = 0
 	guard = 0

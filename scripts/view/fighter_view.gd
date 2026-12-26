@@ -166,8 +166,25 @@ func _draw_skill() -> void:
 			var pull := clampf(t / 6.0, 0.0, 1.0) * 7.0 if t <= 6 else 0.0
 			draw_arc(front * 8.0, 15.0, -1.2 if body.face > 0 else PI - 1.2, 1.2 if body.face > 0 else PI + 1.2, 12, Color("c69a63"), 3.0)
 			draw_line(front * (8.0 - pull), front * 26.0, Color("f4e3b8"), 2.0)
-		&"fire", &"ice":
-			var glow := Color(2.4, 1.1, 0.4) if body.act == &"fire" else Color(0.9, 1.8, 2.4)
+		&"spear":
+			var way := Vector2.DOWN if body.diving else front
+			var out := 1.0 if body.diving else clampf(t / 7.0, 0.0, 1.0) * -0.35 if t < 7 else maxf(0.0, 1.0 - (t - 7) / 10.0)
+			var tip := way * (34.0 + 62.0 * out)
+			var side := way.orthogonal() * 5.0
+			draw_line(way * (34.0 + 62.0 * out - 78.0), tip, Color("8a6a45"), 3.5)
+			draw_colored_polygon(PackedVector2Array([tip + way * 17.0, tip + side, tip - side]), Color(1.5, 1.6, 1.7))
+		&"claw":
+			for i in 3:
+				var root := front * 9.0 + Vector2(0, -6 + i * 5)
+				draw_line(root, root + Vector2(body.face * 13, 3 - (t % 6) * 1.5), Color(1.6, 1.5, 1.3), 2.0)
+		&"iai":
+			if t < 15:
+				draw_line(-front * 4.0 + Vector2(0, 4), -front * 30.0 + Vector2(0, 11), Color("4b3a5c"), 4.5)
+				draw_circle(-front * 3.0 + Vector2(0, 3), 1.5 + t * 0.22, Color(1.7, 1.9, 2.2, 0.8))
+			else:
+				draw_line(front * 6.0, front * 44.0 + Vector2(0, -5), Color(1.7, 1.8, 2.0), 3.5)
+		&"fire", &"ice", &"thunder", &"gravity":
+			var glow: Color = { &"fire": Color(2.4, 1.1, 0.4), &"ice": Color(0.9, 1.8, 2.4), &"thunder": Color(2.3, 2.1, 0.9), &"gravity": Color(1.5, 0.8, 2.3) }[body.act]
 			if t <= 10:
 				draw_circle(front * 16.0 + Vector2(0, -4), t * 0.9, glow)
 		&"counter":
@@ -243,7 +260,7 @@ func _draw_state() -> void:
 	if body.frost > 0:
 		draw_rect(Rect2(-14, -22, 28, 37), Color(0.7, 1.3, 1.9, 0.35))
 		draw_rect(Rect2(-14, -22, 28, 37), Color(1.2, 1.7, 2.0, 0.8), false, 2.0)
-	if body.warn > 0 or body.act == &"hammer" and body.act_time < 24 and not is_me:
+	if body.warn > 0 or (body.act == &"hammer" and body.act_time < 24 or body.act == &"iai" and body.act_time < 15) and not is_me:
 		draw_string(ThemeDB.fallback_font, Vector2(-4, -36), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(2.4, 1.2, 0.5))
 	if body.is_player() or body.hp < body.max_hp:
 		var part := body.hp / body.max_hp

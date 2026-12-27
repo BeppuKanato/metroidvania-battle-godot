@@ -109,7 +109,7 @@ func _draw_shard(c: Dictionary) -> void:
 	var wide := 5.0 + 3.0 * absf(cos(game.frame * 0.05 + c.cell))
 	draw_circle(at, 17.0, Color(color, 0.16))
 	draw_colored_polygon(PackedVector2Array([at + Vector2(0, -13), at + Vector2(wide, 0), at + Vector2(0, 13), at + Vector2(-wide, 0)]), color * 1.5)
-	draw_line(at + Vector2(0, -13), at + Vector2(0, 13), Color(1.8, 1.8, 1.8, 0.7), 1.5)
+	StatIcon.draw(self, c.stat, at + Vector2(0, -26), 15.0, color * 1.2)
 
 
 ## 宝。床から浮いて、ゆっくり回る光を背負う。遠くからでも宝だと分かる大きさ
@@ -135,13 +135,9 @@ func _draw_orb(o: Dictionary) -> void:
 	if o.star > 0: # 強化済みは、まわりを星が回る
 		for i in 3:
 			draw_circle(at + Vector2.from_angle(game.frame * 0.05 + TAU * i / 3.0) * 21.0, 2.5, Color(2.4, 1.9, 0.8))
-	if Vector2(o.x - game.me.x, o.y - game.me.y).length() < 7.0:
-		var text := game.label(game.me, o.skill, o.star)
-		if game.me.has(o.skill) and game.me.star(o.skill) < Skills.MAX_STAR:
-			text += "（強化）"
-		var font := ThemeDB.fallback_font
-		draw_string_outline(font, at + Vector2(-80, -26), text, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, 5, Color(0, 0, 0, 0.8))
-		draw_string(font, at + Vector2(-80, -26), text, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color.WHITE)
+	if game.me.has(o.skill) and game.me.star(o.skill) < Skills.MAX_STAR: # 拾うと強化になるものは、上向きの矢印
+		var top := at + Vector2(0, -30 + sin(game.frame * 0.12) * 3.0)
+		draw_colored_polygon(PackedVector2Array([top + Vector2(-8, 4), top + Vector2(0, -7), top + Vector2(8, 4)]), Color(2.0, 1.7, 0.7))
 
 
 ## 床の罠、毒、引力

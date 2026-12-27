@@ -78,7 +78,6 @@ func _start_round() -> void:
 			maze_view.add_child(view)
 			_chests[c.room] = view
 	camera.follow(game.me.pos * Maze.PIXELS, game.world)
-	hud.title("第%dラウンド" % game.round_now if game.rounds > 1 else "宝を探せ" if game is Hunt else "探索開始", 1.2)
 	effects.play(&"gong")
 
 
@@ -87,7 +86,6 @@ func _enter_hall() -> void:
 	maze_view.visible = false
 	hall_view.visible = true
 	camera.hold(game.hall.room_middle(0) * Maze.PIXELS + Vector2(0, 46)) # 床が技の枠より上に来る高さ
-	hud.title("決戦" if game is Hunt else "乱闘", 1.6)
 	effects.play(&"gong")
 
 
@@ -137,7 +135,7 @@ func _look_around() -> void:
 	for b in game.mobs:
 		if b.is_big() and b.home == room and not _met.has(room): # 名乗り
 			_met[room] = true
-			hud.title(b.name, 1.4)
+			camera.focus(b.pos * Maze.PIXELS, 0.6, 1.15, 0.9)
 			effects.play(&"boss")
 			effects.shake(6.0)
 	if _chests.has(room):
@@ -147,7 +145,8 @@ func _look_around() -> void:
 		elif not view.visible: # ほかの人が先に開けていた
 			view.visible = true
 			view.open(false)
-			hud.title("先を越された…", 1.0)
+			effects.puff(view.position)
+			effects.play(&"snap")
 
 
 # ---- 起きたことを、絵と音にする ----
@@ -159,9 +158,7 @@ func _loudness(at: Vector2) -> float:
 func _show(e: Dictionary) -> void:
 	var at := Vector2(e.x, e.y) * Maze.PIXELS
 	match e.what: # どこにいても伝えるもの
-		&"news":
-			hud.news(e.text)
-			return
+		&"news": return # 文字のお知らせは画面に出さない（検査と記録用）
 		&"round":
 			_start_round()
 			return
@@ -169,7 +166,7 @@ func _show(e: Dictionary) -> void:
 			_enter_hall()
 			return
 		&"fight":
-			hud.title("始め", 0.4)
+			effects.shake(6.0)
 			effects.play(&"gong")
 			return
 		&"over":
@@ -190,8 +187,9 @@ func _show(e: Dictionary) -> void:
 		&"happening":
 			var info := Happening.look(game, e.kind)
 			effects.play(&"alarm" if e.soon else &"event")
-			if not e.soon:
-				hud.title(info.start, 1.3)
+			if not e.soon and maze_view.is_lit(game.world.cell_at(e.x, e.y)):
+				effects.ring(at, info.color * 1.6, 120.0, 0.6)
+				effects.flash(at, info.color, 9.0, 2.0, 0.6)
 			return
 		&"refill":
 			_chests[e.chest.room].close()
@@ -201,7 +199,8 @@ func _show(e: Dictionary) -> void:
 		&"gift":
 			if e.body == game.me:
 				var gift: Dictionary = Happening.GIFTS[e.kind]
-				hud.praise("「%s」を手に入れた！" % gift.name, gift.text + "（次の乱闘で使える）", Color(1.6, 1.4, 0.8))
+				hud.praise([_gift_icon(e.kind)], gift.color)
+				hud.teach(e.kind, gift.name, gift.text + "（次の乱闘で使える）", gift.color)
 				effects.ring(at, gift.color * 1.6, 130.0, 0.6)
 				effects.dust(at, gift.color * 1.6, 60, 240.0)
 				effects.flash(at, gift.color, 11.0, 2.4, 0.9)
@@ -217,28 +216,28 @@ func _show(e: Dictionary) -> void:
 			return
 		&"beat": # モードBで人を倒した。宝は床に落ちる
 			if e.from == game.me:
-				hud.praise("%sを倒した！" % e.body.name, "宝が床に落ちた。拾え！" if e.dropped else "", Color(1.6, 1.0, 0.9))
+				hud.praise([_face_icon(e.body)] + ([TreasureIcon.draw] if e.dropped else []), Color(1.0, 0.6, 0.45))
 				effects.slow(0.35)
 				effects.play(&"steal")
 			elif e.body == game.me and e.dropped:
-				hud.title("宝を1つ落とした…", 1.4)
+				effects.flash(at, Color("ff6a4a"), 12.0, 2.4, 0.8)
+				effects.play(&"glass")
 			if e.dropped:
 				effects.dust(at, Color(2.4, 1.9, 0.8), 40, 200.0)
 			return
 		&"underdog":
 			if e.body == game.me:
-				hud.praise("逆転の光！", "体力・攻撃・速さがすべて上がった", Color(0.9, 1.6, 1.8))
+				hud.praise([_stat_icon("attack"), _stat_icon("hp"), _stat_icon("speed")], Color(0.6, 0.9, 1.0))
 				effects.ring(at, Color(1.0, 2.0, 2.4), 150.0, 0.7)
 				effects.dust(at, Color(1.0, 2.0, 2.4), 80, 260.0)
 				effects.play(&"gift")
 			return
 		&"bounty":
 			if e.from == game.me:
-				hud.praise("賞金%dを獲得！" % Happening.BOUNTY, "%sを倒した" % e.body.name, Color(1.7, 1.2, 1.5))
+				hud.praise([_face_icon(e.body), _coin_icon], Color(1.0, 0.8, 0.4))
 				effects.play(&"over")
 			return
 		&"storm_soon":
-			hud.title("天の雷", 0.5)
 			effects.play(&"alarm")
 			return
 	var loud := _loudness(Vector2(e.x, e.y))
@@ -278,7 +277,6 @@ func _show(e: Dictionary) -> void:
 		&"shatter": # 凍った相手に雷が落ちた
 			effects.rubble(at, Color(0.9, 1.5, 1.9))
 			effects.ring(at, Color(1.3, 2.0, 2.5), 80.0, 0.35)
-			effects.words(at + Vector2(0, -56), "粉砕", Color(1.4, 2.0, 2.4), 26)
 			effects.play(&"freeze", loud)
 		&"settle":
 			if e.kind == &"poison":
@@ -298,7 +296,8 @@ func _show(e: Dictionary) -> void:
 		&"bounce":
 			effects.ring(at, Color(1.6, 2.2, 2.6), 90.0 if e.rank == 0 else 60.0, 0.4)
 			effects.flash(at, Color("bfeaff"), 8.0, 2.0 if e.rank == 0 else 1.0, 0.3)
-			effects.words(at + Vector2(0, -40), ["パーフェクト", "グレート", "グッド"][e.rank], Color(1.4, 1.9, 2.2), 30 if e.rank == 0 else 22)
+			for i in 3 - int(e.rank): # うまくいくほど、輪が増える
+				effects.ring(at, Color(1.4, 1.9, 2.2), 60.0 + i * 45.0, 0.35 + i * 0.12)
 			effects.play(&"perfect" if e.rank == 0 else &"bounce", loud)
 		&"spark": effects.sparks(at, 0.0, Color(2.2, 1.1, 0.5) if e.kind == &"fire" else Color(1.1, 1.8, 2.2) if e.kind == &"ice" else Color(1.4, 1.3, 1.0), 8)
 		&"boom":
@@ -332,7 +331,7 @@ func _show(e: Dictionary) -> void:
 		&"angry":
 			effects.ring(at, Color(2.6, 0.8, 0.4), 150.0, 0.5)
 			effects.dust(at, Color(2.4, 0.8, 0.4), 40, 240.0)
-			effects.words(at + Vector2(0, -60), "怒り", Color(2.4, 0.8, 0.5), 30)
+			effects.shake(8.0)
 			effects.play(&"boss", loud)
 		&"quake":
 			effects.ring(at, Color(1.6, 1.4, 0.9, 0.8), 110.0, 0.3)
@@ -346,7 +345,7 @@ func _show(e: Dictionary) -> void:
 		&"shard":
 			effects.ring(at, ItemsView.SHARD_COLORS[e.stat] * 1.4, 55.0, 0.35)
 			if e.body == game.me:
-				effects.words(at + Vector2(0, -34), "%sアップ" % game.shard_names()[e.stat], ItemsView.SHARD_COLORS[e.stat] * 1.4, 24)
+				effects.icon(at + Vector2(0, -34), _stat_icon(e.stat))
 				effects.dust(at, ItemsView.SHARD_COLORS[e.stat] * 1.4, 18, 120.0)
 				effects.play(&"shard")
 		&"storm":
@@ -363,11 +362,10 @@ func _show(e: Dictionary) -> void:
 		&"revive":
 			effects.ring(at, Color(1.0, 2.0, 2.4), 120.0, 0.6)
 			effects.dust(at, Color(1.0, 2.0, 2.4), 60, 220.0)
-			effects.words(at + Vector2(0, -56), "身代わり", Color(1.0, 1.9, 2.3), 26)
 			effects.play(&"gift")
 		&"steal":
 			if e.from == game.me: # 人を倒したのは大きな手柄
-				hud.praise("%sを倒した！" % e.body.name, "%s を奪った" % "・".join(e.names) if e.names else "", Color(1.6, 1.0, 0.9))
+				hud.praise([_face_icon(e.body)] + e.skills.slice(0, 4).map(_skill_icon), Color(1.0, 0.6, 0.45))
 				effects.slow(0.35)
 			effects.dust((e.from as Fighter).pos * Maze.PIXELS, Color(2.2, 1.0, 1.6), 40, 200.0)
 			effects.play(&"steal")
@@ -406,16 +404,15 @@ func _praise_boss(e: Dictionary, at: Vector2) -> void:
 	effects.play(&"boom", _loudness(Vector2(e.x, e.y)))
 	if e.from == game.me:
 		effects.play(&"over")
-		hud.praise("%sを倒した！" % e.body.name, "武器とかけらがたくさん出た" if game is Hunt else "★★の技とかけらが出た", Color(1.6, 1.35, 0.7))
+		hud.praise([EventMark._draw_crown], Color(1.0, 0.8, 0.4))
 		effects.slow(0.7, 0.22)
 
 
 ## 宝を取った瞬間。自分なら時間をゆっくりにしてたたえる
 func _praise_treasure(e: Dictionary, at: Vector2) -> void:
-	var hunt := game as Hunt
 	var gold := Color(2.4, 1.9, 0.7)
 	if e.body == game.me:
-		hud.praise("宝を手に入れた！", "これで%d個　残り%d個" % [e.count, hunt.remaining()], Color(1.7, 1.4, 0.6))
+		hud.treasure_got(at)
 		for i in 3:
 			effects.ring(at, gold, 80.0 + i * 60.0, 0.45 + i * 0.15)
 		effects.dust(at, gold, 90, 300.0)
@@ -427,5 +424,27 @@ func _praise_treasure(e: Dictionary, at: Vector2) -> void:
 	if maze_view.is_lit(game.world.cell_at(e.x, e.y)) and _loudness(Vector2(e.x, e.y)) > 0.0:
 		effects.ring(at, gold, 70.0)
 		effects.dust(at, gold, 30, 160.0)
-		hud.title("先を越された…", 0.9)
 	effects.play(&"alarm", 0.35)
+
+
+# ---- たたえる絵の部品。Glory と Effects.icon に渡す ----
+
+func _face_icon(b: Fighter) -> Callable:
+	return func(on: CanvasItem, at: Vector2, wide: float) -> void: PeopleBar.draw_face(on, at, wide, b.id, true)
+
+
+func _skill_icon(skill: StringName) -> Callable:
+	return func(on: CanvasItem, at: Vector2, wide: float) -> void: SkillIcon.draw(on, skill, at, wide, Skills.color(skill).lightened(0.3))
+
+
+func _gift_icon(kind: StringName) -> Callable:
+	return func(on: CanvasItem, at: Vector2, wide: float) -> void: GiftIcon.draw(on, kind, at, wide)
+
+
+func _stat_icon(stat: String) -> Callable:
+	return func(on: CanvasItem, at: Vector2, wide: float) -> void: StatIcon.draw(on, stat, at, wide, ItemsView.SHARD_COLORS[stat])
+
+
+func _coin_icon(on: CanvasItem, at: Vector2, wide: float) -> void:
+	on.draw_circle(at, wide / 2.0, Color("f7cf6a"))
+	on.draw_circle(at, wide * 0.32, Color("b8842a"))

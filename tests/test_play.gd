@@ -51,9 +51,8 @@ func _run() -> void:
 		await frames(1)
 		if m.phase == Match.Phase.BRAWL and m.left < 70 * 60:
 			await shot("乱闘%d" % m.round_now)
-		var title: String = game.hud._title.text
-		if game.hud._title.modulate.a > 0.95 and title in ["隠された宝の間", "秘境を見つけた", "先を越された…"]:
-			await shot("見つけた_" + title.left(2))
+		if game.hud.is_praising() and m.frame % 20 == 0:
+			await shot("手柄_%d" % m.frame)
 		if m.phase == Match.Phase.EXPLORE and m.left in [6000, 4000, 2500]:
 			await shot("探索_%d_%d" % [m.round_now, m.left])
 	check(game.result.visible, "最後まで終わらない")

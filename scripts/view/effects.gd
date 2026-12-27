@@ -206,6 +206,21 @@ func words(at: Vector2, text: String, color: Color, size := 20) -> void:
 	tween.tween_callback(label.queue_free)
 
 
+## 浮き上がって消える絵。picture は、描く先・位置・大きさを受け取って描く関数
+func icon(at: Vector2, picture: Callable, size := 26.0) -> void:
+	var node := Node2D.new()
+	node.position = at
+	node.z_index = 5
+	node.draw.connect(func() -> void:
+		node.draw_circle(Vector2.ZERO, size * 0.8, Color(0, 0, 0, 0.55))
+		picture.call(node, Vector2.ZERO, size))
+	add_child(node)
+	var tween := create_tween()
+	tween.tween_property(node, "position:y", at.y - 40.0, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(node, "modulate:a", 0.0, 0.3)
+	tween.tween_callback(node.queue_free)
+
+
 func _burst(at: Vector2, amount: int, seconds: float) -> CPUParticles2D:
 	var p := CPUParticles2D.new()
 	p.position = at

@@ -21,11 +21,8 @@ func _run() -> void:
 		limit -= 1
 		m.me.is_cpu = true
 		await frames(1)
-		var title: String = game.hud._title.text
-		if game.hud._title.modulate.a > 0.95 and title in ["宝を見つけた", "宝箱を見つけた", "先を越された…", "番人の王が宝を持って現れた"]:
-			await shot("見つけた_" + title.left(4))
-		if game.hud._praise.modulate.a > 0.95:
-			await shot("手柄_" + (game.hud._praise.text as String).left(5))
+		if game.hud.is_praising() and m.frame % 20 == 0:
+			await shot("手柄_%d" % m.frame)
 		if not m.happening.is_empty() and m.happening.soon and m.happening.left < 600:
 			await shot("予告_" + m.happening.kind)
 		if m.phase == Match.Phase.EXPLORE and m.left in [5400, 3000]:

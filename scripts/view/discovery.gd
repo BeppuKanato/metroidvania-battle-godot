@@ -4,7 +4,7 @@ extends Node
 ##   1. 道が開く     … 穴から光があふれ、中が気になる
 ##   2. 部屋に入る   … 周りが暗くなって宝が光り、カメラが寄る（秘境は逆に引いて、広さを見せる）
 ##   3. 宝箱を開ける … 光がはじけ、中から技の玉が浮かぶ
-##   4. 技を手に入れる … 輪が広がり、技の名前と説明が出る
+##   4. 技を手に入れる … 輪が広がる。初めての技だけ、名前と説明が出る
 ## どの間も操作は止めない。対戦中に自分だけ止まると不公平になるから。
 ##
 ## 下の @export の値は、Godotの画面で main.tscn の Discovery を選ぶと、右の「インスペクター」で変えられる。
@@ -70,7 +70,6 @@ func found(view: ChestView) -> void:
 	effects.play(&"secret" if secret else &"found")
 	effects.dust(view.position + Vector2(0, -20), Color(1.2, 1.7, 2.4) if secret else Color(2.2, 1.7, 0.8), 30, 70.0)
 	camera.focus(view.position, focus_pull, secret_zoom if secret else treasure_zoom, focus_seconds)
-	hud.title("秘境を見つけた" if secret else "宝箱を見つけた" if view.plain else "隠された宝の間", focus_seconds + 0.8)
 	var tween := create_tween()
 	tween.tween_property(darkness, "color", dim, 0.35)
 	tween.tween_interval(focus_seconds)
@@ -86,12 +85,11 @@ func chest_opened(view: ChestView, value: int) -> void:
 		effects.words(view.position + Vector2(0, -60), "+%d" % value, Color(2.0, 1.6, 0.7), 26)
 
 
-## モードBの宝が見えた。ガラス越しなら、行けない場所にあることも伝える
+## モードBの宝が見えた。カメラが寄るので、文字がなくても気づける。ガラス越しは音を変える
 func treasure_spotted(at: Vector2, glass: bool) -> void:
 	effects.play(&"secret" if glass else &"found")
 	effects.dust(at, CHEST_GOLD, 30, 80.0)
 	camera.focus(at, focus_pull, treasure_zoom, focus_seconds)
-	hud.title("ガラスの向こうに宝がある" if glass else "宝を見つけた", focus_seconds + 0.6, 88.0)
 
 
 func skill_got(at: Vector2, game: Match, skill: StringName, star: int) -> void:
@@ -101,4 +99,4 @@ func skill_got(at: Vector2, game: Match, skill: StringName, star: int) -> void:
 	effects.ring(at, color, 80.0, 0.5)
 	effects.dust(at, color, 26, 150.0)
 	effects.flash(at, base, 6.0, 1.6, 0.6)
-	hud.banner(game.label(game.me, skill, star), Skills.TABLE[skill].text, base)
+	hud.teach(skill, game.label(game.me, skill, star), Skills.TABLE[skill].text, base)

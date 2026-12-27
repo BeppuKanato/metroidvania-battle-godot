@@ -567,11 +567,13 @@ func _steal(from: Fighter, b: Fighter) -> void:
 	shuffle(list)
 	list.sort_custom(func(p: StringName, q: StringName) -> bool: return not from.has(p) and from.has(q)) # 持っていない技を優先
 	var count := list.size() / 2
+	var taken: Array[StringName] = []
 	var names := PackedStringArray()
 	for skill: StringName in list.slice(0, count):
 		var star := b.star(skill)
 		b.hands[b.hands.find(skill)] = &""
 		b.stars.erase(skill)
+		taken.append(skill)
 		names.append(Skills.title(skill, star))
 		if from.has(skill) or not _give(from, skill, star):
 			_drop_orb(b.safe_cell, skill, star, 90)
@@ -581,7 +583,7 @@ func _steal(from: Fighter, b: Fighter) -> void:
 		earn(from, cash)
 		names.append("通貨%d" % cash)
 	stats.steals += count
-	tell(&"steal", b.x, b.y, { from = from, body = b, names = names })
+	tell(&"steal", b.x, b.y, { from = from, body = b, skills = taken })
 	news("%sが%sから %s を奪った" % [from.name, b.name, "・".join(names)] if names else "%sが%sを倒した" % [from.name, b.name])
 
 

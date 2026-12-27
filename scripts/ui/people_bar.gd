@@ -1,0 +1,69 @@
+class_name PeopleBar
+extends Control
+## 画面の左上の、みんなの様子。文字の代わりに、色の顔と、宝の数だけ並んだ杯で見せる。
+## モードAでは、ラウンドの丸と得点の数字を出す。
+
+const ROW := 34.0
+
+var game: Match
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	if game == null:
+		return
+	var font := ThemeDB.fallback_font
+	var y := 28.0
+	if game.rounds > 1: # 今が何ラウンド目か
+		for i in game.rounds:
+			var at := Vector2(24 + i * 20, y - 4)
+			if i < game.round_now:
+				draw_circle(at, 6.0, Color("f7cf6a"))
+			else:
+				draw_arc(at, 6.0, 0, TAU, 16, Color("6f8683"), 1.5)
+		y += 24.0
+	for b in game.players:
+		var alive := b.hp > 0.0
+		draw_face(self, Vector2(28, y), 26.0, b.id, not alive)
+		if b == game.me: # 自分の印
+			draw_colored_polygon(PackedVector2Array([Vector2(4, y - 6), Vector2(11, y), Vector2(4, y + 6)]), Color.WHITE)
+		var x := 50.0
+		if game.phase == Match.Phase.BRAWL:
+			draw_rect(Rect2(x, y - 4, 74, 8).grow(1.5), Color(0, 0, 0, 0.6))
+			draw_rect(Rect2(x, y - 4, 74.0 * b.hp / b.max_hp, 8), Color("8fdc7a") if b.hp > b.max_hp * 0.35 else Color("ff8a5c"))
+			x += 88.0
+		if game is Hunt:
+			for i in b.treasures:
+				TreasureIcon.draw(self, Vector2(x + 9 + i * 20, y), 20.0, Color(TreasureIcon.GOLD, 1.0 if alive else 0.45))
+			if b.treasures >= Hunt.SHOWN_FROM and game.phase == Match.Phase.EXPLORE:
+				_draw_eye(Vector2(x + 18 + b.treasures * 20, y))
+		else:
+			draw_string_outline(font, Vector2(x, y + 6), str(b.points), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0, 0, 0, 0.8))
+			draw_string(font, Vector2(x, y + 6), str(b.points), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 1.0 if alive else 0.45))
+		y += ROW
+
+
+## 目の印。居場所が全員に見られている
+func _draw_eye(at: Vector2) -> void:
+	var color := Color(1.0, 0.55, 0.4, 0.7 + 0.3 * sin(game.frame * 0.1))
+	draw_arc(at + Vector2(0, 7), 13.0, -PI * 0.83, -PI * 0.17, 12, color, 2.5)
+	draw_arc(at + Vector2(0, -7), 13.0, PI * 0.17, PI * 0.83, 12, color, 2.5)
+	draw_circle(at, 3.8, color)
+
+
+## その人の色の顔。倒れていれば目がバツ
+static func draw_face(on: CanvasItem, at: Vector2, size: float, id: int, down := false) -> void:
+	var color: Color = FighterView.COLORS[id][1]
+	var s := size / 2.0
+	on.draw_circle(at, s + 2.0, Color(0, 0, 0, 0.6))
+	on.draw_circle(at, s, color if not down else color.darkened(0.55))
+	for side: float in [-0.38, 0.38]:
+		var eye := at + Vector2(side, -0.05) * s
+		if down:
+			for way: float in [-1.0, 1.0]:
+				on.draw_line(eye + Vector2(-0.2, -0.2 * way) * s, eye + Vector2(0.2, 0.2 * way) * s, Color.WHITE, maxf(1.5, size * 0.07))
+		else:
+			on.draw_line(eye + Vector2(0, -0.2) * s, eye + Vector2(0, 0.2) * s, Color(0.05, 0.07, 0.1), maxf(2.0, size * 0.12))

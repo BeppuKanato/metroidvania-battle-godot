@@ -3,7 +3,7 @@ extends Node2D
 ## 人と敵の見た目。体の状態（Fighter）を読んで描くだけで、動きは変えない。
 
 ## 人ごとの [服, 首巻き]。自分、CPU1、CPU2、CPU3
-const COLORS := [[Color("f4f1e4"), Color("e8573a")], [Color("bfe3ee"), Color("2f7fb0")], [Color("f3d9a4"), Color("b9832a")], [Color("d9c8ef"), Color("7a55b5")]]
+const COLORS := [[Color("f4f1e4"), Color("e8573a")], [Color("bfe3ee"), Color("2f7fb0")], [Color("a8e6a0"), Color("4fb06a")], [Color("d9c8ef"), Color("7a55b5")]]
 const EYE := Color("20282b")
 
 var body: Fighter
@@ -279,6 +279,6 @@ func _draw_state() -> void:
 		for i in body.treasures:
 			TreasureIcon.draw(self, top + Vector2(i * 10.0, 0), 15.0, Color(1.5, 1.2, 0.4))
 	if body.is_player() and not is_me:
-		var font := ThemeDB.fallback_font
-		draw_string_outline(font, Vector2(-30, -36), body.name, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 4, Color(0, 0, 0, 0.8))
-		draw_string(font, Vector2(-30, -36), body.name, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, COLORS[body.id][0])
+		# 名前の代わりに、その人の色の印。左上の顔や、地図の点と同じ色
+		draw_colored_polygon(PackedVector2Array([Vector2(-8, -44), Vector2(8, -44), Vector2(0, -34)]), Color(0, 0, 0, 0.7))
+		draw_colored_polygon(PackedVector2Array([Vector2(-6, -43), Vector2(6, -43), Vector2(0, -35.5)]), COLORS[body.id][1])

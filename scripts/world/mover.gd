@@ -38,6 +38,7 @@ var y := 0.0
 var vx := 0.0
 var vy := 0.0
 var run := RUN              ## 走る速さ。店で上がる
+var leap := 1.0              ## 跳ぶ勢いの倍率（モードBのキャラとかけらで変わる）
 var can_double := true      ## 二段ジャンプができるか
 var on_ground := true
 var crawling := false
@@ -92,12 +93,12 @@ func step(k: Keys) -> void:
 	# ジャンプ
 	if k.pressed:
 		if on_ground or _coyote > 0:
-			vy = -JUMP
+			vy = -JUMP * leap
 			on_ground = false
 			_coyote = 0
 			_rising = true
 		elif can_double and not jumped_twice:
-			vy = -JUMP * 0.95
+			vy = -JUMP * 0.95 * leap
 			jumped_twice = true
 			_rising = true
 	if _rising and not k.jump: # 途中で離すと低く跳ぶ

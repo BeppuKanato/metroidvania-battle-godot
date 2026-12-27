@@ -3,6 +3,7 @@ extends Node2D
 ## 宝箱の見た目。中身のやり取りは match.gd がする。
 
 var chest: Dictionary
+var plain := false    ## 宝の部屋でなく、ふつうの部屋の宝箱（モードB）
 var shining := false  ## 自分が見つけた
 
 var _light: PointLight2D

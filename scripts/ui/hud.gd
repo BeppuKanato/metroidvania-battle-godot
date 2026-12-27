@@ -20,6 +20,14 @@ var _praise_tween: Tween
 @onready var _boss: BossBar = $BossBar
 @onready var _event: EventMark = $EventMark
 @onready var _praise: Label = $Praise
+var _treasures := TreasureBar.new()
+
+
+func _ready() -> void:
+	_treasures.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_treasures.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_treasures)
+	move_child(_treasures, _event.get_index())
 
 
 func setup(match_game: Match, view: MazeView) -> void:
@@ -30,6 +38,7 @@ func setup(match_game: Match, view: MazeView) -> void:
 	_bar.game = game
 	_boss.game = game
 	_event.game = game
+	_treasures.game = game
 	_praise.modulate.a = 0.0
 	_map.setup(game, view)
 
@@ -41,9 +50,11 @@ func news(text: String) -> void:
 
 
 ## 画面の真ん中の大きな文字
-func title(text: String, seconds: float) -> void:
+func title(text: String, seconds: float, lift := 0.0) -> void:
 	if _tween:
 		_tween.kill()
+	_title.offset_top = -40.0 - lift # 上へずらす。見せたいものに重ならないように
+	_title.offset_bottom = 40.0 - lift
 	_title.text = text
 	_title.scale = Vector2.ONE * 1.15
 	_title.pivot_offset = _title.size / 2.0
@@ -55,11 +66,11 @@ func title(text: String, seconds: float) -> void:
 
 
 ## 手に入れた技の名前と説明
-func banner(skill: StringName, star: int) -> void:
+func banner(title_text: String, text: String, color: Color) -> void:
 	if _banner_tween:
 		_banner_tween.kill()
-	_banner.text = "%s\n%s" % [Skills.title(skill, star), Skills.TABLE[skill].text]
-	_banner.add_theme_color_override("font_color", Skills.color(skill).lightened(0.35))
+	_banner.text = "%s\n%s" % [title_text, text]
+	_banner.add_theme_color_override("font_color", color.lightened(0.35))
 	_banner_tween = create_tween()
 	_banner_tween.tween_property(_banner, "modulate:a", 1.0, 0.15)
 	_banner_tween.tween_interval(2.4)
@@ -110,7 +121,11 @@ func _write_people() -> void:
 		lines.append("第%d / %dラウンド" % [game.round_now, game.rounds])
 	for b in game.players:
 		var state := "体力%d" % ceili(b.hp) if game.phase == Match.Phase.BRAWL else "技%d" % b.skills().size()
+		if game is Hunt: # 宝の数。3個以上は居場所が見えている印
+			state = "体力%d　宝%d個" % [ceili(b.hp), b.treasures] if game.phase == Match.Phase.BRAWL else "宝%d個%s" % [b.treasures, "　居場所が見える" if b.treasures >= Hunt.SHOWN_FROM and game.phase == Match.Phase.EXPLORE else ""]
 		var line := "[color=#%s]■[/color] %s　%s　%d点" % [FighterView.COLORS[b.id][1].to_html(false), b.name, state, b.points]
+		if game is Hunt:
+			line = "[color=#%s]■[/color] %s　%s" % [FighterView.COLORS[b.id][1].to_html(false), b.name, state]
 		lines.append(line if b.hp > 0.0 else "[color=#8a9593]%s[/color]" % line)
 	var text := "\n".join(lines)
 	if _people.text != text:
@@ -121,6 +136,8 @@ func _hint_text() -> String:
 	var me := game.me
 	if me.hp <= 0.0:
 		return "あと%d秒で復活" % ceili(me.dead / 60.0) if game.phase == Match.Phase.EXPLORE else "脱落。決着まで見届けよう" if game.phase == Match.Phase.BRAWL else ""
+	if not me.on_orb.is_empty() and game is Hunt:
+		return _compare_text(me)
 	if not me.on_orb.is_empty():
 		var kind := Skills.kind(me.on_orb.skill)
 		var names := PackedStringArray()
@@ -137,3 +154,14 @@ func _hint_text() -> String:
 				return "第%dラウンドで開けられる" % g.round
 			return { Maze.CRACK: "ひびの壁: 近接で壊せる", Maze.SEAL: "封印: 魔法で解ける", Maze.TARGET: "同じ印の的を、投擲で撃つと開く" }[g.kind]
 	return ""
+
+
+## モードBで足元の武器や魔法を、今のものと見比べる
+func _compare_text(me: Fighter) -> String:
+	var o := me.on_orb
+	var arm := Skills.kind(o.skill) == Skills.ARM
+	var slot := 0 if arm else 1
+	var button := Buttons.label(&"melee" if arm else &"magic1")
+	var now := game.label(me, me.hands[slot], me.star(me.hands[slot]))
+	var text: String = Arms.compare(me.gear, o.skill, o.star) if arm else Skills.TABLE[o.skill].text
+	return "%s → %s（%s）　%s: 持ち替える" % [now, game.label(me, o.skill, o.star), text, button]

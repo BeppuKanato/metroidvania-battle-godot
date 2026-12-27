@@ -5,6 +5,9 @@ extends RefCounted
 const MELEE := &"melee"
 const MAGIC := &"magic"
 const THROW := &"throw"
+const GUARD := &"guard"  ## 防御と支援の魔法、武器は、モードBだけに出る
+const HELP := &"help"
+const ARM := &"arm"
 const FREE := &"free"  ## 枠を使わず、全員が最初から使える
 
 const TABLE := {
@@ -23,12 +26,19 @@ const TABLE := {
 	&"trap": { kind = THROW, name = "罠", wait = 130, text = "床に置く。踏んだ相手は少しの間動けない。3つまで" },
 	&"boomerang": { kind = THROW, name = "ブーメラン", wait = 62, text = "行きと帰りの2回当たる" },
 	&"poison": { kind = THROW, name = "毒の瓶", wait = 140, text = "割れた場所に毒が残り、中の敵を削り続ける" },
+	&"shield": { kind = GUARD, name = "盾", wait = 420, text = "4秒のあいだ、受けるダメージを40まで防ぐ。ひるまない" },
+	&"wind": { kind = HELP, name = "風", wait = 540, text = "6秒のあいだ、速く動けて、高く跳べる" },
+	&"seek": { kind = HELP, name = "探知", wait = 900, text = "8秒のあいだ、一番近い宝の方向が分かる。決戦では相手の弱点が見えて、攻撃が上がる" },
+	&"arm_std": { kind = ARM, name = "標準", wait = 0, text = "くせがない" },
+	&"arm_heavy": { kind = ARM, name = "重い", wait = 0, text = "威力が高いが、手数が減り、動きも重くなる" },
+	&"arm_light": { kind = ARM, name = "軽い", wait = 0, text = "手数が多く、身軽に動けるが、威力は低い" },
+	&"arm_long": { kind = ARM, name = "長い", wait = 0, text = "遠くまで届くが、手数が少し減る" },
 	&"hook": { kind = FREE, name = "鎖", wait = 60, text = "上や斜め上に掛けて飛ぶ。近い敵は引き寄せる" },
 	&"dash": { kind = FREE, name = "ステップ", wait = 54, text = "横へ素早く動く。その間は攻撃を受けない" },
 	&"slash": { kind = FREE, name = "基本攻撃", wait = 18, text = "近接が空か、待ち時間のときに出る弱い攻撃" },
 }
-const KIND_NAMES := { MELEE: "近接", MAGIC: "魔法", THROW: "投擲" }
-const KIND_COLORS := { MELEE: Color("ff9a5c"), MAGIC: Color("b18cff"), THROW: Color("8fdc6a"), FREE: Color("9be0e6") }
+const KIND_NAMES := { MELEE: "近接", MAGIC: "魔法", THROW: "投擲", GUARD: "防御", HELP: "支援", ARM: "武器" }
+const KIND_COLORS := { MELEE: Color("ff9a5c"), MAGIC: Color("b18cff"), THROW: Color("8fdc6a"), FREE: Color("9be0e6"), GUARD: Color("6fb4ff"), HELP: Color("7fe08a"), ARM: Color("ffc36b") }
 
 const HANDS: Array[StringName] = [MELEE, MAGIC, MAGIC, THROW, THROW]  ## 技の枠
 const SLOTS: Array[StringName] = [&"h0", &"h1", &"h2", &"h3", &"h4"]
@@ -38,7 +48,7 @@ const MAX_STAR := 3
 static func collectable() -> Array[StringName]:
 	var out: Array[StringName] = []
 	for id: StringName in TABLE:
-		if TABLE[id].kind != FREE:
+		if TABLE[id].kind in HANDS:
 			out.append(id)
 	return out
 

@@ -28,6 +28,8 @@ func setup(match_game: Match, h: Hud, e: Effects, c: FollowCamera, d: Discovery)
 	maze_view = MazeView.new()
 	add_child(maze_view)
 	maze_view.setup(game.world)
+	if game is Hunt:
+		maze_view.add_windows((game as Hunt).windows)
 	hall_view = MazeView.new()
 	hall_view.visible = false
 	add_child(hall_view)
@@ -72,10 +74,11 @@ func _start_round() -> void:
 		if not _chests.has(c.room):
 			var view := ChestView.new()
 			view.setup(c)
+			view.plain = game is Hunt
 			maze_view.add_child(view)
 			_chests[c.room] = view
 	camera.follow(game.me.pos * Maze.PIXELS, game.world)
-	hud.title("第%dラウンド" % game.round_now if game.rounds > 1 else "探索開始", 1.2)
+	hud.title("第%dラウンド" % game.round_now if game.rounds > 1 else "宝を探せ" if game is Hunt else "探索開始", 1.2)
 	effects.play(&"gong")
 
 
@@ -84,7 +87,7 @@ func _enter_hall() -> void:
 	maze_view.visible = false
 	hall_view.visible = true
 	camera.hold(game.hall.room_middle(0) * Maze.PIXELS + Vector2(0, 46)) # 床が技の枠より上に来る高さ
-	hud.title("乱闘", 1.6)
+	hud.title("決戦" if game is Hunt else "乱闘", 1.6)
 	effects.play(&"gong")
 
 
@@ -124,6 +127,8 @@ func _look_around() -> void:
 	var cell := game.world.cell_at(me.x, me.y)
 	for view in maze_view.passage_views:
 		view.explore(me.pos, me.crawling)
+	for view in maze_view.window_views:
+		view.refresh(maze_view.is_seen(view.window.from), maze_view.is_seen(view.window.into), (game as Hunt).treasures.any(func(t: Dictionary) -> bool: return t.at == Hunt.At.FLOOR and t.cell == view.window.cell))
 	var room := game.world.room[cell]
 	if room == _room or room < 0:
 		return
@@ -183,7 +188,7 @@ func _show(e: Dictionary) -> void:
 			_praise_boss(e, at)
 			return
 		&"happening":
-			var info: Dictionary = Happening.KINDS[e.kind]
+			var info := Happening.look(game, e.kind)
 			effects.play(&"alarm" if e.soon else &"event")
 			if not e.soon:
 				hud.title(info.start, 1.3)
@@ -202,6 +207,23 @@ func _show(e: Dictionary) -> void:
 				effects.flash(at, gift.color, 11.0, 2.4, 0.9)
 				effects.play(&"gift")
 				effects.slow(0.3)
+			return
+		&"treasure":
+			_praise_treasure(e, at)
+			return
+		&"spotted":
+			if e.body == game.me:
+				discovery.treasure_spotted(at, e.glass)
+			return
+		&"beat": # モードBで人を倒した。宝は床に落ちる
+			if e.from == game.me:
+				hud.praise("%sを倒した！" % e.body.name, "宝が床に落ちた。拾え！" if e.dropped else "", Color(1.6, 1.0, 0.9))
+				effects.slow(0.35)
+				effects.play(&"steal")
+			elif e.body == game.me and e.dropped:
+				hud.title("宝を1つ落とした…", 1.4)
+			if e.dropped:
+				effects.dust(at, Color(2.4, 1.9, 0.8), 40, 200.0)
 			return
 		&"underdog":
 			if e.body == game.me:
@@ -300,9 +322,12 @@ func _show(e: Dictionary) -> void:
 				_chests[e.chest.room].open(false)
 		&"orb":
 			if e.body == game.me:
-				discovery.skill_got(at, e.skill, e.star)
+				discovery.skill_got(at, game, e.skill, e.star)
 			else:
-				effects.ring(at, Skills.color(e.skill), 40.0)
+				effects.ring(at, game.color_of(e.skill), 40.0)
+		&"block":
+			effects.ring(at, Color(0.9, 1.5, 2.4), 46.0, 0.2)
+			effects.play(&"guard" if not e.broken else &"glass", loud)
 		&"boss_ready": effects.play(&"growl", loud)
 		&"angry":
 			effects.ring(at, Color(2.6, 0.8, 0.4), 150.0, 0.5)
@@ -321,7 +346,7 @@ func _show(e: Dictionary) -> void:
 		&"shard":
 			effects.ring(at, ItemsView.SHARD_COLORS[e.stat] * 1.4, 55.0, 0.35)
 			if e.body == game.me:
-				effects.words(at + Vector2(0, -34), "%sアップ" % Match.SHARD_NAMES[e.stat], ItemsView.SHARD_COLORS[e.stat] * 1.4, 24)
+				effects.words(at + Vector2(0, -34), "%sアップ" % game.shard_names()[e.stat], ItemsView.SHARD_COLORS[e.stat] * 1.4, 24)
 				effects.dust(at, ItemsView.SHARD_COLORS[e.stat] * 1.4, 18, 120.0)
 				effects.play(&"shard")
 		&"storm":
@@ -355,7 +380,7 @@ func _show(e: Dictionary) -> void:
 
 
 func _show_use(e: Dictionary, loud: float) -> void:
-	var sounds := { &"hammer": &"swing", &"fire": &"fire", &"ice": &"ice", &"orb": &"fire", &"bow": &"bow", &"bomb": &"throw", &"trap": &"throw", &"poison": &"throw", &"boomerang": &"throw", &"spear": &"throw", &"iai": &"guard", &"gravity": &"ice", &"counter": &"guard", &"hook": &"hook", &"dash": &"dash" }
+	var sounds := { &"hammer": &"swing", &"fire": &"fire", &"ice": &"ice", &"orb": &"fire", &"bow": &"bow", &"bomb": &"throw", &"trap": &"throw", &"poison": &"throw", &"boomerang": &"throw", &"spear": &"throw", &"iai": &"guard", &"gravity": &"ice", &"counter": &"guard", &"hook": &"hook", &"dash": &"dash", &"shield": &"guard", &"wind": &"dash", &"seek": &"unseal" }
 	if sounds.has(e.skill):
 		effects.play(sounds[e.skill], loud * (1.0 if e.body == game.me else 0.6))
 
@@ -381,5 +406,26 @@ func _praise_boss(e: Dictionary, at: Vector2) -> void:
 	effects.play(&"boom", _loudness(Vector2(e.x, e.y)))
 	if e.from == game.me:
 		effects.play(&"over")
-		hud.praise("%sを倒した！" % e.body.name, "★★の技とかけらが出た", Color(1.6, 1.35, 0.7))
+		hud.praise("%sを倒した！" % e.body.name, "武器とかけらがたくさん出た" if game is Hunt else "★★の技とかけらが出た", Color(1.6, 1.35, 0.7))
 		effects.slow(0.7, 0.22)
+
+
+## 宝を取った瞬間。自分なら時間をゆっくりにしてたたえる
+func _praise_treasure(e: Dictionary, at: Vector2) -> void:
+	var hunt := game as Hunt
+	var gold := Color(2.4, 1.9, 0.7)
+	if e.body == game.me:
+		hud.praise("宝を手に入れた！", "これで%d個　残り%d個" % [e.count, hunt.remaining()], Color(1.7, 1.4, 0.6))
+		for i in 3:
+			effects.ring(at, gold, 80.0 + i * 60.0, 0.45 + i * 0.15)
+		effects.dust(at, gold, 90, 300.0)
+		effects.flash(at, Color("ffe08a"), 13.0, 2.8, 1.1)
+		effects.shake(6.0)
+		effects.play(&"gift")
+		effects.slow(0.5, 0.25)
+		return
+	if maze_view.is_lit(game.world.cell_at(e.x, e.y)) and _loudness(Vector2(e.x, e.y)) > 0.0:
+		effects.ring(at, gold, 70.0)
+		effects.dust(at, gold, 30, 160.0)
+		hud.title("先を越された…", 0.9)
+	effects.play(&"alarm", 0.35)

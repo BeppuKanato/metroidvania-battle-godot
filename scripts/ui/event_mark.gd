@@ -18,10 +18,17 @@ func _draw() -> void:
 		return
 	for g in game.gifts: # 落ちている特別なアイテムも指し続ける
 		_point_to(Vector2(g.x, g.y), Color(Happening.GIFTS[g.kind].color))
+	if game is Hunt:
+		for t in (game as Hunt).treasures: # 現れた宝と、床に落ちた宝。取られるまで指し続ける
+			if t.at == Hunt.At.FLOOR and t.open:
+				_point_to(Vector2(t.x, t.y), TreasureIcon.GOLD)
+		var sought := (game as Hunt).sought(game.me)
+		if not sought.is_empty() and not sought.open:
+			_point_to(Vector2(sought.x, sought.y), Color("7fe08a"))
 	var h := game.happening
 	if h.is_empty():
 		return
-	var info: Dictionary = Happening.KINDS[h.kind]
+	var info := Happening.look(game, h.kind)
 	var color: Color = info.color
 	var text: String = info.name
 	if h.soon:
@@ -33,7 +40,7 @@ func _draw() -> void:
 	elif h.kind == &"rush":
 		text = "ボーナス部屋　あと%d秒" % ceili(h.left / 60.0)
 	var font := ThemeDB.fallback_font
-	var y := 80.0
+	var y := 112.0 if game is Hunt else 80.0 # 宝の列の下
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 40.0
 	var pulse := 0.75 + 0.25 * sin(game.frame * 0.12)
 	draw_rect(Rect2((size.x - width) / 2.0, y - 24, width, 34), Color(0.03, 0.07, 0.08, 0.8))

@@ -70,7 +70,7 @@ func found(view: ChestView) -> void:
 	effects.play(&"secret" if secret else &"found")
 	effects.dust(view.position + Vector2(0, -20), Color(1.2, 1.7, 2.4) if secret else Color(2.2, 1.7, 0.8), 30, 70.0)
 	camera.focus(view.position, focus_pull, secret_zoom if secret else treasure_zoom, focus_seconds)
-	hud.title("秘境を見つけた" if secret else "隠された宝の間", focus_seconds + 0.8)
+	hud.title("秘境を見つけた" if secret else "宝箱を見つけた" if view.plain else "隠された宝の間", focus_seconds + 0.8)
 	var tween := create_tween()
 	tween.tween_property(darkness, "color", dim, 0.35)
 	tween.tween_interval(focus_seconds)
@@ -82,13 +82,23 @@ func chest_opened(view: ChestView, value: int) -> void:
 	effects.shake(take_shake)
 	effects.play(&"take")
 	effects.dust(view.position + Vector2(0, -24), CHEST_GOLD, 60, 260.0)
-	effects.words(view.position + Vector2(0, -60), "+%d" % value, Color(2.0, 1.6, 0.7), 26)
+	if value > 0:
+		effects.words(view.position + Vector2(0, -60), "+%d" % value, Color(2.0, 1.6, 0.7), 26)
 
 
-func skill_got(at: Vector2, skill: StringName, star: int) -> void:
-	var color := Skills.color(skill) * 1.5
+## モードBの宝が見えた。ガラス越しなら、行けない場所にあることも伝える
+func treasure_spotted(at: Vector2, glass: bool) -> void:
+	effects.play(&"secret" if glass else &"found")
+	effects.dust(at, CHEST_GOLD, 30, 80.0)
+	camera.focus(at, focus_pull, treasure_zoom, focus_seconds)
+	hud.title("ガラスの向こうに宝がある" if glass else "宝を見つけた", focus_seconds + 0.6, 150.0)
+
+
+func skill_got(at: Vector2, game: Match, skill: StringName, star: int) -> void:
+	var base := game.color_of(skill)
+	var color := base * 1.5
 	effects.play(&"orb")
 	effects.ring(at, color, 80.0, 0.5)
 	effects.dust(at, color, 26, 150.0)
-	effects.flash(at, Skills.color(skill), 6.0, 1.6, 0.6)
-	hud.banner(skill, star)
+	effects.flash(at, base, 6.0, 1.6, 0.6)
+	hud.banner(game.label(game.me, skill, star), Skills.TABLE[skill].text, base)

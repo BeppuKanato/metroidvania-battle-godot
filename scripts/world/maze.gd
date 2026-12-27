@@ -33,6 +33,7 @@ var secrets := PackedInt32Array()     ## 秘境
 var spots: Array[PackedInt32Array] = []  ## 部屋ごとの、立てて行き来できるマス
 var links := {}  ## マス → そこから行けるマスの一覧
 var moves := {}  ## マス → { 行き先: 動き方の番号 }（番号は Scout の表）
+var glass := {}  ## ガラスの壁のマス。通れないのは岩と同じ（モードBで、地図を読み込んだ後に決める）
 
 
 static func blank(w: int, h: int) -> Maze:
@@ -113,6 +114,8 @@ func room_middle(index: int) -> Vector2:
 
 ## そのマスに立てるか（足元が岩・足場・閉じた扉）
 func can_stand(cell: int) -> bool:
+	if cell < 0 or cell + width >= solid.size(): # 地図の外
+		return false
 	return solid[cell] == 0 and (solid[cell + width] == 1 or tile[cell + width] == Tile.PLANK)
 
 

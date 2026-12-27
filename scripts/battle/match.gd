@@ -61,7 +61,7 @@ var _keep := &""                       ## 止まっている間に押された�
 
 ## options: { people=2〜4, rounds, minutes, level, seed, all_cpu }
 static func create(map: Maze, options: Dictionary) -> Match:
-	var m := Match.new()
+	var m: Match = Hunt.new() if options.get("mode", "A") == "B" else Match.new()
 	m._setup(map, options)
 	return m
 
@@ -129,7 +129,7 @@ func next_round() -> void:
 	for i in players.size():
 		var b := players[i]
 		var cell := spot(from[i])
-		Shop.apply(b)
+		refit(b)
 		b.maze = world
 		b.run = b.fast
 		b.reset(_feet_at(cell))
@@ -141,6 +141,41 @@ func next_round() -> void:
 	if round_now > 1:
 		news("第%dラウンド。新しい宝の部屋が開けられる" % round_now)
 	tell(&"round", me.x, me.y)
+
+
+# ---- モードB（hunt.gd）が中身を替えるところ ----
+
+## 持ち物を、実際の強さに反映する
+func refit(b: Fighter) -> void:
+	Shop.apply(b)
+
+
+func shard_names() -> Dictionary:
+	return SHARD_NAMES
+
+
+## 技の名前と色
+func label(_b: Fighter, skill: StringName, star := 0) -> String:
+	return Skills.title(skill, star)
+
+
+## 絵に使う技と、その大きさ
+func icon_of(_b: Fighter, skill: StringName) -> Array:
+	return [skill, 1.0]
+
+
+func color_of(skill: StringName) -> Color:
+	return Skills.color(skill)
+
+
+func _brawl_news() -> String:
+	return "第%dラウンドの乱闘。最後まで残れ" % round_now
+
+
+func _open_chest(b: Fighter, c: Dictionary) -> void:
+	earn(b, COIN_CHEST)
+	_drop_orb(c.cell, c.skill, 1, 45)
+	tell(&"chest", c.x, c.y, { body = b, chest = c, value = COIN_CHEST })
 
 
 func news(text: String) -> void:
@@ -348,19 +383,23 @@ func _widest_floor(room: int) -> Dictionary:
 ## ラウンドの始めに、倒された中ボスを復活させ、残っているものは回復させる
 func _wake_bosses() -> void:
 	for lair in _lairs:
-		var b: Fighter = lair.body
-		if b == null or b.hp <= 0.0:
-			b = Boss.create(lair.kind)
-			b.maze = world
-			b.id = 100 + random.randi() % 100000
-			b.home = lair.room
-			b.boss.left = lair.left + Boss.WIDE
-			b.boss.right = lair.right + 1 - Boss.WIDE
-			lair.body = b
-			mobs.append(b)
-		b.reset(Vector2((lair.left + lair.right + 1) / 2.0, lair.y + 0.55))
-		b.boss.angry = false
-		b.boss.move = &""
+		_wake_one(lair)
+
+
+func _wake_one(lair: Dictionary) -> void:
+	var b: Fighter = lair.body
+	if b == null or b.hp <= 0.0:
+		b = Boss.create(lair.kind)
+		b.maze = world
+		b.id = 100 + random.randi() % 100000
+		b.home = lair.room
+		b.boss.left = lair.left + Boss.WIDE
+		b.boss.right = lair.right + 1 - Boss.WIDE
+		lair.body = b
+		mobs.append(b)
+	b.reset(Vector2((lair.left + lair.right + 1) / 2.0, lair.y + 0.55))
+	b.boss.angry = false
+	b.boss.move = &""
 
 
 # ---- 拾う・奪う ----
@@ -476,16 +515,22 @@ func _drop_boss_prize(b: Fighter, cell: int, from: Fighter) -> void:
 	_drop_orb(cell, next_skill(), 3 if king else 2, 45)
 	var kinds := SHARD_NAMES.keys()
 	shuffle(kinds)
+	var near := _cells_beside(cell)
+	for i in 5 if king else 2:
+		_drop_shard(near[i * (near.size() - 1) % near.size()], kinds[i % kinds.size()])
+	for i in 14 if king else 6:
+		drop_coin(near[i % near.size()], COIN_BOSS)
+
+
+## 物をばらまく、左右の立てるマス
+func _cells_beside(cell: int) -> PackedInt32Array:
 	var near := PackedInt32Array()
 	for x in range(-3, 4):
 		if x != 0 and maze.can_stand(cell + x):
 			near.append(cell + x)
 	if near.is_empty():
 		near.append(cell)
-	for i in 5 if king else 2:
-		_drop_shard(near[i * (near.size() - 1) % near.size()], kinds[i % kinds.size()])
-	for i in 14 if king else 6:
-		drop_coin(near[i % near.size()], COIN_BOSS)
+	return near
 
 
 ## 特別なアイテムは、倒した人が奪う。もう持っていれば、その場に落ちる
@@ -511,7 +556,7 @@ func _drop_shard(cell: int, stat: String) -> void:
 func take_shard(b: Fighter, stat: String) -> void:
 	var before := b.max_hp
 	b.shards[stat] += 1
-	Shop.apply(b)
+	refit(b)
 	b.hp += b.max_hp - before
 	stats.shards += 1
 
@@ -754,11 +799,9 @@ func _collect() -> void:
 		for b in players:
 			if b.hp > 0.0 and b.pos.distance_to(Vector2(c.x, c.y)) < 1.3:
 				c.taken = true
-				earn(b, COIN_CHEST)
-				_drop_orb(c.cell, c.skill, 1, 45)
 				if b == me: # 開けた手応え
 					stop = 5
-				tell(&"chest", c.x, c.y, { body = b, chest = c, value = COIN_CHEST })
+				_open_chest(b, c)
 				break
 
 
@@ -795,7 +838,7 @@ func _to_hall() -> void:
 		b.run = b.fast
 		b.face = -1 if i % 2 else 1
 	tell(&"hall", 0, 0)
-	news("第%dラウンドの乱闘。最後まで残れ" % round_now)
+	news(_brawl_news())
 
 
 func _tick_brawl() -> void:

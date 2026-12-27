@@ -170,6 +170,13 @@ func wound(b: Fighter, damage: float, push: float, from: Fighter) -> void:
 	b.calm = 0
 	if from:
 		damage *= from.attack_rate()
+	if b.shield > 0.0: # 盾が受け止める。受けきれた分は、ひるまない
+		var kept := minf(b.shield, damage)
+		b.shield -= kept
+		damage -= kept
+		tell(&"block", b.x, b.y, { body = b, broken = b.shield <= 0.0 })
+		if damage <= 0.0:
+			return
 	if b.is_big() and b.boss.tired: # 隙のある間は、よく効く
 		damage *= 1.3
 	var heavy := damage >= 20.0
@@ -268,6 +275,11 @@ func use(b: Fighter, want: StringName) -> bool:
 			skill = &"slash"
 	if skill == &"" or Skills.kind(skill) != Skills.FREE and not b.has(skill):
 		return false
+	return begin(b, skill)
+
+
+## 技を出し始める。ひるんでいる間や、待ち時間の間は出せない
+func begin(b: Fighter, skill: StringName) -> bool:
 	if b.stun > 0 or b.act != &"" or not b.ready_to(skill) or b.hp <= 0.0:
 		return false
 	b.act = skill
@@ -308,11 +320,35 @@ func _throw_hook(b: Fighter) -> void:
 		b.hook_end = next
 
 
-## 出している技を1コマ進める
+## 技を、その人の速さに合わせて進める（モードAでは、いつも1コマに1コマ分）
+func _advance(b: Fighter) -> Hold:
+	if b.act == &"":
+		b.act_rest = 0.0
+		return Hold.NONE
+	b.act_rest += b.pace()
+	while b.act_rest >= 1.0 and b.act != &"":
+		b.act_rest -= 1.0
+		b.act_hold = _perform(b)
+	return b.act_hold as Hold
+
+
+## 氷が当たったとき。少しの間、凍って動けない
+func _chill(o: Fighter) -> void:
+	if not o.is_big(): # 中ボスは凍っても動ける（雷はよく効く）
+		o.stun = 50
+		o.warn = 0
+	o.frost = 50
+	o.thaw = 200
+	o.act = &""
+	tell(&"freeze", o.x, o.y)
+
+
+## 出している技を1コマ分だけ進める
 func _perform(b: Fighter) -> Hold:
 	var t := b.act_time
 	b.act_time += 1
 	match b.act:
+		&"slash" when b.gear != null: return _sword(b, t)
 		&"slash":
 			if t == 3:
 				strike(b, 1.7, 0.9, 0.6, 4, 4)
@@ -321,8 +357,8 @@ func _perform(b: Fighter) -> Hold:
 			return Hold.NONE
 		&"hammer":
 			if t == 26:
-				var area := strike(b, 3.0, 1.8, 0.7, 30, 17)
-				tell(&"slam", b.x + b.face * 1.8, b.y + 0.4)
+				var area := strike(b, 3.0 * b.reach_of(&"hammer"), 1.8, 0.7, 30, 17)
+				tell(&"slam", b.x + b.face * 1.8 * b.reach_of(&"hammer"), b.y + 0.4)
 				feel(b.x, b.y, 0, 7.0)
 				smash(area.grow_individual(0.3, 0, 0.3, 0), b)
 			_end_after(b, t, 44)
@@ -333,7 +369,8 @@ func _perform(b: Fighter) -> Hold:
 		&"iai": return _iai(b, t)
 		&"bow":
 			if t == 6:
-				_shoot(b, &"arrow", aim(b, 24.0, Maze.TARGET), 30.0, 9.0 * b.power(&"bow"), 60)
+				var far := b.reach_of(&"bow")
+				_shoot(b, &"arrow", aim(b, 24.0 * far, Maze.TARGET), 30.0 * far, 9.0 * b.power(&"bow"), 60)
 			_end_after(b, t, 13)
 			return Hold.NONE
 		&"fire", &"ice":
@@ -386,6 +423,21 @@ func _perform(b: Fighter) -> Hold:
 static func _end_after(b: Fighter, t: int, last: int) -> void:
 	if t > last:
 		b.act = &""
+
+
+## モードBの剣。続けて振ると、3振り目が大きく強い
+func _sword(b: Fighter, t: int) -> Hold:
+	if t == 0:
+		b.chain = (b.chain + 1) % 3 if b.chain_left > 0 else 0
+	if t == 3:
+		var last := b.chain == 2
+		var reach := (2.6 if last else 2.0) * b.reach_of(&"slash")
+		strike(b, reach, 1.1, 0.7, 11 if last else 6, 13 if last else 3)
+		tell(&"arc", b.x, b.y, { face = b.face, reach = reach - 0.2, flip = b.chain == 1, body = b })
+	if t > 11:
+		b.act = &""
+		b.chain_left = 22
+	return Hold.NONE
 
 
 func _combo(b: Fighter, t: int) -> Hold:
@@ -622,7 +674,7 @@ func move_body(b: Fighter, k: Mover.Keys) -> void:
 			b.act = &""
 	if k.dir != 0 and b.act == &"" and not stunned:
 		b.face = k.dir
-	var hold := _perform(b) if b.act != &"" else Hold.NONE
+	var hold := _advance(b)
 	if hold == Hold.FLOAT:
 		return
 	b.step(idle if stunned or hold == Hold.LOCK or b.hp <= 0.0 else k)
@@ -694,13 +746,7 @@ func _check_shot(s: Shot) -> void:
 				o.burn = 180
 				o.burn_by = s.by
 			elif s.kind == &"ice" and o.thaw <= 0:
-				if not o.is_big(): # 中ボスは凍っても動ける（雷はよく効く）
-					o.stun = 50
-					o.warn = 0
-				o.frost = 50
-				o.thaw = 200
-				o.act = &""
-				tell(&"freeze", o.x, o.y)
+				_chill(o)
 		if result != Hit.MISS:
 			break
 	var cell := maze.cell_at(s.x, s.y)

@@ -38,7 +38,8 @@ static func think(game: Match, b: Fighter) -> Mover.Keys:
 		a.move = []
 		a.path.clear()
 		return k
-	b.run = b.fast
+	b.run = b.run_now()
+	b.leap = b.leap_now(b.spring)
 	if game.phase == Match.Phase.BRAWL:
 		var target := game.nearest(b)
 		if target:
@@ -58,6 +59,7 @@ static func think(game: Match, b: Fighter) -> Mover.Keys:
 			a.fought = 0
 	elif a.foe == null:
 		a.fought = 0
+	b.leap = 1.0
 	b.run = Mover.RUN # 行ける場所の表は元の速さで作ってあるので、道をたどる間は元の速さに戻す
 	_travel(game, b, k)
 	return k
@@ -101,6 +103,9 @@ static func _choose(game: Match, b: Fighter) -> void:
 	var a := b.mind
 	var w := game.world.width
 	a.until = game.frame + PATIENCE
+	if game is Hunt:
+		Hunter.choose(game, b)
+		return
 	if b.hp < 40.0:
 		a.kind = &"rest"
 		a.thing = null
@@ -324,6 +329,8 @@ static func _find_path(game: Match, a: Mind, from: int) -> PackedInt32Array:
 
 static func _arrive(game: Match, b: Fighter, k: Mover.Keys) -> void:
 	var a := b.mind
+	if game is Hunt and Hunter.arrive(game, b):
+		return
 	match a.kind:
 		&"orb":
 			if not b.on_orb.is_empty() and is_same(b.on_orb, a.thing): # 弱いほうの技と入れ替える
@@ -376,9 +383,10 @@ static func fight(game: Match, b: Fighter, t: Fighter, k: Mover.Keys) -> void:
 	elif a.saw != danger:
 		a.saw = danger
 		if random.randf() < [0.2, 0.55][game.cpu_level]:
-			if b.has(&"counter") and b.ready_to(&"counter"):
-				k.skill = &"counter"
-				return
+			for guard: StringName in [&"counter", &"shield"]:
+				if b.has(guard) and b.ready_to(guard):
+					k.skill = Hunt.MAGIC_SLOT if b.gear else guard
+					return
 			if b.ready_to(&"dash") and random.randf() < 0.5:
 				b.face = -b.face
 				k.skill = &"dash"
@@ -391,14 +399,16 @@ static func fight(game: Match, b: Fighter, t: Fighter, k: Mover.Keys) -> void:
 		return
 	a.timer -= 1
 	if a.timer > 0:
-		if gap > 1.7:
+		if gap > (Hunter.distance(b) if b.gear else 1.7):
 			k.dir = toward
+		elif b.gear and gap < Hunter.distance(b) - 3.0: # 弓は、間合いを取り直す
+			k.dir = -toward
 		if a.back > 0:
 			a.back -= 1
 			k.dir = -toward
 	else:
 		a.timer = random.randi_range(22, 40) if game.cpu_level == 0 else random.randi_range(9, 20)
-		var list := _options(b, t, gap, dy)
+		var list := Hunter.options(game, b, t, gap, dy) if b.gear else _options(b, t, gap, dy)
 		if not list.is_empty():
 			k.skill = list[random.randi() % list.size()]
 		elif random.randf() < 0.25:

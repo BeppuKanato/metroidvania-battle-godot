@@ -15,6 +15,12 @@ const KINDS := {
 	&"underdog": { name = "逆転の光", soon = "最下位だけが取れる光が現れる", start = "逆転の光が現れた", length = 0, color = Color("9fe8ff") },
 }
 
+## モードBで、途中から現れる宝
+const HUNT_KINDS := {
+	&"treasure": { name = "新しい宝", soon = "新しい宝が現れる", start = "新しい宝が現れた", length = 0, color = Color("ffd84a") },
+	&"king": { name = "番人の王", soon = "宝を持った番人の王が目を覚ます", start = "番人の王が宝を持って現れた", length = 0, color = Color("ff7a4a") },
+}
+
 ## 特別なアイテム。ラウンドの最後の乱闘で、1回だけ使える
 const GIFTS := {
 	&"storm": { name = "天の雷", text = "相手全員に雷を落とす。ステップでかわせる", color = Color("ffe96b") },
@@ -26,6 +32,11 @@ const BOUNTY := 60
 const STORM_DAMAGE := 24.0
 const STORM_WARN := 48
 const GIANT_TIME := 480
+
+
+## 今のモードでの、イベントの名前や色
+static func look(game: Match, kind: StringName) -> Dictionary:
+	return HUNT_KINDS[kind] if game is Hunt else KINDS[kind]
 
 
 ## 1試合に起きる3つを決める。特別なアイテムは必ず入れる。賞金と逆転の光は、逆転が重なりすぎないように同じラウンドにしない

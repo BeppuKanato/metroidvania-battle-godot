@@ -15,14 +15,20 @@ func open_result(game: Match) -> void:
 	table.add_theme_constant_override("h_separation", 26)
 	table.add_theme_constant_override("v_separation", 10)
 	body.add_child(table)
-	for head: String in ["順位", "名前", "得点", "倒した", "最後の技"]:
+	var hunt := game as Hunt
+	for head: String in (["順位", "名前", "宝", "決戦", "合計"] if hunt else ["順位", "名前", "得点", "倒した", "最後の技"]):
 		_cell(table, head, DIM)
 	for i in game.ranking.size():
 		var b := game.ranking[i]
 		var color := GOLD if b == game.me else Color.WHITE
 		var names := "、".join(b.skills().map(func(s: StringName) -> String: return Skills.title(s, b.star(s))))
-		for text: String in [str(i + 1), b.name, str(b.points), str(b.kills), names if names else "なし"]:
+		var texts := [str(i + 1), b.name, str(b.points), str(b.kills), names if names else "なし"]
+		if hunt:
+			texts = [str(i + 1), b.name, "%d個" % b.treasures, "%d位 +%d点" % [game.places.find(b) + 1, b.gain], "%d点" % b.points]
+		for text: String in texts:
 			_cell(table, text, color)
+	if hunt:
+		add_text("自分のビルド: %s・%s・%s　かけら%d個　倒した人数%d" % [Arms.LOOKS[game.me.look].name, hunt.label(game.me, game.me.hands[0], game.me.star(game.me.hands[0])), hunt.label(game.me, game.me.hands[1], game.me.star(game.me.hands[1])) if game.me.hands[1] else "魔法なし", game.me.shards.values().reduce(func(p: int, q: int) -> int: return p + q), game.me.kills], 16, DIM)
 	var first := add_button("もう一度（新しい迷宮で）", _choose.bind(again), true)
 	add_button("設定に戻る", _choose.bind(quit))
 	open(first)

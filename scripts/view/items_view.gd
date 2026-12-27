@@ -27,6 +27,10 @@ func _draw() -> void:
 		for o in game.orbs:
 			if maze_view.is_lit(o.cell):
 				_draw_orb(o)
+		if game is Hunt:
+			for t in (game as Hunt).treasures:
+				if t.at == Hunt.At.FLOOR and maze_view.is_lit(t.cell):
+					_draw_treasure(t)
 	for s in game.shots:
 		_draw_shot(s)
 	for z in game.zones:
@@ -56,7 +60,7 @@ func _draw_happening() -> void:
 	var h := game.happening
 	if h.is_empty() or h.room < 0 or not maze_view.is_seen(h.room):
 		return
-	var color: Color = Happening.KINDS[h.kind].color
+	var color: Color = Happening.look(game, h.kind).color
 	if h.kind == &"underdog" and not h.soon and h.who != game.me:
 		color = Color(color, 0.35) # 取れない人には、薄く見える
 	if h.kind == &"rush" and not h.soon: # 部屋じゅうに光の粒が降る
@@ -95,7 +99,7 @@ func _draw_gift(c: Dictionary) -> void:
 	GiftIcon.draw(self, c.kind, at, 30.0)
 
 
-const SHARD_COLORS := { "hp": Color("7fe08a"), "attack": Color("ff8a5c"), "speed": Color("7fd0ff") }
+const SHARD_COLORS := { "hp": Color("7fe08a"), "attack": Color("ff8a5c"), "speed": Color("7fd0ff"), "jump": Color("d9a0ff"), "quick": Color("ffe06a") }
 
 
 ## かけら。色で、何が上がるか分かる（緑=体力 赤=攻撃 青=速さ）
@@ -108,19 +112,31 @@ func _draw_shard(c: Dictionary) -> void:
 	draw_line(at + Vector2(0, -13), at + Vector2(0, 13), Color(1.8, 1.8, 1.8, 0.7), 1.5)
 
 
+## 宝。床から浮いて、ゆっくり回る光を背負う。遠くからでも宝だと分かる大きさ
+func _draw_treasure(t: Dictionary) -> void:
+	var at := Vector2(t.x, t.y) * Maze.PIXELS + Vector2(0, -12 + sin(game.frame * 0.05 + t.cell) * 4.0 - t.lock * 0.6)
+	for i in 8:
+		var way := Vector2.from_angle(game.frame * 0.012 + TAU * i / 8.0)
+		var side := way.orthogonal() * 5.0
+		draw_colored_polygon(PackedVector2Array([at + way * 14.0, at + way * 44.0 + side, at + way * 44.0 - side]), Color(1.6, 1.3, 0.5, 0.16))
+	draw_circle(at, 22.0, Color(1.5, 1.2, 0.4, 0.16))
+	TreasureIcon.draw(self, at, 36.0, Color(1.7, 1.35, 0.45))
+
+
 func _draw_orb(o: Dictionary) -> void:
 	var rise := ease(o.lock / 45.0, 0.5) * 20.0 if o.lock > 0 else 0.0
 	var at := Vector2(o.x, o.y) * Maze.PIXELS + Vector2(0, -6 + 3.0 * sin(game.frame / 25.0 + o.x) - rise)
-	var color := Skills.color(o.skill)
+	var color := game.color_of(o.skill)
 	draw_circle(at, 21.0, Color(color, 0.18))
 	draw_circle(at, 15.0, color.darkened(0.55))
 	draw_arc(at, 15.0, 0, TAU, 28, color * 1.3, 2.5)
-	SkillIcon.draw(self, o.skill, at, 18.0, Color(1.3, 1.3, 1.25))
+	var icon := game.icon_of(game.me, o.skill)
+	SkillIcon.draw(self, icon[0], at, 18.0 * icon[1], Color(1.3, 1.3, 1.25))
 	if o.star > 0: # 強化済みは、まわりを星が回る
 		for i in 3:
 			draw_circle(at + Vector2.from_angle(game.frame * 0.05 + TAU * i / 3.0) * 21.0, 2.5, Color(2.4, 1.9, 0.8))
 	if Vector2(o.x - game.me.x, o.y - game.me.y).length() < 7.0:
-		var text := Skills.title(o.skill, o.star)
+		var text := game.label(game.me, o.skill, o.star)
 		if game.me.has(o.skill) and game.me.star(o.skill) < Skills.MAX_STAR:
 			text += "（強化）"
 		var font := ThemeDB.fallback_font

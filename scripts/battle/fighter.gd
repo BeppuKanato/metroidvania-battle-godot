@@ -44,7 +44,7 @@ var coins := 0
 var points := 0
 var gain := 0            ## 直前の乱闘で得た点
 var levels := { hp = 0, attack = 0, speed = 0 }  ## 店で買った回数
-var shards := { hp = 0, attack = 0, speed = 0 }  ## 拾ったかけら。拾った瞬間に強くなる
+var shards := { hp = 0, attack = 0, speed = 0, jump = 0, quick = 0 }  ## 拾ったかけら。拾った瞬間に強くなる（跳躍と技の早さはモードBだけ）
 var fast := Mover.RUN
 var kills := 0
 var roads := 0
@@ -62,6 +62,25 @@ var half_w := Mover.HALF_W          ## 当たる大きさ。横は半分の幅
 var tall := Mover.HALF_H * 2.0
 var gift := &""          ## 持っている特別なアイテム
 var giant := 0           ## 巨大化の残りコマ
+
+# モードB（お宝集め）だけで使うもの
+var gear: Arms.Gear      ## 持っている武器。モードAでは空
+var look := -1           ## 選んだキャラ。-1なら番号順の見た目
+var spring := 1.0        ## キャラ、武器、かけらで決まる、跳ぶ勢い
+var quick := 1.0         ## 技を出す速さ（かけら）
+var treasures := 0
+var kept := 0            ## 一度に持った宝の、一番多い数
+var guarded := 0         ## 復活してから、宝を落とさない残りコマ
+var visited := {}        ## 入ったことのある部屋
+var chain := 0           ## 剣の何振り目か（3振り目が強い）
+var chain_left := 0      ## 続きの振りとして数える残りコマ
+var shield := 0.0        ## 盾が受け止める残り
+var shield_left := 0
+var wind := 0            ## 風で速く、高く跳べる残りコマ
+var slow := 0            ## 氷で動きが鈍い残りコマ
+var focus := 0           ## 探知の残りコマ
+var act_rest := 0.0      ## 技を何コマ分進めるかの、端数
+var act_hold := 0        ## 直前のコマの動き方（Battle.Hold）
 
 
 func is_player() -> bool:
@@ -91,7 +110,27 @@ func is_near(at: Vector2, reach: float) -> bool:
 
 ## 与えるダメージの倍率（店と、かけら）
 func attack_rate() -> float:
-	return (1.0 + 0.1 * levels.attack + 0.05 * shards.attack) * (1.3 if giant > 0 else 1.0)
+	return (1.0 + 0.1 * levels.attack + 0.05 * shards.attack) * (1.3 if giant > 0 else 1.0) * (1.25 if focus > 0 else 1.0)
+
+
+## 出している技を、1コマで何コマ分進めるか
+func pace() -> float:
+	if act == &"dash" or act == &"hook":
+		return 1.0
+	return quick * (gear.quick if gear and act == gear.act else 1.0)
+
+
+## 効果も入れた、今の走る速さと跳ぶ勢い（モードB）
+func run_now() -> float:
+	return fast * (0.55 if slow > 0 else 1.0) * (1.3 if wind > 0 else 1.0)
+
+
+func leap_now(base: float) -> float:
+	return base * (0.88 if slow > 0 else 1.0) * (1.15 if wind > 0 else 1.0)
+
+
+func reach_of(skill: StringName) -> float:
+	return gear.reach if gear and skill == gear.act else 1.0
 
 
 ## 巨大化する。当たる範囲も大きくなる
@@ -139,11 +178,15 @@ func add_star(skill: StringName, count: int) -> void:
 
 ## 威力の倍率。★1つにつき3割増し
 func power(skill: StringName) -> float:
+	if gear and skill == gear.act:
+		return gear.power
 	return 1.0 + 0.3 * star(skill)
 
 
 func wait_of(skill: StringName) -> float:
-	return Skills.TABLE[skill].wait * (1.0 - 0.12 * star(skill))
+	if gear and skill == gear.act:
+		return gear.wait / (gear.quick * quick)
+	return Skills.TABLE[skill].wait * (1.0 - 0.12 * star(skill)) / quick
 
 
 func ready_to(skill: StringName) -> bool:
@@ -180,6 +223,12 @@ func reset(at: Vector2) -> void:
 	frost = 0
 	thaw = 0
 	shrink()
+	shield = 0.0
+	shield_left = 0
+	wind = 0
+	slow = 0
+	focus = 0
+	act_rest = 0.0
 	dead = 0
 	on_orb = {}
 	mind = Cpu.Mind.new()

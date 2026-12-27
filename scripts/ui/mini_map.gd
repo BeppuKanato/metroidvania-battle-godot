@@ -52,14 +52,19 @@ func _draw() -> void:
 	if not _game.happening.is_empty():
 		marks.append(_game.happening)
 	for m: Dictionary in marks:
-		var color: Color = Happening.KINDS[m.kind].color if Happening.KINDS.has(m.kind) and m.has("soon") else Happening.GIFTS[m.kind].color
+		var color: Color = Happening.look(_game, m.kind).color if m.has("soon") else Happening.GIFTS[m.kind].color
 		var pulse := fposmod(_game.frame / 40.0, 1.0)
 		draw_arc(Vector2(m.x, m.y), 3.0 + pulse * 11.0, 0, TAU, 24, Color(color, 1.0 - pulse), 2.0)
 		draw_circle(Vector2(m.x, m.y), 3.6, color)
+	if _game is Hunt: # 自分が見た宝と、全員に知らされた宝。取られたら消える
+		for t in (_game as Hunt).treasures:
+			if (_game as Hunt).knows(_game.me, t):
+				draw_circle(Vector2(t.x, t.y), 5.4 if not large else 4.0, Color(0.05, 0.08, 0.1, 0.9))
+				TreasureIcon.draw(self, Vector2(t.x, t.y), 9.0 if not large else 6.5)
 	var here := maze.room[maze.cell_at(_game.me.x, _game.me.y)]
 	for b in _game.players:
 		var near := here >= 0 and maze.room[maze.cell_at(b.x, b.y)] == here
-		if b.hp > 0.0 and (b == _game.me or _game.show_all or near):
+		if b.hp > 0.0 and (b == _game.me or _game.show_all or near or _game is Hunt and b.treasures >= Hunt.SHOWN_FROM):
 			draw_circle(b.pos, (4.8 if not large else 3.2) if b == _game.me else 4.0 if not large else 2.6, Color.WHITE)
 			draw_circle(b.pos, (3.8 if not large else 2.5) if b == _game.me else 3.0 if not large else 2.0, FighterView.COLORS[b.id][1])
 	draw_set_transform(Vector2.ZERO)

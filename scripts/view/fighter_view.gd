@@ -26,9 +26,10 @@ func setup(b: Fighter, mine: bool) -> void:
 	_scarf.resize(7)
 	_scarf.fill(position)
 	z_index = 1 if mine else 0
-	if b.is_player() and CharacterSprite.supports(b.id):
+	var look := b.look if b.look >= 0 else b.id
+	if b.is_player() and CharacterSprite.supports(look):
 		_sprite = CharacterSprite.new()
-		_sprite.setup(b.id)
+		_sprite.setup(look)
 		add_child(_sprite)
 		_sprite.advance(b, 0.0, true)
 	reset_physics_interpolation()
@@ -107,6 +108,8 @@ func _tint(color: Color) -> Color:
 		return Color(2.2, 2.0, 1.9)
 	if body.frost > 0:
 		return color.lerp(Color(0.7, 1.3, 1.8), 0.65)
+	if body.slow > 0:
+		return color.lerp(Color(0.75, 1.2, 1.6), 0.45)
 	if body.burn > 0 and body.burn % 12 < 6:
 		return color.lerp(Color(1.8, 0.8, 0.4), 0.45)
 	return color
@@ -150,7 +153,7 @@ func _draw_legacy_person() -> void:
 	_draw_skill()
 
 
-## 出している技に合わせた、手元の絵
+## 出している技に合わせた、手元の絵。武器の長さは、性能に合わせて変わる
 func _draw_skill() -> void:
 	var t := body.act_time
 	var front := Vector2(body.face, 0)
@@ -163,8 +166,10 @@ func _draw_skill() -> void:
 				swing = -swing
 			var blade := Vector2(cos(swing) * body.face, sin(swing))
 			draw_line(blade * 4.0, blade * 10.0, Color("9a704b"), 4.0)
-			draw_line(blade * 9.0, blade * 38.0, Color(1.2, 1.5, 1.7), 4.5)
-			draw_line(blade * 10.0, blade * 37.0, Color(1.8, 1.9, 1.8), 1.5)
+			var long := 38.0 * body.reach_of(body.act)
+			var wide := 4.5 * (body.power(body.act) if body.gear else 1.0)
+			draw_line(blade * 9.0, blade * long, Color(1.2, 1.5, 1.7), wide)
+			draw_line(blade * 10.0, blade * (long - 1.0), Color(1.8, 1.9, 1.8), 1.5)
 		&"bow":
 			var pull := clampf(t / 6.0, 0.0, 1.0) * 7.0 if t <= 6 else 0.0
 			draw_arc(front * 8.0, 15.0, -1.2 if body.face > 0 else PI - 1.2, 1.2 if body.face > 0 else PI + 1.2, 12, Color("c69a63"), 3.0)
@@ -201,7 +206,7 @@ func _draw_hammer(t: int) -> void:
 	var angle := lerpf(-0.6, -2.3, ease(t / 21.0, 0.4)) if t <= 21 else lerpf(-2.3, 0.35, minf(1.0, (t - 21) / 5.0)) # 0が正面、マイナスが上と後ろ
 	var along := Vector2(cos(angle) * body.face, sin(angle))
 	var across := along.orthogonal()
-	var head := along * 62.0
+	var head := along * 62.0 * body.reach_of(&"hammer")
 	draw_line(Vector2.ZERO, head, Color("7b5a37"), 5.0)
 	draw_colored_polygon(PackedVector2Array([
 		head - along * 11 - across * 18, head + along * 11 - across * 18,
@@ -259,6 +264,20 @@ func _draw_state() -> void:
 		draw_circle(at, 12.0, Color(0.05, 0.08, 0.1, 0.75))
 		draw_arc(at, 12.0, 0, TAU, 20, Happening.GIFTS[body.gift].color, 1.5)
 		GiftIcon.draw(self, body.gift, at, 15.0)
+	if body.shield > 0.0: # 盾。残りが少ないほど薄い
+		var strong := clampf(body.shield / Hunt.SHIELD, 0.25, 1.0)
+		draw_circle(Vector2.ZERO, 27.0, Color(0.45, 0.75, 1.3, 0.16 * strong))
+		draw_arc(Vector2.ZERO, 27.0, 0, TAU, 32, Color(0.8, 1.4, 2.2, strong), 3.0)
+	if body.wind > 0:
+		for i in 3:
+			var turn := Engine.get_physics_frames() * 0.16 + i * TAU / 3.0
+			draw_arc(Vector2(0, 8 - i * 9), 15.0, turn, turn + 1.7, 8, Color(0.8, 1.7, 1.0, 0.7), 2.0)
+	if body.focus > 0:
+		draw_arc(Vector2(0, -4), 20.0, 0, TAU, 28, Color(0.8, 1.8, 1.0, 0.35 + 0.2 * sin(Engine.get_physics_frames() * 0.2)), 1.5)
+	if body.treasures > 0: # 持っている宝の数は、誰からも見える
+		var top := Vector2(-(body.treasures - 1) * 5.0, -58)
+		for i in body.treasures:
+			TreasureIcon.draw(self, top + Vector2(i * 10.0, 0), 15.0, Color(1.5, 1.2, 0.4))
 	if body.is_player() and not is_me:
 		var font := ThemeDB.fallback_font
 		draw_string_outline(font, Vector2(-30, -36), body.name, HORIZONTAL_ALIGNMENT_CENTER, 60, 13, 4, Color(0, 0, 0, 0.8))

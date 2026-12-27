@@ -91,7 +91,7 @@ func treasure_spotted(at: Vector2, glass: bool) -> void:
 	effects.play(&"secret" if glass else &"found")
 	effects.dust(at, CHEST_GOLD, 30, 80.0)
 	camera.focus(at, focus_pull, treasure_zoom, focus_seconds)
-	hud.title("ガラスの向こうに宝がある" if glass else "宝を見つけた", focus_seconds + 0.6, 150.0)
+	hud.title("ガラスの向こうに宝がある" if glass else "宝を見つけた", focus_seconds + 0.6, 88.0)
 
 
 func skill_got(at: Vector2, game: Match, skill: StringName, star: int) -> void:

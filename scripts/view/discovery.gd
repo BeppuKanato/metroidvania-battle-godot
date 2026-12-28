@@ -79,4 +79,5 @@ func skill_got(at: Vector2, game: Match, skill: StringName, star: int) -> void:
 	effects.ring(at, color, 80.0, 0.5)
 	effects.dust(at, color, 26, 150.0)
 	effects.flash(at, base, 6.0, 1.6, 0.6)
-	hud.teach(skill, game.label(game.me, skill, star), game.about(skill), base)
+	if Skills.kind(skill) != Skills.ARM: # 武器の違いは、持ち替えたときの数字で出している
+		hud.teach(skill, game.label(game.me, skill, star), game.about(skill), base)

@@ -273,7 +273,7 @@ func _show(e: Dictionary) -> void:
 			return
 		&"robbed":
 			if e.from == game.me:
-				hud.praise([_face_icon(e.body), TreasureIcon.draw], Color(0.8, 0.6, 1.0))
+				hud.praise([_face_icon(e.body, false), TreasureIcon.draw], Color(0.8, 0.6, 1.0))
 				hud.treasure_got(at)
 			elif e.body == game.me:
 				effects.flash(at, Color("a060ff"), 12.0, 2.4, 0.8)
@@ -473,7 +473,7 @@ func _show_use(e: Dictionary, loud: float) -> void:
 ## スペシャル。使った人の顔と技の絵を、全員の画面に出す
 func _announce_special(e: Dictionary, at: Vector2) -> void:
 	var color: Color = ItemsView.SPECIAL_COLORS[e.look]
-	hud.praise([_face_icon(e.body), _special_icon(e.look)], color)
+	hud.praise([_face_icon(e.body, false), _special_icon(e.look)], color)
 	effects.play(&"grow")
 	effects.play(&"boss", 0.6)
 	effects.shake(9.0)
@@ -531,8 +531,8 @@ func _praise_treasure(e: Dictionary, at: Vector2) -> void:
 
 # ---- たたえる絵の部品。Glory と Effects.icon に渡す ----
 
-func _face_icon(b: Fighter) -> Callable:
-	return func(on: CanvasItem, at: Vector2, wide: float) -> void: PeopleBar.draw_face(on, at, wide, b.id, true)
+func _face_icon(b: Fighter, down := true) -> Callable:
+	return func(on: CanvasItem, at: Vector2, wide: float) -> void: PeopleBar.draw_face(on, at, wide, b.id, down)
 
 
 func _skill_icon(skill: StringName) -> Callable:

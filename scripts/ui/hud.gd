@@ -30,6 +30,7 @@ func _ready() -> void:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(part)
 		move_child(part, _event.get_index())
+	move_child(_build, _map.get_index()) # 大きな地図を開いても、パッシブの説明が読めるように手前に出す
 	_blackout.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_blackout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_blackout)
@@ -96,7 +97,7 @@ func tick() -> void:
 	_clock.pivot_offset = _clock.size / 2.0 # 残りが少なくなると、1秒ごとに脈打つ
 	_clock.scale = Vector2.ONE * (1.0 + 0.3 * (game.left % 60) / 60.0) if seconds <= 30 and fighting else Vector2.ONE
 	_count_down()
-	_hint.text = _hint_text()
+	_hint.text = _hint_text() if not _build.detailed else ""
 	_map.visible = game.phase == Match.Phase.EXPLORE
 	_build.detailed = _map.visible and _map.is_large()
 	_bar.queue_redraw()
@@ -115,8 +116,6 @@ func _hint_text() -> String:
 	var me := game.me
 	if me.hp <= 0.0:
 		return ""
-	if not me.aims.is_empty():
-		return "← → 行き先を選ぶ　[ %s ] 発動　[ %s ] やめる" % [Buttons.label(&"throw2"), Buttons.label(&"jump")]
 	if game is Hunt and me.on_orb.is_empty():
 		return _build.hint()
 	if not me.on_orb.is_empty() and game is Hunt:

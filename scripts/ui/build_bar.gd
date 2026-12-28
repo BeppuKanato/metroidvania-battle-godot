@@ -5,6 +5,7 @@ extends Control
 
 const SIZE := 44.0
 const GAP := 8.0
+const LIST_TALL := 104.0
 const TELL := 200   ## 選び替えてから、説明を出しているコマ
 
 var game: Match
@@ -58,6 +59,8 @@ func _draw() -> void:
 			draw_arc(at, SIZE * 0.46, 0, TAU, 28, Perks.TABLE[me.perks[i]].color, 2.0)
 		else:
 			draw_arc(at, SIZE * 0.46, 0, TAU, 28, Color(1, 1, 1, 0.18), 1.5)
+	if detailed:
+		_draw_list(font, me)
 	if game.phase != Match.Phase.EXPLORE or me.offers.is_empty():
 		return
 	var free := me.free_picks > 0
@@ -86,14 +89,16 @@ func _draw() -> void:
 	draw_circle(foot + Vector2(8, -5), 4.0, Color("b8842a"))
 	_text(font, foot + Vector2(20, 0), price, Color("ffe27a") if enough else Color("b9c4c0"), 17)
 	_text(font, Vector2(right - 34, y + 43.0), Buttons.label(&"throw1"), Color(0.85, 0.92, 0.9), 13)
-	if detailed:
-		_draw_list(font, me)
 
 
 ## 地図を開いている間は、3つの効果を全部読める
 func _draw_list(font: Font, me: Fighter) -> void:
-	var box := Rect2(size.x / 2.0 - 330, size.y - 236, 660, 92)
+	var box := Rect2(size.x / 2.0 - 330, size.y - LIST_TALL, 660, 94)
 	draw_rect(box, Color(0.03, 0.07, 0.08, 0.94))
+	if not me.aims.is_empty(): # スペシャルの行き先を選んでいる
+		var text := "← → 行き先を選ぶ　　[ %s ] 発動　　[ %s ] やめる" % [Buttons.label(&"throw2"), Buttons.label(&"jump")]
+		_text(font, box.position + Vector2(60, 54), text, Color("ffe27a"), 20)
+		return
 	for i in me.offers.size():
 		var perk: Dictionary = Perks.TABLE[me.offers[i]]
 		var at := box.position + Vector2(24, 20 + i * 27)

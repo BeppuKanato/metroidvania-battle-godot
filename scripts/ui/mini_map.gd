@@ -33,8 +33,10 @@ func _draw() -> void:
 	var maze := _view.maze
 	var map := Vector2(maze.width, maze.height)
 	var space := size - Vector2.ONE * MARGIN * 2.0
+	if _game is Hunt: # 下に、パッシブの説明と操作を出す
+		space.y -= BuildBar.LIST_TALL
 	var s := minf(space.x / map.x, space.y / map.y) if is_large() else SCALE
-	var from := (size - map * s) / 2.0 if is_large() else Vector2(size.x - map.x * s - MARGIN, MARGIN)
+	var from := Vector2((size.x - map.x * s) / 2.0, MARGIN + (space.y - map.y * s) / 2.0) if is_large() else Vector2(size.x - map.x * s - MARGIN, MARGIN)
 	draw_rect(Rect2(from, map * s), Color(0.03, 0.08, 0.09, 0.94 if is_large() else 0.7))
 	draw_set_transform(from, 0.0, Vector2.ONE * s)
 	for i in maze.rooms.size():
@@ -110,8 +112,8 @@ func _draw_guides(hunt: Hunt) -> void:
 			draw_rect(Rect2(at - Vector2(2.2, 2.2), Vector2(4.4, 4.4)), color)
 		else: # 大きな地図では、中身の絵が読める
 			var icon := hunt.icon_of(hunt.me, c.skill)
-			draw_circle(at, 2.9, Color(0.04, 0.07, 0.09, 0.9))
-			SkillIcon.draw(self, icon[0], at, 4.0 * icon[1], color.lightened(0.25))
+			draw_circle(at, 4.0, Color(0.04, 0.07, 0.09, 0.9))
+			SkillIcon.draw(self, icon[0], at, 5.8 * icon[1], color.lightened(0.25))
 	for m in hunt.machines:
 		var half := Vector2(2.6, 3.6) if small else Vector2(1.9, 2.7)
 		var open: bool = m.closed <= 0

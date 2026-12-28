@@ -7,7 +7,7 @@ import mido
 
 FONT = "/usr/share/sounds/sf2/FluidR3_GM.sf2"
 TICKS = 480
-NAMES = {"C": 0, "C#": 1, "D": 2, "E": 4, "F": 5, "F#": 6, "G": 7, "A": 9, "Bb": 10, "B": 11}
+NAMES = {"C": 0, "C#": 1, "D": 2, "D#": 3, "E": 4, "F": 5, "F#": 6, "G": 7, "A": 9, "Bb": 10, "B": 11}
 
 
 def pitch(name):

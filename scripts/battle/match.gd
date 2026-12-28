@@ -480,7 +480,7 @@ func _on_down(b: Fighter, from: Fighter) -> void:
 		tell(&"revive", b.x, b.y, { body = b })
 		news("%sが身代わりで復活した" % b.name)
 		return
-	tell(&"down", b.x, b.y, { body = b })
+	tell(&"down", b.x, b.y, { body = b, from = from if from != null and from.is_player() and from != b else null })
 	if not b.is_player():
 		var cell := _floor_under(b)
 		if b.is_big():

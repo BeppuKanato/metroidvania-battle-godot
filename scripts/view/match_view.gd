@@ -565,7 +565,7 @@ func _praise_treasure(e: Dictionary, at: Vector2) -> void:
 # ---- たたえる絵の部品。Glory と Effects.icon に渡す ----
 
 func _face_icon(b: Fighter, down := true) -> Callable:
-	return func(on: CanvasItem, at: Vector2, wide: float) -> void: PeopleBar.draw_face(on, at, wide, FighterView.look_of(b), down)
+	return func(on: CanvasItem, at: Vector2, wide: float) -> void: PeopleBar.draw_face(on, at, wide, FighterView.look_of(b), down, b.worn)
 
 
 func _skill_icon(skill: StringName) -> Callable:

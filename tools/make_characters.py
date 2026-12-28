@@ -65,10 +65,13 @@ def spots(im):
     return 48, top + 16.5, 17, neck
 
 
-def noel(im, sway, fall):
+def noel(im, sway, fall, bare):
     cx, cy, r, neck = spots(im)
     blue, deep, gold = (62, 128, 184), (45, 100, 152), (246, 206, 104)
     repaint(im, (208, 230, 240), blue, False)
+    shape(im, gold, circle=(cx + 0.5, neck + 4, 2.6))
+    if bare:
+        return
     # 大きなとんがり帽子。先は後ろへ折れて揺れる
     base = cy - 9
     tip = (cx - 22 - sway * 0.4, base - 7 - (sway if fall else -sway * 0.5))
@@ -76,14 +79,9 @@ def noel(im, sway, fall):
     shape(im, blue, curve((cx + 3, base - 18), (cx - 12, base - 21), tip) + curve(tip, (cx - 13, base - 10), (cx - 9, base - 7)))
     shape(im, gold, [(cx - 14.5, base - 5), (cx + 13.5, base - 5), (cx + 14.5, base), (cx - 15, base)])
     shape(im, deep, [(cx - 22, base + 1), (cx - 17, base - 1.5), (cx + 17, base - 1.5), (cx + 22, base + 1), (cx + 17, base + 2.5), (cx - 17, base + 2.5)])
-    shape(im, gold, circle=(cx + 0.5, neck + 4, 2.6))
 
 
-def gard(im, sway, fall):
-    cx, cy, r, neck = spots(im)
-    green, steel, shade = (70, 168, 98), (176, 190, 196), (132, 148, 156)
-    repaint(im, (232, 236, 218), green, False)
-    px = im.load()
+def helmet(im, px, cx, cy, r, sway, fall, green, steel, shade):
     # 兜。目の上までの半球と、鼻当てのない前びさし
     for y in range(SIZE):
         for x in range(SIZE):
@@ -94,6 +92,15 @@ def gard(im, sway, fall):
     shape(im, shade, [(cx - 17.5, cy - 10), (cx + 18, cy - 10), (cx + 18, cy - 7), (cx - 17.5, cy - 7)])
     # 羽根飾り
     shape(im, green, curve((cx + 3, cy - r + 1), (cx - 6, cy - r - 12), (cx - 21 - sway * 0.3, cy - r + (1 if not fall else -5))) + curve((cx - 21, cy - r + 6), (cx - 11, cy - r - 1), (cx - 7, cy - r + 3)))
+
+
+def gard(im, sway, fall, bare):
+    cx, cy, r, neck = spots(im)
+    green, steel, shade = (70, 168, 98), (176, 190, 196), (132, 148, 156)
+    repaint(im, (232, 236, 218), green, False)
+    px = im.load()
+    if not bare:
+        helmet(im, px, cx, cy, r, sway, fall, green, steel, shade)
     # マント。首から後ろへ広がる
     hem = neck + 25 - (sway * 1.2 if fall else sway * 0.6)
     back = cx - 24 - sway * 1.2
@@ -104,19 +111,20 @@ def gard(im, sway, fall):
     shape(im, steel, circle=(*at, 3.2))
 
 
-def nero(im, sway, fall):
+def nero(im, sway, fall, bare):
     cx, cy, r, neck = spots(im)
     purple, deep, gold = (122, 85, 181), (92, 62, 146), (246, 206, 104)
     repaint(im, (226, 214, 240), purple, True)
     px = im.load()
     # 顔だけ出したフード
-    for y in range(SIZE):
+    for y in range(SIZE if not bare else 0):
         for x in range(SIZE):
             if px[x, y][3] and y < neck and (x - cx) ** 2 + (y - cy) ** 2 < (r + 2) ** 2 and px[x, y][:3] != purple:
                 if ((x - cx - 6.5) / 11.5) ** 2 + ((y - cy - 2) / 11.0) ** 2 > 1:
                     px[x, y] = deep + (255,)
     lift = sway * 0.7 if fall else sway * -0.2
-    shape(im, deep, curve((cx + 4, cy - r + 0.5), (cx - 10, cy - r - 5), (cx - 25, cy - r + 1 - lift)) + curve((cx - 25, cy - r + 1 - lift), (cx - 17, cy - 8), (cx - 16, cy + 1)))
+    if not bare:
+        shape(im, deep, curve((cx + 4, cy - r + 0.5), (cx - 10, cy - r - 5), (cx - 25, cy - r + 1 - lift)) + curve((cx - 25, cy - r + 1 - lift), (cx - 17, cy - 8), (cx - 16, cy + 1)))
     # 首から下げた鍵
     kx, ky = cx + 3, neck + 13
     shape(im, gold, circle=(kx, ky, 4))
@@ -129,19 +137,20 @@ def nero(im, sway, fall):
 def main():
     source = open(os.path.join(ART, "flutter", "frames.tres")).read()
     for dress in (noel, gard, nero):
-        name = dress.__name__
-        os.makedirs(os.path.join(ART, name), exist_ok=True)
-        for anim, sways in SWAY.items():
-            sheet = Image.open(os.path.join(ART, "flutter", anim + ".png")).convert("RGBA")
-            out = Image.new("RGBA", sheet.size, CLEAR)
-            for i in range(6):
-                im = sheet.crop((i * SIZE, 0, (i + 1) * SIZE, SIZE))
-                dress(im, sways[i], anim == "fall")
-                out.paste(im, (i * SIZE, 0))
-            out.save(os.path.join(ART, name, anim + ".png"))
-        text = source.replace("characters/flutter/", "characters/%s/" % name)
-        with open(os.path.join(ART, name, "frames.tres"), "w") as f:
-            f.write(text)
+        for bare in (False, True): # bare は、別の帽子をかぶるとき用の、頭に何もない絵
+            name = dress.__name__ + ("_bare" if bare else "")
+            os.makedirs(os.path.join(ART, name), exist_ok=True)
+            for anim, sways in SWAY.items():
+                sheet = Image.open(os.path.join(ART, "flutter", anim + ".png")).convert("RGBA")
+                out = Image.new("RGBA", sheet.size, CLEAR)
+                for i in range(6):
+                    im = sheet.crop((i * SIZE, 0, (i + 1) * SIZE, SIZE))
+                    dress(im, sways[i], anim == "fall", bare)
+                    out.paste(im, (i * SIZE, 0))
+                out.save(os.path.join(ART, name, anim + ".png"))
+            text = source.replace("characters/flutter/", "characters/%s/" % name)
+            with open(os.path.join(ART, name, "frames.tres"), "w") as f:
+                f.write(text)
 
 
 if __name__ == "__main__":

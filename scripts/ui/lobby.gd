@@ -3,11 +3,12 @@ extends Screen
 ## 始める前の画面。モードA・Bを選び、そのモードに必要な項目だけを出す。選んだ内容は次に開いたときも残る。
 
 signal started(options: Dictionary)
+signal left
 
 const SAVE := "user://lobby.cfg"
 const ABOUT := {
 	"A": "迷宮でスキルと通貨を集め、時間が来たら全員で乱闘。店で強化して次のラウンドへ。合計得点で優勝が決まる。\n倒すと相手の技と通貨を半分奪える。近接はひびの壁、魔法は封印、投擲は的で道が開き、奥に宝箱がある。",
-	"B": "店 → 探索 → 試合 を3回。迷宮で武器・スキル・かけらを集めて強くなりながら、宝を奪い合う。宝の数＋試合の点で優勝が決まる。\n敵を倒すとコインが出る。店では、次の試合のルールを見てパッシブを買う。倒されると、宝を1つとコインを半分落とす。",
+	"B": "店 → 探索 → 試合 を3回。迷宮で強くなりながら、宝を奪い合う。\n宝の数＋試合の点で優勝が決まる。倒されると、宝を1つとコインを半分落とす。",
 }
 ## [キー, 見出し, 選択肢, どのモードで出すか]
 const ROWS := [
@@ -36,16 +37,26 @@ func _ready() -> void:
 	if file.load(SAVE) == OK:
 		for key: String in options:
 			options[key] = file.get_value("match", key, options[key])
-	add_text("探索ビルド対戦", 34)
+	add_text("次の試合", 28)
+	body.add_theme_constant_override("separation", 8)
+	body.custom_minimum_size.x = 700
 	for row: Array in ROWS:
 		_add_row(row[0], row[1], row[2])
 		if row[0] == "mode":
 			_about = add_text("", 16, DIM)
-			_about.custom_minimum_size.y = 72
+			_about.custom_minimum_size.y = 48
 		elif row[0] == "arm":
 			_build = add_text("", 16, GOLD)
-	_keys = add_text("", 15, DIM)
+	_keys = add_text("", 14, DIM)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 12)
+	body.add_child(foot)
 	_start = add_button("始める", _on_start, true)
+	var back := add_button("街へ戻る", _on_left)
+	for button: Button in [_start, back]:
+		button.reparent(foot)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_start.size_flags_stretch_ratio = 2.5
 	_refresh()
 
 
@@ -86,6 +97,18 @@ func _refresh() -> void:
 	_write_keys()
 
 
+func _on_left() -> void:
+	_keep()
+	hide()
+	left.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and Buttons.is_back(event):
+		get_viewport().set_input_as_handled()
+		_on_left()
+
+
 func open_lobby() -> void:
 	open(_start)
 
@@ -106,11 +129,15 @@ func _write_keys() -> void:
 		b.call(&"melee"), b.call(&"magic1"), b.call(&"magic2"), b.call(&"throw1"), b.call(&"throw2"), b.call(&"jump"), b.call(&"hook"), b.call(&"dash"), b.call(&"map"), b.call(&"pause"), b.call(&"gift")]
 
 
-func _on_start() -> void:
+func _keep() -> void:
 	var file := ConfigFile.new()
 	for key: String in options:
 		file.set_value("match", key, options[key])
 	file.save(SAVE)
+
+
+func _on_start() -> void:
+	_keep()
 	var chosen := options.duplicate()
 	if chosen.mode == "B":
 		chosen.minutes = chosen.explore

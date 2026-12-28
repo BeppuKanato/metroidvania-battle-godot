@@ -322,12 +322,12 @@ func _on_down(b: Fighter, from: Fighter) -> void:
 	if phase == Phase.BRAWL and rule != &"brawl" and b.gift != &"double":
 		if by:
 			by.kills += 1
-		Contest.down(self, b)
+		Contest.down(self, b, by)
 		return
 	if phase != Phase.EXPLORE:
 		super(b, from)
 		return
-	tell(&"down", b.x, b.y, { body = b })
+	tell(&"down", b.x, b.y, { body = b, from = by })
 	if b.is_player():
 		b.dead = RESPAWN
 		b.act = &""

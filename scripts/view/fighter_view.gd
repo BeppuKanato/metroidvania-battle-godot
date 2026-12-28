@@ -8,6 +8,7 @@ const EYE := Color("20282b")
 
 var body: Fighter
 var is_me := false
+var plain := false       ## 街の中など、体力や持ち物を出さないとき
 
 var _squash := 0.0  ## 着地で潰れ、跳ぶと伸びる
 var _was_ground := true
@@ -35,7 +36,7 @@ func setup(b: Fighter, mine: bool) -> void:
 	var look := look_of(b)
 	if b.is_player():
 		_sprite = CharacterSprite.new()
-		_sprite.setup(look)
+		_sprite.setup(look, b.worn)
 		add_child(_sprite)
 		_sprite.advance(b, 0.0, true)
 	reset_physics_interpolation()
@@ -99,7 +100,8 @@ func _draw() -> void:
 		Fighter.Kind.PLAYER: _draw_person()
 		Fighter.Kind.BOSS: BossArt.draw(self, body, Engine.get_physics_frames(), _tint(Color.WHITE) if body.hurt <= 5 else Color.WHITE, body.hurt > 7)
 		Fighter.Kind.MOB: _draw_mob()
-	_draw_state()
+	if not plain:
+		_draw_state()
 
 
 func _tint(color: Color) -> Color:

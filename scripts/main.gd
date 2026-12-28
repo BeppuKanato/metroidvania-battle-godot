@@ -1,5 +1,5 @@
 extends Node2D
-## ゲーム全体の進行。始める前の画面 → 試合 → 店 → … → 結果。
+## ゲーム全体の進行。街（夜市）→ 門で設定 → 試合 → 店 → … → 結果と報酬 → 街。
 ## 試合のルールは battle フォルダ、見た目は view フォルダ、画面の文字は ui フォルダにある。
 
 const SHOP_DELAY := 1.4  ## 乱闘が終わってから店を出すまでの秒数。連打で間違って買わないための間
@@ -9,10 +9,16 @@ var view: MatchView
 var options := {}
 var record := {}         ## 検査用。ここに操作を入れると、ボタンの代わりに使う
 
+var town: Town
+var locker: Locker      ## 試合をまたいで残るもの
+var diary: Diary        ## 今の試合の記録
+
 var _want := &""
 var _pressed := false
 var _waited := 0.0
 
+@onready var _darkness: CanvasModulate = $Darkness
+@onready var _maze_dark := _darkness.color
 @onready var effects: Effects = $Effects
 @onready var camera: FollowCamera = $Camera
 @onready var discovery: Discovery = $Discovery
@@ -21,6 +27,9 @@ var _waited := 0.0
 @onready var lobby := Lobby.new()
 @onready var shop := ShopScreen.new()
 @onready var hunt_shop := HuntShop.new()
+@onready var tailor := TailorScreen.new()
+@onready var dice := DiceScreen.new()
+@onready var mural := MuralScreen.new()
 @onready var result := ResultScreen.new()
 @onready var pause := PauseScreen.new()
 
@@ -28,9 +37,16 @@ var _waited := 0.0
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color("050b0d"))
 	discovery.setup(effects, hud)
-	for screen: Screen in [lobby, shop, hunt_shop, result, pause]:
+	for screen: Screen in [lobby, shop, hunt_shop, tailor, dice, mural, result, pause]:
 		$Screens.add_child(screen)
+	locker = Locker.read()
 	lobby.started.connect(start)
+	lobby.left.connect(_back_to_street)
+	for screen: TownScreen in [tailor, dice, mural]:
+		screen.closed.connect(_back_to_street)
+		screen.sounded.connect(func(sound: StringName) -> void: effects.play(sound))
+	tailor.dressed.connect(func() -> void: town.dress())
+	result.sounded.connect(func(sound: StringName) -> void: effects.play(sound))
 	shop.left_shop.connect(func() -> void: game.next_round())
 	hunt_shop.left_shop.connect(func() -> void: game.next_round())
 	hunt_shop.bought.connect(func() -> void: effects.play(&"buy"))
@@ -39,7 +55,7 @@ func _ready() -> void:
 	result.quit.connect(_close_match)
 	pause.quit.connect(_close_match)
 	hud.hide()
-	lobby.open_lobby()
+	open_town()
 
 
 func start(chosen: Dictionary) -> void:
@@ -47,8 +63,12 @@ func start(chosen: Dictionary) -> void:
 	for screen: Screen in $Screens.get_children(): # 開いたままだと、ボタンの入力を取られる
 		screen.hide()
 	_drop_match()
+	_drop_town()
 	var maze := maker.take()
 	game = Match.create(maze, options.merged({ seed = randi() }))
+	game.me.worn = locker.worn.duplicate()
+	diary = Diary.new()
+	diary.arm = str(options.get("arm", "sword"))
 	view = MatchView.new()
 	add_child(view)
 	move_child(view, effects.get_index()) # 効果は、人や部屋より手前に描く
@@ -70,7 +90,45 @@ func _drop_match() -> void:
 func _close_match() -> void:
 	_drop_match()
 	hud.hide()
-	lobby.open_lobby()
+	open_town()
+
+
+# ---- 街 ----
+
+func open_town() -> void:
+	_drop_town()
+	town = Town.new()
+	add_child(town)
+	move_child(town, effects.get_index())
+	town.setup(locker, lobby.options.look, effects, camera)
+	town.chosen.connect(_visit)
+	_darkness.color = Town.DARK
+
+
+func _drop_town() -> void:
+	if town:
+		town.queue_free()
+		town = null
+	_darkness.color = _maze_dark
+
+
+func _visit(place: StringName) -> void:
+	match place:
+		&"gate": lobby.open_lobby()
+		&"tailor": tailor.open_shop(locker, lobby.options.look)
+		&"king": dice.open_table(locker, lobby.options.look)
+		&"mural": mural.open_mural(locker)
+
+
+## 店などを閉じた。キャラや服が変わっていれば、着替えさせる
+func _back_to_street() -> void:
+	if town:
+		town.me.look = lobby.options.look
+		town.dress()
+
+
+func _is_strolling() -> bool:
+	return town != null and $Screens.get_children().all(func(screen: Screen) -> bool: return not screen.visible)
 
 
 func _is_playing() -> bool:
@@ -80,6 +138,13 @@ func _is_playing() -> bool:
 # ---- 操作 ----
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_strolling():
+		if event.is_action_pressed(&"jump"):
+			_pressed = true
+		if event.is_action_pressed(&"melee"):
+			get_viewport().set_input_as_handled()
+			town.touch()
+		return
 	if not _is_playing():
 		return
 	if event.is_action_pressed(&"jump"):
@@ -100,7 +165,7 @@ func _input(event: InputEvent) -> void:
 	Buttons.notice(event)
 
 
-func _read_keys() -> Mover.Keys:
+func _read_keys(me: Fighter, maze: Maze) -> Mover.Keys:
 	var k := Mover.Keys.new()
 	k.skill = _want
 	if not record.is_empty():
@@ -113,8 +178,7 @@ func _read_keys() -> Mover.Keys:
 	k.dir = int(signf(Input.get_axis(&"left", &"right")))
 	k.down = Input.is_action_pressed(&"down")
 	# つたと細い道では、上でも登れる
-	var me := game.me
-	var climbs := me.crawling or game.maze.tile[game.maze.cell_at(me.x, me.y)] == Maze.Tile.VINE
+	var climbs := me.crawling or maze.tile[maze.cell_at(me.x, me.y)] == Maze.Tile.VINE
 	k.jump = Input.is_action_pressed(&"jump") or climbs and Input.is_action_pressed(&"up")
 	k.pressed = _pressed
 	return k
@@ -123,10 +187,15 @@ func _read_keys() -> Mover.Keys:
 # ---- 1コマ ----
 
 func _physics_process(delta: float) -> void:
+	if _is_strolling():
+		town.tick(_read_keys(town.me, town.maze))
+		_pressed = false
+		return
 	if not _is_playing():
 		return
 	var stopped := game.stop > 0
-	game.tick(_read_keys())
+	game.tick(_read_keys(game.me, game.maze))
+	diary.watch(game)
 	_want = &""
 	if not stopped: # 手応えで止まっている間に押したジャンプは、次のコマへ回す
 		_pressed = false
@@ -141,4 +210,4 @@ func _physics_process(delta: float) -> void:
 				else:
 					shop.open_shop(game)
 			else:
-				result.open_result(game)
+				result.open_result(game, diary.settle(locker))

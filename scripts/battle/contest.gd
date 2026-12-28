@@ -139,7 +139,7 @@ static func drop(game: Hunt, b: Fighter) -> void:
 
 
 ## 倒れても、少し待てば戻れる（旗取りと王冠）
-static func down(game: Hunt, b: Fighter) -> void:
+static func down(game: Hunt, b: Fighter, by: Fighter) -> void:
 	drop(game, b)
 	b.dead = REVIVE
 	b.act = &""
@@ -147,7 +147,7 @@ static func down(game: Hunt, b: Fighter) -> void:
 	b.dark = 0
 	b.armor = 0
 	b.mind = Cpu.Mind.new()
-	game.tell(&"down", b.x, b.y, { body = b })
+	game.tell(&"down", b.x, b.y, { body = b, from = by })
 
 
 static func revive(game: Hunt, b: Fighter) -> void:

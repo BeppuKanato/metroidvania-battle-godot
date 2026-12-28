@@ -117,5 +117,5 @@ func _run() -> void:
 		check(view.position == Vector2(20, 20) * Maze.PIXELS and sprite.frame == 0, "復活・転移時に表示が合わない")
 		await process_frame
 		view.free()
-	print("キャラクター画像: ", "失敗あり" if failed else "3体の42コマ・歩き/待機/落下・反転・中断・足元・状態表示・4人目の互換 すべてOK")
+	print("キャラクター画像: ", "失敗あり" if failed else "4人の72コマ・歩き/待機/落下・反転・中断・足元・状態表示 すべてOK")
 	quit(1 if failed else 0)

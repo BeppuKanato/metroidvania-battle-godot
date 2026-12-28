@@ -10,7 +10,7 @@ var _first: Button
 func _ready() -> void:
 	add_text("中断中", 32)
 	_first = add_button("続ける", hide, true)
-	add_button("やめて設定に戻る", _quit)
+	add_button("やめて街へ戻る（報酬はもらえない）", _quit)
 
 
 func open_pause() -> void:

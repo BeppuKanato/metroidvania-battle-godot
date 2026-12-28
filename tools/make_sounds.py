@@ -80,3 +80,10 @@ save("alarm", notes(1.1, [(0, 880, .8), (.18, 1108.73, .8), (.36, 880, .8), (.54
 save("event", notes(1.8, [(0, 440, 1), (.12, 659.26, 1), (.24, 880, 1), (.42, 1318.5, .9)]) + bell(1.8, 110, 2) * .7, .6)
 save("gift", notes(2.2, [(0, 523.25, .9), (.09, 659.26, .9), (.18, 783.99, .9), (.27, 1046.5, 1), (.42, 1567.98, 1)]), .65)
 save("grow", fade(sweep(.8, 70, 300) + hiss(.8, 30) * .4, 2.5), .7)
+
+# 夜市と王様の賭場
+save("dice", np.pad(sum(np.pad(fade(sweep(.05, 1900 - 180 * i, 900) + hiss(.05, 4), 70), (int(RATE * at), int(RATE * (.55 - at)))) * v for i, (at, v) in enumerate([(0, 1), (.09, .8), (.17, .9), (.3, .6), (.38, .5), (.5, .35)])), (0, 10)), .5)
+save("rattle", sum(np.pad(fade(sweep(.03, 1500 + 90 * (i % 3), 1000) + hiss(.03, 3) * .6, 90), (int(RATE * .07 * i), int(RATE * (.07 * (9 - i)) + 1)))[:int(RATE * .63)] for i in range(9)), .35)
+save("laugh", np.concatenate([np.pad(fade((sweep(.13, 210 - 12 * i, 150 - 9 * i) * (1 + .6 * np.sin(2 * np.pi * 34 * time(.13))) + hiss(.13, 30) * .35), 12), (0, int(RATE * .05))) for i in range(5)]), .5)
+save("cloth", fade(hiss(.3, 9) * np.sin(np.pi * time(.3) / .3), 3), .4)
+save("piece", fade(sweep(.12, 160, 90) + hiss(.12, 14), 22)[:int(RATE * .1)], .6)

@@ -46,6 +46,9 @@ func _run() -> void:
 	check(game.result.visible, "最後まで終わらない")
 	await frames(5)
 	await shot("99_結果")
+	check(game.diary.place >= 0 and game.locker.matches == 1 and game.locker.gems > 0, "探索報酬がもらえない")
+	print("探索報酬 宝石%d  %s" % [game.locker.gems, game.diary.count])
+	await tap(JOY_BUTTON_DPAD_DOWN)
 	await tap(JOY_BUTTON_A) # もう一度
 	await frames(30)
 	check(game.game is Hunt and game.game.world != world and game.hunt_shop.visible, "もう一度で、新しい迷宮のモードBが始まらない")

@@ -15,6 +15,8 @@ func _init() -> void:
 	people = int(args[0]) if args.size() > 0 else 4
 	shots = args[1] if args.size() > 1 else ""
 	seed(people * 7)
+	Locker.path = "user://test_town.cfg"
+	DirAccess.remove_absolute(Locker.path)
 	game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)
 	_run.call_deferred()
@@ -60,6 +62,9 @@ func _run() -> void:
 	await shot("99_結果")
 	print("%d人: 使われた技 %s" % [people, " ".join(seen.keys())])
 	print("地図 種%d、新しい地図 %s" % [world.seed_used, "できている" if game.maker.is_ready() else "まだ"])
+	check(game.diary.place >= 0 and game.locker.matches == 1 and game.locker.gems > 0, "探索報酬がもらえない")
+	print("探索報酬 宝石%d  %s" % [game.locker.gems, game.diary.count])
+	await tap(JOY_BUTTON_DPAD_DOWN)
 	await tap(JOY_BUTTON_A) # もう一度
 	await frames(30)
 	check(game.game != null and game.game.phase == Match.Phase.EXPLORE and game.game.round_now == 1, "もう一度で始まらない")
@@ -143,13 +148,17 @@ func shot(name: String) -> void:
 	if shots == "" or taken.has(name):
 		return
 	taken[name] = true
-	await process_frame
-	await process_frame
+	RenderingServer.render_loop_enabled = true
+	for i in 4:
+		await process_frame
 	var image := root.get_texture().get_image()
 	image.convert(Image.FORMAT_RGBAF)
 	image.resize(960, 540, Image.INTERPOLATE_BILINEAR)
-	for y in image.get_height(): # HDRの画面は明るさがそのままの値なので、見た目どおりに直す
+	var plain := RenderingServer.get_current_rendering_method() == "gl_compatibility" # こちらは、そのまま見た目の色
+	for y in 0 if plain else image.get_height(): # HDRの画面は明るさがそのままの値なので、見た目どおりに直す
 		for x in image.get_width():
 			image.set_pixel(x, y, image.get_pixel(x, y).linear_to_srgb())
 	image.convert(Image.FORMAT_RGB8)
 	image.save_png(shots.path_join(name + ".png"))
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility": # 撮らない間は描かない（--fixed-fps 60 が必要）
+		RenderingServer.render_loop_enabled = false

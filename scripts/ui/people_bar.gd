@@ -27,7 +27,7 @@ func _draw() -> void:
 		y += 24.0
 	for b in game.players:
 		var alive := b.hp > 0.0
-		draw_face(self, Vector2(28, y), 26.0, FighterView.look_of(b), not alive)
+		draw_face(self, Vector2(28, y), 26.0, FighterView.look_of(b), not alive, b.worn)
 		if b == game.me: # 自分の印
 			draw_colored_polygon(PackedVector2Array([Vector2(4, y - 6), Vector2(11, y), Vector2(4, y + 6)]), Color.WHITE)
 		var x := 50.0
@@ -73,13 +73,20 @@ func _draw_eye(at: Vector2) -> void:
 
 
 ## キャラの顔。ふちがその人の色。倒れていれば暗くして、バツをつける
-static func draw_face(on: CanvasItem, at: Vector2, size: float, look: int, down := false) -> void:
+static func draw_face(on: CanvasItem, at: Vector2, size: float, look: int, down := false, worn := {}) -> void:
 	var color: Color = FighterView.COLORS[look][1]
 	var s := size / 2.0
 	on.draw_circle(at, s + 2.5, color if not down else color.darkened(0.55))
 	on.draw_circle(at, s, Color("22343a"))
 	var wide := Vector2(46, 54) * size / 46.0
-	on.draw_texture_rect(CharacterSprite.head(look), Rect2(at - wide / 2.0, wide), false, Color.WHITE if not down else Color(0.4, 0.4, 0.45))
+	var corner := at - wide / 2.0
+	on.draw_texture_rect(CharacterSprite.head(look, worn.has(&"head")), Rect2(corner, wide), false, Color.WHITE if not down else Color(0.4, 0.4, 0.45))
+	for place: StringName in [&"face", &"head"]: # 着ている物
+		if worn.has(place) and not down:
+			var rate := wide.x / CharacterSprite.HEAD_AREA.size.x
+			on.draw_set_transform(corner + CharacterSprite.HEAD_MIDDLE * rate, 0.0, Vector2.ONE * rate)
+			Costume.paint(on, worn[place])
+			on.draw_set_transform(Vector2.ZERO)
 	if down:
 		for way: float in [-1.0, 1.0]:
 			on.draw_line(at + Vector2(-0.6, -0.6 * way) * s, at + Vector2(0.6, 0.6 * way) * s, Color("ff8a5c"), maxf(2.0, size * 0.1))

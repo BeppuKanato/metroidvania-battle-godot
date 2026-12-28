@@ -66,6 +66,7 @@ var giant := 0           ## 巨大化の残りコマ
 # モードB（お宝集め）だけで使うもの
 var gear: Arms.Gear      ## 持っている武器。モードAでは空
 var look := -1           ## 選んだキャラ。-1なら番号順の見た目
+var worn := {}           ## 着ている物 { 場所: 品 }。見た目だけで、強さは変わらない
 var spring := 1.0        ## キャラで決まる、跳ぶ勢い
 var quick := 1.0         ## 技を出す速さ
 var treasures := 0

@@ -414,7 +414,7 @@ func _contests() -> void:
 		check(b.tally == n + 1 and Vector2(game.flag.x, game.flag.y).distance_to(at) > 5.0, "旗取り: 着くと1本、次の旗は別の場所")
 	game.hit(a, c, 500, 5.0)
 	c.hp = 0.0
-	Contest.down(game, c)
+	Contest.down(game, c, null)
 	run(game, 160)
 	check(c.hp > 0.0, "旗取り: 倒れても戻れる")
 	game.left = 1

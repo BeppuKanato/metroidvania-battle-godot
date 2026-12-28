@@ -34,3 +34,8 @@ static func _maker() -> String:
 		if pad.contains(word):
 			return "sony"
 	return "other"
+
+
+## 画面を閉じる操作（Esc、コントローラーの右のボタン）
+static func is_back(event: InputEvent) -> bool:
+	return event.is_action_pressed(&"ui_cancel") or event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B

@@ -10,32 +10,46 @@ const LIBRARIES := [
 	preload("res://art/characters/gard/frames.tres"),
 	preload("res://art/characters/nero/frames.tres"),
 ]
+## 帽子や冠をかぶるとき用の、頭に何もない絵
+const BARE := [
+	preload("res://art/characters/flutter/frames.tres"),
+	preload("res://art/characters/noel_bare/frames.tres"),
+	preload("res://art/characters/gard_bare/frames.tres"),
+	preload("res://art/characters/nero_bare/frames.tres"),
+]
 const FRAME_SIZE := Vector2(96, 96)
 const FOOT_ORIGIN := Vector2(48, 88)
 const ART_HEIGHT := 72.0
 const DISPLAY_HEIGHT := 32.0
 const FALL_LOOP_START := 3  ## 落下の最初の3コマで持ち上がり、残りで揺れる
 
+const HEAD_AREA := Rect2(26, 3, 46, 54)
+const HEAD_MIDDLE := Vector2(22, 33.5)  ## 切り出した絵の中での、頭の中心
+
 static var _heads := {}
 
 var _clock := 0.0
+var _costumes: Array[Costume] = []
 
 
 ## 画面の表示に使う、頭と首元だけの絵
-static func head(look: int) -> AtlasTexture:
-	if _heads.has(look):
-		return _heads[look]
+static func head(look: int, bare := false) -> AtlasTexture:
+	var key := look + (10 if bare else 0)
+	if _heads.has(key):
+		return _heads[key]
 	var cut := AtlasTexture.new()
-	var frame: AtlasTexture = LIBRARIES[look].get_frame_texture(&"idle", 0)
+	var frame: AtlasTexture = (BARE if bare else LIBRARIES)[look].get_frame_texture(&"idle", 0)
 	cut.atlas = frame.atlas
-	cut.region = Rect2(26, 3, 46, 54)
-	_heads[look] = cut
+	cut.region = HEAD_AREA
+	_heads[key] = cut
 	return cut
 
 
-func setup(player_id: int) -> void:
+func setup(player_id: int, worn := {}) -> void:
 	name = "CharacterSprite"
-	sprite_frames = LIBRARIES[player_id]
+	sprite_frames = (BARE if worn.has(&"head") else LIBRARIES)[player_id]
+	if not worn.is_empty():
+		_costumes = Costume.attach(self, worn)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	centered = true
 	offset = Vector2(FRAME_SIZE.x * 0.5, FRAME_SIZE.y * 0.5) - FOOT_ORIGIN
@@ -75,6 +89,8 @@ func advance(body: Fighter, squash: float, reset := false, frozen := false) -> v
 	set_frame_and_progress(floori(phase), phase - floorf(phase))
 	flip_h = body.face < 0
 	_apply_pose(body, squash)
+	for layer in _costumes:
+		layer.follow(self)
 
 
 ## 見た目だけの溜め・振り抜き。攻撃の発生や移動座標は変えない。

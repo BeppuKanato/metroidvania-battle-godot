@@ -4,17 +4,30 @@ extends Screen
 
 signal again
 signal quit
+signal sounded(sound: StringName)
 
 
-func open_result(game: Match) -> void:
+## report: 探索報酬の中身（Diary.settle）。
+func open_result(game: Match, report := {}) -> void:
 	clear()
+	body.custom_minimum_size.x = 1000
 	var place := game.ranking.find(game.me)
 	add_text("優勝！" if place == 0 else "%d位。優勝は%s" % [place + 1, game.ranking[0].name], 36, GOLD if place == 0 else Color.WHITE)
 	var table := GridContainer.new()
 	table.columns = 6
 	table.add_theme_constant_override("h_separation", 26)
 	table.add_theme_constant_override("v_separation", 10)
-	body.add_child(table)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 40)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_child(row)
+	table.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	row.add_child(table)
+	if not report.is_empty():
+		var board := RewardBoard.new()
+		board.setup(report)
+		board.sounded.connect(func(sound: StringName) -> void: sounded.emit(sound))
+		row.add_child(board)
 	var hunt := game as Hunt
 	for head: String in (["順位", "", "名前", "宝", "試合", "合計"] if hunt else ["順位", "", "名前", "得点", "倒した", "最後の技"]):
 		_cell(table, head, DIM)
@@ -40,8 +53,8 @@ func open_result(game: Match) -> void:
 		for perk in me.perks:
 			parts.append(Perks.TABLE[perk].name)
 		add_text("自分のビルド: %s" % "・".join(parts), 16, DIM)
-	var first := add_button("もう一度（新しい迷宮で）", _choose.bind(again), true)
-	add_button("設定に戻る", _choose.bind(quit))
+	var first := add_button("街へ戻る", _choose.bind(quit), true)
+	add_button("すぐにもう1試合（新しい迷宮で）", _choose.bind(again))
 	open(first)
 
 

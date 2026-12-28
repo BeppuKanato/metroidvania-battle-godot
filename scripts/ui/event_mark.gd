@@ -64,8 +64,8 @@ func _icon_for(h: Dictionary) -> Callable:
 	match h.kind:
 		&"king": return _draw_crown
 		&"bounty", &"underdog":
-			var id: int = h.who.id if h.who else 0
-			return func(on: CanvasItem, at: Vector2, wide: float) -> void: PeopleBar.draw_face(on, at, wide, id)
+			var look := FighterView.look_of(h.who) if h.who else 0
+			return func(on: CanvasItem, at: Vector2, wide: float) -> void: PeopleBar.draw_face(on, at, wide, look)
 		&"gift": return func(on: CanvasItem, at: Vector2, wide: float) -> void: GiftIcon.draw(on, &"giant", at, wide)
 		&"refill": return func(on: CanvasItem, at: Vector2, wide: float) -> void:
 			on.draw_rect(Rect2(at + Vector2(-0.5, -0.15) * wide, Vector2(1.0, 0.55) * wide), Color("b87b3c"))

@@ -48,7 +48,7 @@ func _draw() -> void:
 		var left: float = _pop.get(b.id, 0.0)
 		var grow := 1.0 + 0.8 * sin(minf(1.0, left / POP) * PI) if left < POP else 1.0
 		for i in b.treasures:
-			list.append([FighterView.COLORS[b.id][1], grow, b == game.me and i == b.treasures - 1])
+			list.append([FighterView.color_of(b), grow, b == game.me and i == b.treasures - 1])
 	for t in hunt.treasures:
 		if t.at in [Hunt.At.FLOOR, Hunt.At.KING]:
 			list.append([TreasureIcon.GOLD, 1.0, false])

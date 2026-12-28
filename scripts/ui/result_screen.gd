@@ -11,12 +11,12 @@ func open_result(game: Match) -> void:
 	var place := game.ranking.find(game.me)
 	add_text("優勝！" if place == 0 else "%d位。優勝は%s" % [place + 1, game.ranking[0].name], 36, GOLD if place == 0 else Color.WHITE)
 	var table := GridContainer.new()
-	table.columns = 5
+	table.columns = 6
 	table.add_theme_constant_override("h_separation", 26)
 	table.add_theme_constant_override("v_separation", 10)
 	body.add_child(table)
 	var hunt := game as Hunt
-	for head: String in (["順位", "名前", "宝", "試合", "合計"] if hunt else ["順位", "名前", "得点", "倒した", "最後の技"]):
+	for head: String in (["順位", "", "名前", "宝", "試合", "合計"] if hunt else ["順位", "", "名前", "得点", "倒した", "最後の技"]):
 		_cell(table, head, DIM)
 	for i in game.ranking.size():
 		var b := game.ranking[i]
@@ -25,8 +25,13 @@ func open_result(game: Match) -> void:
 		var texts := [str(i + 1), b.name, str(b.points), str(b.kills), names if names else "なし"]
 		if hunt:
 			texts = [str(i + 1), b.name, "%d個" % b.treasures, "%d点" % b.won, "%d点" % b.points]
-		for text: String in texts:
-			_cell(table, text, color)
+		for n in texts.size():
+			if n == 1: # 名前の前に、キャラの顔
+				var face := TextureRect.new()
+				face.texture = CharacterSprite.head(FighterView.look_of(b))
+				face.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+				table.add_child(face)
+			_cell(table, texts[n], color)
 	if hunt:
 		var me := game.me
 		var parts := PackedStringArray([Arms.LOOKS[me.look].name, hunt.label(me, me.hands[0], me.star(me.hands[0]))])

@@ -2,16 +2,14 @@ class_name FighterView
 extends Node2D
 ## 人と敵の見た目。体の状態（Fighter）を読んで描くだけで、動きは変えない。
 
-## 人ごとの [服, 首巻き]。自分、CPU1、CPU2、CPU3
+## キャラごとの [服, 印の色]。ルカ、ノエル、ガルド、ネロ
 const COLORS := [[Color("f4f1e4"), Color("e8573a")], [Color("bfe3ee"), Color("2f7fb0")], [Color("a8e6a0"), Color("4fb06a")], [Color("d9c8ef"), Color("7a55b5")]]
 const EYE := Color("20282b")
 
 var body: Fighter
 var is_me := false
 
-var _scarf := PackedVector2Array()
 var _squash := 0.0  ## 着地で潰れ、跳ぶと伸びる
-var _run := 0.0
 var _was_ground := true
 var _was_fall := 0.0
 var _sprite: CharacterSprite
@@ -19,15 +17,23 @@ var _recoil := Vector2.ZERO
 var landing_speed := 0.0
 
 
+## その人が使っているキャラ。モードAでは番号順
+static func look_of(b: Fighter) -> int:
+	return b.look if b.look >= 0 else b.id
+
+
+## その人の色。体の上の印、地図の点、持っている宝で同じ色を使う
+static func color_of(b: Fighter) -> Color:
+	return COLORS[look_of(b)][1]
+
+
 func setup(b: Fighter, mine: bool) -> void:
 	body = b
 	is_me = mine
 	position = b.pos * Maze.PIXELS
-	_scarf.resize(7)
-	_scarf.fill(position)
 	z_index = 1 if mine else 0
-	var look := b.look if b.look >= 0 else b.id
-	if b.is_player() and CharacterSprite.supports(look):
+	var look := look_of(b)
+	if b.is_player():
 		_sprite = CharacterSprite.new()
 		_sprite.setup(look)
 		add_child(_sprite)
@@ -44,7 +50,6 @@ func tick(frozen := false) -> StringName:
 	goal.y -= Mover.HALF_H * Maze.PIXELS * (size - 1.0)
 	position = goal
 	if jumped: # 復活などで遠くへ移った
-		_scarf.fill(goal)
 		_recoil = Vector2.ZERO
 		reset_physics_interpolation()
 	landing_speed = 0.0
@@ -63,12 +68,6 @@ func tick(frozen := false) -> StringName:
 	_was_ground = body.on_ground
 	_was_fall = body.vy
 	_squash = lerpf(_squash, 0.0, 0.18)
-	_run = _run + 0.32 if absf(body.vx) > 1.0 and body.on_ground else 0.0
-	# 首巻き。首の後ろから、前の点を追いかける
-	_scarf[0] = position + Vector2(-body.face * 3, -7)
-	for i in range(1, _scarf.size()):
-		var rest := _scarf[i] + Vector2(-body.face * 0.6, 0.5 + sin(Engine.get_physics_frames() * 0.13 + i) * 0.5)
-		_scarf[i] = _scarf[i - 1] + (rest - _scarf[i - 1]).limit_length(6.0)
 	_sync_sprite(jumped, false)
 	_recoil = _recoil.lerp(Vector2.ZERO, 0.24)
 	queue_redraw()
@@ -116,40 +115,8 @@ func _tint(color: Color) -> Color:
 
 
 func _draw_person() -> void:
-	if _sprite:
-		if body.act == &"hook":
-			_draw_chain()
-		_draw_skill()
-		return
-	_draw_legacy_person()
-
-
-## 画像のない4人目は従来の描画を残す。
-func _draw_legacy_person() -> void:
-	var cloth := _tint(COLORS[body.id][0])
-	var scarf := _tint(COLORS[body.id][1])
 	if body.act == &"hook":
 		_draw_chain()
-	var tail := PackedVector2Array()
-	for p in _scarf:
-		tail.append(p - position)
-	draw_polyline(tail, scarf, 5.0)
-
-	var size := Vector2(1.0 - _squash * 0.6, 1.0 + _squash)
-	if body.act == &"dash":
-		size = Vector2(1.5, 0.65)
-	elif body.crawling:
-		size = Vector2(0.95, 0.75)
-	draw_set_transform(Vector2(0, 14.0 * (1.0 - size.y)), clampf(body.vx * 0.012, -0.12, 0.12), size)
-	var step := sin(_run) * 5.0
-	for foot: float in [step, -step]:
-		draw_line(Vector2(foot * 0.4, 6), Vector2(foot, 14), Color("6d5a4b"), 4.0)
-	draw_colored_polygon(PackedVector2Array([Vector2(-5, -7), Vector2(5, -7), Vector2(9, 9), Vector2(-9, 9)]), cloth)
-	draw_circle(Vector2(0, -10), 7.5, cloth)
-	for eye: float in [1.0, 5.0]:
-		draw_line(Vector2(body.face * eye, -12), Vector2(body.face * eye, -8.5), EYE, 2.0)
-	draw_line(Vector2(-5, -4), Vector2(5, -4), scarf, 4.0)
-	draw_set_transform(Vector2.ZERO)
 	_draw_skill()
 
 
@@ -296,7 +263,7 @@ func _draw_state() -> void:
 	if body.is_player() and not is_me:
 		# 名前の代わりに、その人の色の印。左上の顔や、地図の点と同じ色
 		draw_colored_polygon(PackedVector2Array([Vector2(-8, -44), Vector2(8, -44), Vector2(0, -34)]), Color(0, 0, 0, 0.7))
-		draw_colored_polygon(PackedVector2Array([Vector2(-6, -43), Vector2(6, -43), Vector2(0, -35.5)]), COLORS[body.id][1])
+		draw_colored_polygon(PackedVector2Array([Vector2(-6, -43), Vector2(6, -43), Vector2(0, -35.5)]), color_of(body))
 
 
 ## モードBの持ち物。背中の矢、パッシブの光、鎧、追い風。誰が見ても分かるように、体のまわりに出す

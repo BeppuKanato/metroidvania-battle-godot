@@ -24,20 +24,14 @@ func _run() -> void:
 		view.setup(body, id == 0)
 		root.add_child(view)
 		var sprite := view.get_node_or_null("CharacterSprite") as CharacterSprite
-		if id == 3:
-			check(sprite == null, "4人目の既存描画が変わっている")
-			view.tick()
-			await process_frame
-			view.free()
-			continue
 		check(sprite != null, "画像が接続されていない: %d" % id)
 		if sprite == null:
 			view.free()
 			continue
 		if id == 0:
-			check(sprite.sprite_frames.resource_path == "res://art/characters/flutter/frames.tres", "自分がひらひらマフラーの画像になっていない")
+			check(sprite.sprite_frames.resource_path == "res://art/characters/luka/frames.tres", "自分がルカの画像になっていない")
 		var animations: Array[StringName] = [&"idle", &"walk"]
-		if id == 0:
+		if id in [0, 3]:
 			animations.append(&"fall")
 		for anim: StringName in animations:
 			check(sprite.sprite_frames.get_frame_count(anim) == 6, "コマ不足: %d %s" % [id, anim])
@@ -82,7 +76,7 @@ func _run() -> void:
 		body.vy = 15
 		for i in 18:
 			view.tick()
-		if id == 0:
+		if id in [0, 3]:
 			check(sprite.animation == &"fall" and sprite.frame == 2, "落下時にマフラーが持ち上がらない")
 			for i in 80:
 				view.tick()

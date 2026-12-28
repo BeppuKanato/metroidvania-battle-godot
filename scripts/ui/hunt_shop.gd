@@ -132,7 +132,7 @@ func _draw_scores(on: CanvasItem) -> void:
 	for i in order.size():
 		var b: Fighter = order[i]
 		var at := Vector2(i * wide + 20, 20)
-		PeopleBar.draw_face(on, at, 30.0, b.id)
+		PeopleBar.draw_face(on, at, 30.0, FighterView.look_of(b))
 		if b == _game.me:
 			on.draw_arc(at, 19.0, 0, TAU, 28, Color.WHITE, 2.0)
 		on.draw_string(font, at + Vector2(24, 8), "%d点" % b.points, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, GOLD if i == 0 else Color.WHITE)

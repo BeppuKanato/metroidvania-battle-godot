@@ -82,7 +82,7 @@ func _draw() -> void:
 		var near := here >= 0 and maze.room[maze.cell_at(b.x, b.y)] == here
 		if b.hp > 0.0 and (b == _game.me or _game.show_all or near or racing or hunt and _is_shown(hunt, b)):
 			draw_circle(b.pos, (4.8 if not is_large() else 3.2) if b == _game.me else 4.0 if not is_large() else 2.6, Color.WHITE)
-			draw_circle(b.pos, (3.8 if not is_large() else 2.5) if b == _game.me else 3.0 if not is_large() else 2.0, FighterView.COLORS[b.id][1])
+			draw_circle(b.pos, (3.8 if not is_large() else 2.5) if b == _game.me else 3.0 if not is_large() else 2.0, FighterView.color_of(b))
 	if hunt and not _game.me.aims.is_empty(): # スペシャルの行き先
 		for i in _game.me.aims.size():
 			var a: Dictionary = _game.me.aims[i]

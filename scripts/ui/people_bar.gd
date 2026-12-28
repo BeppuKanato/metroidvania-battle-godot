@@ -27,7 +27,7 @@ func _draw() -> void:
 		y += 24.0
 	for b in game.players:
 		var alive := b.hp > 0.0
-		draw_face(self, Vector2(28, y), 26.0, b.id, not alive)
+		draw_face(self, Vector2(28, y), 26.0, FighterView.look_of(b), not alive)
 		if b == game.me: # 自分の印
 			draw_colored_polygon(PackedVector2Array([Vector2(4, y - 6), Vector2(11, y), Vector2(4, y + 6)]), Color.WHITE)
 		var x := 50.0
@@ -72,16 +72,14 @@ func _draw_eye(at: Vector2) -> void:
 	draw_circle(at, 3.8, color)
 
 
-## その人の色の顔。倒れていれば目がバツ
-static func draw_face(on: CanvasItem, at: Vector2, size: float, id: int, down := false) -> void:
-	var color: Color = FighterView.COLORS[id][1]
+## キャラの顔。ふちがその人の色。倒れていれば暗くして、バツをつける
+static func draw_face(on: CanvasItem, at: Vector2, size: float, look: int, down := false) -> void:
+	var color: Color = FighterView.COLORS[look][1]
 	var s := size / 2.0
-	on.draw_circle(at, s + 2.0, Color(0, 0, 0, 0.6))
-	on.draw_circle(at, s, color if not down else color.darkened(0.55))
-	for side: float in [-0.38, 0.38]:
-		var eye := at + Vector2(side, -0.05) * s
-		if down:
-			for way: float in [-1.0, 1.0]:
-				on.draw_line(eye + Vector2(-0.2, -0.2 * way) * s, eye + Vector2(0.2, 0.2 * way) * s, Color.WHITE, maxf(1.5, size * 0.07))
-		else:
-			on.draw_line(eye + Vector2(0, -0.2) * s, eye + Vector2(0, 0.2) * s, Color(0.05, 0.07, 0.1), maxf(2.0, size * 0.12))
+	on.draw_circle(at, s + 2.5, color if not down else color.darkened(0.55))
+	on.draw_circle(at, s, Color("22343a"))
+	var wide := Vector2(40, 33) * size / 32.0
+	on.draw_texture_rect(CharacterSprite.head(look), Rect2(at - wide / 2.0, wide), false, Color.WHITE if not down else Color(0.4, 0.4, 0.45))
+	if down:
+		for way: float in [-1.0, 1.0]:
+			on.draw_line(at + Vector2(-0.6, -0.6 * way) * s, at + Vector2(0.6, 0.6 * way) * s, Color("ff8a5c"), maxf(2.0, size * 0.1))

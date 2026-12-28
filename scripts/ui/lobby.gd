@@ -63,6 +63,8 @@ func _add_row(key: String, title: String, choices: Array) -> void:
 		var button := Button.new()
 		button.text = choice[1]
 		button.toggle_mode = true
+		if key == "look":
+			button.icon = CharacterSprite.head(choice[0])
 		button.button_group = group
 		button.custom_minimum_size = Vector2(90, 42)
 		button.button_pressed = options[key] == choice[0]

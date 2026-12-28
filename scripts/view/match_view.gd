@@ -492,7 +492,7 @@ func _show(e: Dictionary) -> void:
 		&"down":
 			if e.body.is_big():
 				return
-			effects.rubble(at, FighterView.COLORS[e.body.id][0] if e.body.is_player() else Color("9fb45a"))
+			effects.rubble(at, FighterView.COLORS[FighterView.look_of(e.body)][0] if e.body.is_player() else Color("9fb45a"))
 			effects.ring(at, Color(1.8, 1.4, 1.0), 70.0)
 			effects.play(&"down" if e.body.is_player() else &"pop", loud)
 
@@ -565,7 +565,7 @@ func _praise_treasure(e: Dictionary, at: Vector2) -> void:
 # ---- たたえる絵の部品。Glory と Effects.icon に渡す ----
 
 func _face_icon(b: Fighter, down := true) -> Callable:
-	return func(on: CanvasItem, at: Vector2, wide: float) -> void: PeopleBar.draw_face(on, at, wide, b.id, down)
+	return func(on: CanvasItem, at: Vector2, wide: float) -> void: PeopleBar.draw_face(on, at, wide, FighterView.look_of(b), down)
 
 
 func _skill_icon(skill: StringName) -> Callable:

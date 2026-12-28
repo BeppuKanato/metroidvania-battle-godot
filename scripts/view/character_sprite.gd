@@ -3,27 +3,44 @@ extends AnimatedSprite2D
 ## 歩き・待機・落下の見た目だけを扱う。位置・当たり判定・技には関与しない。
 ## 再生は既存の60Hz更新に合わせるので、中断画面を開くと絵も止まる。
 
+## 番号順に、ルカ、ノエル、ガルド、ネロ
 const LIBRARIES := [
-	preload("res://art/characters/flutter/frames.tres"),
+	preload("res://art/characters/luka/frames.tres"),
 	preload("res://art/characters/mage/frames.tres"),
-	preload("res://art/characters/knight/frames.tres"),
+	preload("res://art/characters/gard/frames.tres"),
+	preload("res://art/characters/nero/frames.tres"),
 ]
+const RIM := preload("res://scripts/view/character_rim.gdshader")
 const FRAME_SIZE := Vector2(96, 96)
 const FOOT_ORIGIN := Vector2(48, 88)
 const ART_HEIGHT := 72.0
 const DISPLAY_HEIGHT := 32.0
 const FALL_LOOP_START := 3  ## 落下の最初の3コマで持ち上がり、残りで揺れる
 
+static var _heads := {}
+
 var _clock := 0.0
 
 
-static func supports(player_id: int) -> bool:
-	return player_id >= 0 and player_id < LIBRARIES.size()
+## 画面の表示に使う、頭だけの絵
+static func head(look: int) -> AtlasTexture:
+	if _heads.has(look):
+		return _heads[look]
+	var cut := AtlasTexture.new()
+	var frame: AtlasTexture = LIBRARIES[look].get_frame_texture(&"idle", 0)
+	cut.atlas = frame.atlas
+	cut.region = Rect2(26, 9, 40, 33)
+	_heads[look] = cut
+	return cut
 
 
 func setup(player_id: int) -> void:
 	name = "CharacterSprite"
 	sprite_frames = LIBRARIES[player_id]
+	var paint := ShaderMaterial.new()
+	paint.shader = RIM
+	paint.set_shader_parameter("rim", FighterView.COLORS[player_id][1].lightened(0.35))
+	material = paint
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	centered = true
 	offset = Vector2(FRAME_SIZE.x * 0.5, FRAME_SIZE.y * 0.5) - FOOT_ORIGIN

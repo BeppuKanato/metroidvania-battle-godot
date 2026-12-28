@@ -78,7 +78,7 @@ static func draw_face(on: CanvasItem, at: Vector2, size: float, look: int, down 
 	var s := size / 2.0
 	on.draw_circle(at, s + 2.5, color if not down else color.darkened(0.55))
 	on.draw_circle(at, s, Color("22343a"))
-	var wide := Vector2(40, 33) * size / 32.0
+	var wide := Vector2(46, 54) * size / 46.0
 	on.draw_texture_rect(CharacterSprite.head(look), Rect2(at - wide / 2.0, wide), false, Color.WHITE if not down else Color(0.4, 0.4, 0.45))
 	if down:
 		for way: float in [-1.0, 1.0]:

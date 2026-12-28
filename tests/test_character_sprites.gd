@@ -29,10 +29,9 @@ func _run() -> void:
 			view.free()
 			continue
 		if id == 0:
-			check(sprite.sprite_frames.resource_path == "res://art/characters/luka/frames.tres", "自分がルカの画像になっていない")
+			check(sprite.sprite_frames.resource_path == "res://art/characters/flutter/frames.tres", "自分がルカの画像になっていない")
 		var animations: Array[StringName] = [&"idle", &"walk"]
-		if id in [0, 3]:
-			animations.append(&"fall")
+		animations.append(&"fall")
 		for anim: StringName in animations:
 			check(sprite.sprite_frames.get_frame_count(anim) == 6, "コマ不足: %d %s" % [id, anim])
 			check(sprite.sprite_frames.get_animation_loop(anim) == (anim != &"fall"), "ループ設定が違う")
@@ -76,14 +75,11 @@ func _run() -> void:
 		body.vy = 15
 		for i in 18:
 			view.tick()
-		if id in [0, 3]:
-			check(sprite.animation == &"fall" and sprite.frame == 2, "落下時にマフラーが持ち上がらない")
-			for i in 80:
-				view.tick()
-				if i >= 10:
-					check(sprite.frame >= 3 and sprite.frame <= 5, "持続落下でマフラーが水平に戻ってしまう")
-		else:
-			check(sprite.animation == &"idle" and sprite.frame == 0, "落下画像のないキャラの表示が変わった")
+		check(sprite.animation == &"fall" and sprite.frame == 2, "落下時にマフラーが持ち上がらない")
+		for i in 80:
+			view.tick()
+			if i >= 10:
+				check(sprite.frame >= 3 and sprite.frame <= 5, "持続落下でマフラーが水平に戻ってしまう")
 		body.on_ground = true
 		body.vy = 0
 		body.act = &"bow"

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ce6aox4igtmrb"
-path="res://.godot/imported/idle.png-0b0f88d970db3a08a6b7cb1ec236afb9.ctex"
+uid="uid://pyx53yyjrqi6"
+path="res://.godot/imported/fall.png-d84481e06ba9641ce755f326ec344fee.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/characters/luka/idle.png"
-dest_files=["res://.godot/imported/idle.png-0b0f88d970db3a08a6b7cb1ec236afb9.ctex"]
+source_file="res://art/characters/noel/fall.png"
+dest_files=["res://.godot/imported/fall.png-d84481e06ba9641ce755f326ec344fee.ctex"]
 
 [params]
 

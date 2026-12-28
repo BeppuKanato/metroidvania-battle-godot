@@ -5,12 +5,11 @@ extends AnimatedSprite2D
 
 ## 番号順に、ルカ、ノエル、ガルド、ネロ
 const LIBRARIES := [
-	preload("res://art/characters/luka/frames.tres"),
-	preload("res://art/characters/mage/frames.tres"),
+	preload("res://art/characters/flutter/frames.tres"),
+	preload("res://art/characters/noel/frames.tres"),
 	preload("res://art/characters/gard/frames.tres"),
 	preload("res://art/characters/nero/frames.tres"),
 ]
-const RIM := preload("res://scripts/view/character_rim.gdshader")
 const FRAME_SIZE := Vector2(96, 96)
 const FOOT_ORIGIN := Vector2(48, 88)
 const ART_HEIGHT := 72.0
@@ -22,14 +21,14 @@ static var _heads := {}
 var _clock := 0.0
 
 
-## 画面の表示に使う、頭だけの絵
+## 画面の表示に使う、頭と首元だけの絵
 static func head(look: int) -> AtlasTexture:
 	if _heads.has(look):
 		return _heads[look]
 	var cut := AtlasTexture.new()
 	var frame: AtlasTexture = LIBRARIES[look].get_frame_texture(&"idle", 0)
 	cut.atlas = frame.atlas
-	cut.region = Rect2(26, 9, 40, 33)
+	cut.region = Rect2(26, 3, 46, 54)
 	_heads[look] = cut
 	return cut
 
@@ -37,10 +36,6 @@ static func head(look: int) -> AtlasTexture:
 func setup(player_id: int) -> void:
 	name = "CharacterSprite"
 	sprite_frames = LIBRARIES[player_id]
-	var paint := ShaderMaterial.new()
-	paint.shader = RIM
-	paint.set_shader_parameter("rim", FighterView.COLORS[player_id][1].lightened(0.35))
-	material = paint
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	centered = true
 	offset = Vector2(FRAME_SIZE.x * 0.5, FRAME_SIZE.y * 0.5) - FOOT_ORIGIN

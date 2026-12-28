@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c7nvq6dxlwgpo"
-path="res://.godot/imported/walk.png-e956241f3e6521f71b209a89c97c1109.ctex"
+uid="uid://dywrc1txoq5t2"
+path="res://.godot/imported/walk.png-f4f7909693138338ee82bbac86f9d376.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/characters/luka/walk.png"
-dest_files=["res://.godot/imported/walk.png-e956241f3e6521f71b209a89c97c1109.ctex"]
+source_file="res://art/characters/noel/walk.png"
+dest_files=["res://.godot/imported/walk.png-f4f7909693138338ee82bbac86f9d376.ctex"]
 
 [params]
 

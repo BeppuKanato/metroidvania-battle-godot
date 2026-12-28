@@ -1,5 +1,11 @@
 """効果音を作る。曲（make_music.py）と同じ音階にそろえて、重なっても濁らないようにする。
 役割は3つ。hit=手応え、tell=知らせ、prize=ごほうび。
+
+聞いただけで意味が伝わるように、決まりを守る。
+- 良いことは音が上がり、悪いことは下がる
+- 同じ物には、いつも同じ楽器。宝=鐘と鉄琴、時間=木の音、イベント=角笛、危険=半音でぶつかる高い弦
+- 重い武器ほど、低くて長い
+- 大きな手柄ほど、曲のメロディーが長く続く
 使い方: python3 tools/make_effects.py 出力先"""
 import subprocess, sys, tempfile, wave
 from pathlib import Path
@@ -89,7 +95,7 @@ def tell():
     yield "treasure_near", "宝が近い", .35, play(1.0, *run("A5 D6 E6", .07, BOX, 80), reverb=100)
     yield "treasure_lost", "宝を取られた", .7, play(1.2, *run("A4 F4 D4", .11, MARIMBA, 110, length=.2), (.33, .5, TIMPANI, "D2", 100))
     yield "event", "10秒後にイベント", .8, play(2.2, *[(i * .06, .1, TAIKO, "D3", 50 + i * 8) for i in range(9)], (.56, .9, HORN, "D4", 115), (.56, .9, HORN, "A4", 115), (.86, .8, HORN, "D5", 120))
-    yield "low_time", "残り30秒", .75, play(1.9, *[(i * .28, .5, BELL, "A4" if i % 2 else "D5", 112) for i in range(4)], *[(i * .28, .2, TAIKO, "D3", 100) for i in range(4)])
+    yield "low_time", "残り30秒", .75, play(1.9, *[(i * .28, .1, WOOD, "D5" if i % 2 else "A5", 120) for i in range(5)], *[(i * .28, .2, TAIKO, "D3", 90 + i * 8) for i in range(5)])
     ticks = [(i * .4, .1, WOOD, "D5", 95 + i * 4) for i in range(3)]
     yield "count", "残り3、2、1、開始", .7, play(2.3, *ticks, *[(i * .4, .2, PIZZ, "D4", 100) for i in range(3)], (1.2, .8, TRUMPET, "D5", 120), (1.2, .8, TRUMPET, "A5", 110), (1.2, .5, TAIKO, "D3", 127))
     yield "danger", "敵の大技が来る", .7, mix((0, .5, play(.8, (0, .15, STRINGS, "D6", 120), (.09, .4, STRINGS, "D#6", 127), reverb=20)), (0, .45, fade(sweep(.35, 700, 1500), 6)))

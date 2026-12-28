@@ -1,38 +1,40 @@
 class_name Vendor
 extends RefCounted
-## パッシブの買い方（モードB）。
-## 自分だけの3択が、買うまで固定で出る。どこにいても1つ予約でき、コインを持って自販機に触れた瞬間に買う。
-## 店の画面がないのは、対戦中に棒立ちになったり、店に逃げ込めたりしないようにするため。
+## パッシブの店（モードB）。試合の前、ラウンド1の後、ラウンド2の後に、全員が同時に入る。
+## 探索中に店を置かないのは、買い物中に殴られたり、店に逃げ込めたりしないようにするため。
+## 品ぞろえは自分専用のランダムな3つ。コインがあれば何個でも買える。
 
-const LIMIT := 3              ## 持てるパッシブの数
-const PRICES := [40, 70, 100]  ## 1つ目、2つ目、3つ目
-const REROLL := 8
-const CLOSED := 3600          ## 1回売れたら、しばらく閉まる
-const SETTLE := 30            ## 選び替えている途中で、うっかり買わないための間
-const COUNT := 4              ## 自販機の数
+const LIMIT := 5                      ## 持てるパッシブの数
+const PRICES := [30, 40, 50, 65, 80]  ## 1つ買うごとに上がる
+const REROLL := 10
+const STIPEND := 30                   ## 店のたびに全員へ配る。負けていても1つは買えるように
+const SECONDS := 20.0
+
+## 次の試合のルールで役に立つもの
+const FOR_RULE := {
+	&"brawl": [&"chase", &"drive", &"riposte", &"spark", &"echo"],
+	&"flags": [&"tail", &"dodge", &"gust"],
+	&"crown": [&"ward", &"riposte", &"dodge", &"tail", &"echo"],
+}
 
 
-static func open_for(b: Fighter, random: RandomNumberGenerator) -> void:
-	b.deck.assign(Perks.TABLE.keys())
-	for i in range(b.deck.size() - 1, 0, -1):
-		var j := random.randi_range(0, i)
-		var keep := b.deck[i]
-		b.deck[i] = b.deck[j]
-		b.deck[j] = keep
+static func open_for(b: Fighter, game: Hunt) -> void:
+	if b.deck.is_empty() and b.perks.is_empty():
+		b.deck.assign(Perks.TABLE.keys())
+		game.shuffle(b.deck)
+	b.coins += STIPEND
 	deal(b)
 
 
-## 次の3つを出す。前の3つのうち選ばなかったものは、もう出ない（引き直しで足りなくなったときだけ戻る）
+## 次の3つを出す。足りなくなったら、持っていないものを戻す
 static func deal(b: Fighter) -> void:
 	b.offers.clear()
-	b.want = -1
-	if b.perks.size() >= LIMIT:
-		return
-	if b.deck.size() < 3:
-		for perk: StringName in Perks.TABLE:
-			if not b.perks.has(perk) and not b.deck.has(perk):
-				b.deck.append(perk)
-	for i in 3:
+	while b.deck.size() < 3:
+		var back := Perks.TABLE.keys().filter(func(p: StringName) -> bool: return not b.perks.has(p) and not b.deck.has(p))
+		if back.is_empty():
+			break
+		b.deck.append(back.pick_random())
+	for i in mini(3, b.deck.size()):
 		b.offers.append(b.deck.pop_front())
 
 
@@ -40,52 +42,45 @@ static func price(b: Fighter) -> int:
 	return PRICES[mini(b.perks.size(), PRICES.size() - 1)]
 
 
-## 予約を次へ送る。3つの後ろに「引き直し」がある
-static func cycle(b: Fighter) -> void:
-	if b.offers.is_empty():
-		return
-	b.want = (b.want + 1) % (3 if b.free_picks > 0 else 4)
-	b.want_age = 0
+static func can_buy(b: Fighter, i: int) -> bool:
+	return b.perks.size() < LIMIT and i < b.offers.size() and b.offers[i] != &"" and b.coins >= price(b)
 
 
-static func tick(game: Hunt, b: Fighter) -> void:
-	b.want_age += 1
-	if b.offers.is_empty() or b.want < 0 or b.want_age < SETTLE:
-		return
-	if b.free_picks > 0 and b.want < 3: # 中ボスのごほうび。その場でもらえる
-		b.free_picks -= 1
-		_take(game, b, true)
-		return
-	for m in game.machines:
-		if m.closed > 0 or not b.is_near(Vector2(m.x, m.y), 1.3):
-			continue
-		if b.want == 3:
-			if b.coins >= REROLL:
-				b.coins -= REROLL
-				deal(b)
-				game.tell(&"reroll", m.x, m.y, { body = b })
-		elif b.coins >= price(b):
-			b.coins -= price(b)
-			m.closed = CLOSED
-			_take(game, b, false)
-		return
-
-
-static func _take(game: Hunt, b: Fighter, free: bool) -> void:
-	var perk := b.offers[b.want]
-	b.perks.append(perk)
-	deal(b)
-	if b.perks.size() >= LIMIT:
-		b.free_picks = 0
+## i 番目を買う。売れた場所は空のまま残る
+static func buy(game: Hunt, b: Fighter, i: int) -> bool:
+	if not can_buy(b, i):
+		return false
+	b.coins -= price(b)
+	b.perks.append(b.offers[i])
+	b.offers[i] = &""
 	game.stats.perks += 1
-	game.tell(&"perk", b.x, b.y, { body = b, perk = perk, free = free })
+	return true
 
 
-## 中ボスを倒した人へ。もういっぱいなら、代わりにコイン
-static func give_free(game: Hunt, b: Fighter) -> void:
-	if b.perks.size() + b.free_picks >= LIMIT:
-		game.earn(b, 40)
-		return
-	b.free_picks += 1
-	b.want = -1 if b.want == 3 else b.want
-	b.want_age = 0
+static func reroll(b: Fighter) -> bool:
+	if b.coins < REROLL or b.perks.size() >= LIMIT:
+		return false
+	b.coins -= REROLL
+	deal(b)
+	return true
+
+
+## CPUの買い物。今のビルドと次のルールに合うものから買い、合うものがなければ引き直す
+static func shop_as_cpu(game: Hunt, b: Fighter) -> void:
+	for step in 12:
+		var best := -1
+		var most := -1.0
+		for i in b.offers.size():
+			if can_buy(b, i):
+				var value := Perks.score(b, b.offers[i]) + game.random.randf()
+				if b.offers[i] in FOR_RULE[game.next_rule()]:
+					value += 1.0
+				if value > most:
+					most = value
+					best = i
+		if best < 0:
+			return
+		if most < 1.3 and b.coins >= price(b) + REROLL:
+			reroll(b)
+		else:
+			buy(game, b, best)

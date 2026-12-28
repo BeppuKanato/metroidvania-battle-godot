@@ -62,6 +62,10 @@ static func press(game: Hunt, b: Fighter) -> void:
 ## 選べる行き先 { x, y, body か treasure }。近い順。選んでいる間だけ、全員の居場所が分かる
 static func targets(game: Hunt, b: Fighter) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	if game.phase == Match.Phase.BRAWL and not game.flag.is_empty(): # 競走では、旗へ
+		return [{ x = game.flag.x, y = game.flag.y, treasure = {}, body = null }]
+	if game.phase == Match.Phase.BRAWL and not game.crown.is_empty() and game.crown.by and game.crown.by != b and game.crown.by.hp > 0.0: # 王冠の持ち主へ
+		return [{ x = game.crown.by.x, y = game.crown.by.y, treasure = {}, body = game.crown.by }]
 	if game.phase == Match.Phase.EXPLORE:
 		for t in game.treasures:
 			if t.at == Hunt.At.FLOOR:
@@ -81,7 +85,7 @@ static func fire(game: Hunt, b: Fighter, target: Dictionary) -> void:
 	b.mind = Cpu.Mind.new() if b.is_cpu else b.mind
 	match b.look:
 		0:
-			b.flight = { target = target, left = 3 if game.phase == Match.Phase.BRAWL else 1, ready = FLY_READY }
+			b.flight = { target = target, left = 3 if game.phase == Match.Phase.BRAWL and game.flag.is_empty() else 1, ready = FLY_READY }
 			b.act = &"special"
 			b.act_time = 0
 			b.act_rest = 0.0

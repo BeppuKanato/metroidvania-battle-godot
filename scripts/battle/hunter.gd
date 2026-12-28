@@ -2,7 +2,7 @@ class_name Hunter
 extends RefCounted
 ## モードBのCPUの考え方。勝つために「得られる点 × 成功しそうな度合い ÷ かかる時間」が一番大きいものを選ぶ。
 ## ビルドの強化も、決戦と奪い合いで役に立つ分を点に直して比べる。残り時間が少ないほど、強化の価値は下がる。
-## ずるをしないように、人の画面にも出ている情報（見た宝、地図の輪、宝箱、自販機、宝3つ以上の人）しか使わない。
+## ずるをしないように、人の画面にも出ている情報（見た宝、地図の輪、入った部屋の宝箱、宝3つ以上の人）しか使わない。
 ## 道をたどるのと戦うのは cpu.gd と共通。
 
 const SPEED := 4.5   ## 迷宮を進む速さの目安（直線距離、1秒に何マスか）
@@ -22,12 +22,18 @@ static func choose(game: Hunt, b: Fighter) -> void:
 	var a := b.mind
 	var world := game.world
 	var random := game.random
+	if game.phase == Match.Phase.BRAWL: # 旗取り競走
+		var goal: int = game.flag.cell
+		a.kind = &"flag"
+		a.thing = null
+		a.goal = func(c: int) -> bool: return c == goal
+		return
 	if b.hp < b.max_hp * 0.35:
 		a.kind = &"rest"
 		a.thing = null
 		a.goal = Cpu._in_room(game, Cpu._nearest_rest(game, b))
 		return
-	var part := game.left / (game.minutes * 3600.0)
+	var part := (game.rounds - game.round_now + game.left / (game.minutes * 3600.0)) / game.rounds
 	var build := 0.25 + 0.45 * part                 # 強化1つの価値（点）
 	var ahead := _ahead(game, b)
 	var noise: float = [0.45, 0.15][game.cpu_level] # よわいCPUは、選び方にむらがある
@@ -53,27 +59,27 @@ static func choose(game: Hunt, b: Fighter) -> void:
 	_look_around(game, b, offer)
 	_think_events(game, b, offer, build)
 	for c in game.chests:
-		if not c.taken and fits.call(c):
+		if not c.taken and fits.call(c) and b.visited.has(c.room):
 			offer.call(&"chest", c, Vector2(c.x, c.y), 0.06 + (build * _need(b, c.skill) if wants(b, c) else 0.0))
 	for o in game.orbs:
 		if o.lock <= 0 and fits.call(o) and b.pos.distance_to(Vector2(o.x, o.y)) < SIGHT and wants(b, o):
 			offer.call(&"orb", o, Vector2(o.x, o.y), build * _need(b, o.skill))
+	for c in game.shards:
+		if b.pos.distance_to(Vector2(c.x, c.y)) < SIGHT and fits.call(c):
+			offer.call(&"coin", c, Vector2(c.x, c.y), build * 0.35)
+	var cash := build / Vendor.price(b) if b.perks.size() < Vendor.LIMIT and game.round_now < game.rounds else 0.0 # コイン1枚の価値
 	for c in game.coins:
-		if b.perks.size() < Vendor.LIMIT and b.pos.distance_to(Vector2(c.x, c.y)) < SIGHT and fits.call(c):
-			offer.call(&"coin", c, Vector2(c.x, c.y), build * 1.2 * c.value / Vendor.price(b))
-	if b.want >= 0 and b.want < 3 and b.coins >= Vendor.price(b):
-		for m in game.machines:
-			if m.closed <= 0 and fits.call(m):
-				offer.call(&"machine", m, Vector2(m.x, m.y), build * 1.5)
+		if cash > 0.0 and b.pos.distance_to(Vector2(c.x, c.y)) < SIGHT and fits.call(c):
+			offer.call(&"coin", c, Vector2(c.x, c.y), cash * c.value)
 	for g in game.mobs:
 		if g.hp <= 0.0:
 			continue
 		if not g.is_big():
 			if b.pos.distance_to(g.pos) < 18.0:
-				offer.call(&"foe", g, g.pos, 0.05, 1.0)
-		elif b.hp > b.max_hp * 0.7:
+				offer.call(&"foe", g, g.pos, 0.04 + cash * Hunt.COINS_MOB, 1.0)
+		elif b.hp > b.max_hp * 0.7 and (g.boss.king or b.visited.has(g.home)):
 			var win := clampf(0.25 + 0.12 * _power(b), 0.1, 0.95) * (0.7 if g.boss.king else 1.0)
-			var prize: float = build * 2.0 + (float(game.treasures.filter(func(t: Dictionary) -> bool: return t.at == Hunt.At.KING).size()) if g.boss.king else 0.0)
+			var prize: float = build * 1.2 + cash * Hunt.COINS_BOSS + (float(game.treasures.filter(func(t: Dictionary) -> bool: return t.at == Hunt.At.KING).size()) if g.boss.king else 0.0)
 			offer.call(&"foe", g, g.pos, prize * win, 34.0 if g.boss.king else 18.0)
 	for o in game.players:
 		if o == b or o.hp <= 0.0 or o.treasures <= 0 or o.guarded > 0 or o.dark > 0:
@@ -85,7 +91,7 @@ static func choose(game: Hunt, b: Fighter) -> void:
 	a.kind = best[1]
 	a.thing = best[2]
 	match a.kind:
-		&"treasure", &"wait", &"orb", &"chest", &"coin", &"machine", &"light", &"gift":
+		&"treasure", &"wait", &"orb", &"chest", &"coin", &"light", &"gift":
 			var cell: int = a.thing.cell
 			a.goal = func(c: int) -> bool: return c == cell
 		&"foe", &"hunt":
@@ -194,30 +200,12 @@ static func slot_for(b: Fighter, skill: StringName, star: int) -> int:
 	return worst if TASTE[b.gear.type][skill] + 0.5 * star > least + 0.4 else -1
 
 
-## パッシブの3択から、今のビルドに一番合うものを予約する
-static func pick(game: Hunt, b: Fighter) -> void:
-	if b.offers.is_empty() or b.want >= 0:
-		return
-	var best := 0
-	var most := -1.0
-	for i in b.offers.size():
-		var value := Perks.score(b, b.offers[i]) + game.random.randf()
-		if value > most:
-			most = value
-			best = i
-	b.want = best
-	b.want_age = 0
-
-
 ## 着いた。モードBだけの目標なら片付けて true
 static func arrive(game: Hunt, b: Fighter) -> bool:
 	var a := b.mind
 	match a.kind:
 		&"wait": # 宝が現れるまで、その場で待つ
 			if not is_same(game.happening, a.thing) or not game.happening.soon:
-				a.goal = Callable()
-		&"machine":
-			if a.thing.closed > 0 or b.want < 0:
 				a.goal = Callable()
 		&"orb":
 			if not b.on_orb.is_empty() and is_same(b.on_orb, a.thing):
@@ -236,6 +224,8 @@ static func arrive(game: Hunt, b: Fighter) -> bool:
 ## 近くの人と戦うか。宝を持っていない相手は、近づかれたときだけ相手をする
 static func cares(game: Hunt, b: Fighter, o: Fighter) -> bool:
 	var d := b.distance_to(o)
+	if game.phase == Match.Phase.BRAWL: # 競走中は、時々だけ横やりを入れる
+		return d < 3.0 and (game.frame / 90 + b.id) % 4 == 0
 	if o.dark > 0:
 		return d < 3.0
 	if b.hp < b.max_hp * 0.35:
@@ -252,10 +242,13 @@ static func use_special(game: Hunt, b: Fighter) -> bool:
 	if game.frame % 20 != b.id * 5 or not Special.ready_for(game, b):
 		return false
 	if game.phase == Match.Phase.BRAWL:
-		if game.left > (Match.BRAWL_SECONDS - 4) * 60 or game.random.randf() > 0.12:
+		if game.left > game.brawl_frames() - 240 or game.random.randf() > 0.12:
 			return false
 		var foes := Special.targets(game, b)
-		if foes.is_empty() or b.look == 2 and b.distance_to(foes[0].body) > 14.0:
+		if foes.is_empty():
+			return false
+		var gap := b.pos.distance_to(Vector2(foes[0].x, foes[0].y))
+		if b.look == 2 and gap > 14.0 or game.rule == &"flags" and b.look < 2 and gap < 14.0:
 			return false
 		Special.fire(game, b, foes[0] if b.look in [0, 1] else {})
 		return true

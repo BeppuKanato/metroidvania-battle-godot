@@ -12,12 +12,18 @@ func check(ok: bool, text: String) -> void:
 
 
 func make(map := 2, arm := "sword", look := 0) -> Hunt:
-	var game: Hunt = Match.create(Stock.random_map(map), { mode = "B", people = 3, minutes = 10, seed = 5, look = look, arm = arm })
+	var game: Hunt = Match.create(Stock.random_map(map), { mode = "B", people = 3, minutes = 2, seed = 5, look = look, arm = arm, rules = [&"brawl", &"flags", &"crown"] })
+	game.next_round() # 店を出る
+	game.left = 36000
 	for b in game.players:
 		b.is_cpu = false
+		b.perks.clear()
+		b.coins = 0
 	game.mobs.clear()
 	game.bodies.assign(game.players)
 	game.orbs.clear()
+	game.shards.clear()
+	game.coins.clear()
 	game.plan.clear()
 	return game
 
@@ -60,6 +66,8 @@ func _init() -> void:
 	_skills()
 	_perks()
 	_vendor()
+	_shards()
+	_contests()
 	_specials()
 	_events()
 	print("モードBのルール ", "失敗あり" if failed else "すべてOK")
@@ -72,16 +80,16 @@ func _place() -> void:
 		var game := make(i)
 		var reach := game.scout.reach(PackedInt32Array([game.world.spots[game.world.starts[0]][0]]))
 		var floor_ones := game.treasures.filter(func(t: Dictionary) -> bool: return t.at == Hunt.At.FLOOR)
-		if floor_ones.size() != 6 or game.machines.size() != 4 or game.chests.size() < 12:
-			wrong.append("地図%d:数%d/%d/%d" % [i, floor_ones.size(), game.machines.size(), game.chests.size()])
-		for thing: Dictionary in floor_ones + game.machines + game.chests:
+		if floor_ones.size() != 2 or game.treasures.size() != 12 or game.chests.size() != 12:
+			wrong.append("地図%d:数%d/%d/%d" % [i, floor_ones.size(), game.treasures.size(), game.chests.size()])
+		for thing: Dictionary in floor_ones + game.chests:
 			if not reach.has(thing.cell):
 				wrong.append("地図%d:行けない" % i)
 		for t: Dictionary in floor_ones:
 			if (t.hint as Vector2).distance_to(Vector2(t.x, t.y)) > Hunt.HINT:
 				wrong.append("地図%d:輪の外" % i)
 		game.dispose()
-	check(wrong.is_empty(), "どの地図でも、宝6・自販機4・宝箱があって全部行ける。宝は地図の輪の中 %s" % " ".join(wrong))
+	check(wrong.is_empty(), "どの地図でも、始めの宝2・宝箱12があって全部行ける。宝は地図の輪の中 %s" % " ".join(wrong))
 
 
 func _treasures() -> void:
@@ -89,10 +97,12 @@ func _treasures() -> void:
 	var a := game.players[0]
 	var b := game.players[1]
 	for n in 3:
+		if n == 2:
+			game.put_treasure(game.treasures[n], game.treasures[0].cell)
 		var t := game.treasures[n]
 		a.reset(Vector2(t.x, t.y))
 		run(game, 2)
-	check(a.treasures == 3 and game.remaining() == 7, "触れると宝が手に入り、残りが減る")
+	check(a.treasures == 3 and game.remaining() == 9, "触れると宝が手に入り、残りが減る")
 	a.coins = 40
 	a.perks.assign([&"chase"])
 	a.safe_cell = game.spot(game.world.starts[0])
@@ -114,14 +124,6 @@ func _treasures() -> void:
 	a.perks.assign([&"greed"])
 	game._on_down(a, b)
 	check(a.treasures == 0, "欲張りなら、2つ落とす")
-	a.reset(game.world.center(a.safe_cell))
-	game._to_hall()
-	run(game, 160)
-	for o: Fighter in [game.players[2], b]:
-		o.hp = 0.0
-		game._on_down(o, a)
-	run(game, 2)
-	check(game.phase == Match.Phase.END and a.points == a.treasures + 4 and b.points == b.treasures + 2 and game.players[2].points == 1, "得点 = 宝の数 + 決戦の順位（4・2・1点）")
 	game.dispose()
 
 
@@ -341,41 +343,102 @@ func _perks() -> void:
 
 
 func _vendor() -> void:
+	var game: Hunt = Match.create(Stock.random_map(1), { mode = "B", people = 3, minutes = 2, seed = 8 })
+	var me := game.me
+	check(game.phase == Match.Phase.SHOP and me.offers.size() == 3 and me.coins == 30, "試合の前に店。コインが配られ、3つ並ぶ")
+	check(game.players[1].perks.size() == 1, "CPUも買う")
+	var first := me.offers.duplicate()
+	check(Vendor.buy(game, me, 1) and me.perks == [first[1]] and me.coins == 0 and me.offers[1] == &"", "買うと減り、売り切れになる")
+	check(not Vendor.buy(game, me, 0) and not Vendor.reroll(me), "コインが足りないと、買えないし引き直せない")
+	me.coins = 500
+	Vendor.reroll(me)
+	check(me.offers.size() == 3 and me.offers.all(func(p: StringName) -> bool: return not p in first) and me.coins == 490, "引き直すと、3つとも別のものになる")
+	for i in 3:
+		Vendor.buy(game, me, i)
+	Vendor.reroll(me)
+	Vendor.buy(game, me, 0)
+	var keep := me.coins
+	check(me.perks.size() == 5 and not Vendor.buy(game, me, 1) and me.coins == keep and keep == 490 - 40 - 50 - 65 - 10 - 80, "何個でも買えるが、値段は上がり、5つまで")
+	game.next_round()
+	check(game.phase == Match.Phase.EXPLORE and game.round_now == 1, "店を出ると探索が始まる")
+	game.dispose()
+
+
+func _shards() -> void:
 	var game := make()
 	var me := game.me
-	var first := me.offers.duplicate()
-	run(game, 200)
-	check(me.offers == first and first.size() == 3, "3択は、買うまで変わらない")
-	var m := game.machines[0]
-	me.coins = 20
-	me.reset(Vector2(m.x, m.y))
-	run(game, 1, &"h3")
-	run(game, 40)
-	check(me.want == 0 and me.perks.is_empty(), "コインが足りないと買えない")
-	me.coins = 200
-	run(game, 1, &"h3")
-	check(me.perks.is_empty(), "選び替えた瞬間には買わない")
-	run(game, 40)
-	check(me.perks == [first[1]] and me.coins == 160 and m.closed > 0, "予約して触れると買える。自販機は閉まる")
-	check(me.offers.size() == 3 and not me.offers.any(func(p: StringName) -> bool: return p in first), "次の3択に、前の3つは出ない")
-	run(game, 1, &"h3")
-	run(game, 40)
-	check(me.perks.size() == 1, "閉まっている自販機では買えない")
-	me.want = 3
-	me.want_age = 0
-	me.reset(Vector2(game.machines[1].x, game.machines[1].y))
-	var before := me.offers.duplicate()
-	run(game, 40)
-	check(me.offers != before and me.coins == 160 - Vendor.REROLL and game.machines[1].closed == 0, "引き直しができる")
-	Vendor.give_free(game, me)
-	var had := me.coins
-	me.want = 0
-	run(game, 40)
-	check(me.perks.size() == 2 and me.coins == had, "中ボスのごほうびは、その場でタダ")
-	me.want = 0
-	me.coins = 200
-	run(game, 40)
-	check(me.perks.size() == 3 and me.offers.is_empty(), "3つ持ったら終わり")
+	var was := [me.max_hp, me.attack_rate(), me.fast, me.spring, me.quick]
+	me.arrows = 0
+	for stat: String in game.shard_names():
+		game.events.clear()
+		game._drop_shard(game.world.cell_at(me.x, me.y), stat)
+		run(game, 40)
+		if not game.events.any(func(e: Dictionary) -> bool: return e.what == &"shard" and e.stat == stat):
+			check(false, "かけらの知らせがない %s" % stat)
+	var now := [me.max_hp, me.attack_rate(), me.fast, me.spring, me.quick]
+	check(range(5).all(func(i: int) -> bool: return now[i] > was[i]), "かけらを拾うと、5つの能力がその場で上がる")
+	game.dispose()
+
+
+## 3つのルールと、ラウンドの進み方
+func _contests() -> void:
+	var game := make()
+	var a := game.players[0]
+	var b := game.players[1]
+	var c := game.players[2]
+	var world := game.world
+	game._hold(a, game.treasures[0])
+	check(game.rule == &"brawl", "1回目のルール")
+	game._to_hall()
+	run(game, 160)
+	for o: Fighter in [c, b]:
+		o.hp = 0.0
+		game._on_down(o, a)
+	run(game, 2)
+	check(game.phase == Match.Phase.SHOP and a.won == 2 and b.won == 1 and c.won == 0, "乱闘: 残った順に2・1・0点。終わると店")
+	check(game.next_rule() == &"flags", "店で、次のルールが分かる")
+	var coins := a.coins
+	game.next_round()
+	check(game.world == world and game.round_now == 2 and a.treasures == 1 and a.coins == coins, "迷宮は同じで、宝とコインは持ち越す")
+	var out := game.treasures.filter(func(t: Dictionary) -> bool: return t.at == Hunt.At.FLOOR).size()
+	check(out == 5, "見つからなかった宝も、次のラウンドで置き直される %d" % out)
+	game.players.map(func(o: Fighter) -> void: o.is_cpu = false)
+	game._to_hall()
+	check(game.maze == world and a.pos == b.pos, "旗取り: 迷宮で、同じ所から始まる")
+	run(game, 160)
+	for n in 2:
+		var at := Vector2(game.flag.x, game.flag.y)
+		run(game, 25)
+		b.reset(at)
+		run(game, 1)
+		check(b.tally == n + 1 and Vector2(game.flag.x, game.flag.y).distance_to(at) > 5.0, "旗取り: 着くと1本、次の旗は別の場所")
+	game.hit(a, c, 500, 5.0)
+	c.hp = 0.0
+	Contest.down(game, c)
+	run(game, 160)
+	check(c.hp > 0.0, "旗取り: 倒れても戻れる")
+	game.left = 1
+	run(game, 1)
+	check(game.phase == Match.Phase.SHOP and b.gain == 2 and a.gain == 0 and c.gain == 0, "旗取り: 1本も取れないと0点")
+	game.next_round()
+	game.players.map(func(o: Fighter) -> void: o.is_cpu = false)
+	game._to_hall()
+	check(a.gauge == 1.0, "最後の試合は、スペシャルが使える")
+	run(game, 160)
+	run(game, 60)
+	c.reset(Vector2(game.crown.x, game.crown.y))
+	run(game, 60)
+	check(game.crown.by == c and c.tally > 30, "王冠: 触れると持ち、時間がたまる")
+	c.invincible = 0
+	c.max_hp = 500.0
+	c.hp = 500.0
+	game.wound(c, 30, 5, a)
+	check(game.crown.by == null, "王冠: ダメージを受けると落とす")
+	run(game, 30)
+	check(game.crown.by == null, "王冠: 落とした本人は、すぐ拾えない")
+	game.left = 1
+	run(game, 1)
+	check(game.phase == Match.Phase.END and c.gain == 4 and a.points == a.treasures + 2 and c.points == c.treasures + 4, "最後の試合は1位4点。合計 = 宝 + 試合の点")
 	game.dispose()
 
 
@@ -390,7 +453,7 @@ func _specials() -> void:
 		a.gauge = 1.0
 		match look:
 			0:
-				var t := game.treasures[3]
+				var t := game.treasures[1]
 				run(game, 1, &"h4")
 				check(a.aims.size() > 2 and a.gauge == 1.0, "ルカ: まず行き先を選ぶ")
 				for i in 40:
@@ -447,11 +510,11 @@ func _events() -> void:
 	var bad := PackedStringArray()
 	for kind: StringName in HuntEvents.KINDS:
 		var game := make(2)
-		game.plan.assign([{ at = 36000 - 1300, kind = kind, count = 2 }])
+		game.plan.assign([{ at = 36000 - 700, kind = kind, count = 1 }])
 		game._hold(game.players[1], game.treasures[0])
 		game.chests[0].taken = true
 		var soon := 0
-		for i in 1400:
+		for i in 800:
 			run(game, 1)
 			if not game.happening.is_empty() and game.happening.soon:
 				soon += 1
@@ -459,17 +522,17 @@ func _events() -> void:
 				if e.what == &"happening":
 					seen[e.kind] = true
 			game.events.clear()
-		if soon < 1150:
+		if soon < 570:
 			bad.append("%s:予告%d" % [kind, soon])
 		var out := game.treasures.filter(func(t: Dictionary) -> bool: return t.at == Hunt.At.LATER).size()
-		if out != 2:
+		if out != 9:
 			bad.append("%s:宝%d" % [kind, out])
 		match kind:
 			&"king":
 				var king: Fighter = game.happening.body
 				king.hp = 0.0
 				game._on_down(king, game.players[0])
-				if game.treasures.filter(func(t: Dictionary) -> bool: return t.at == Hunt.At.FLOOR and t.open).size() != 2 or game.players[0].free_picks != 1:
+				if game.treasures.filter(func(t: Dictionary) -> bool: return t.at == Hunt.At.FLOOR and t.open).size() != 1:
 					bad.append("王のごほうび")
 			&"bounty":
 				game._hold(game.players[1], game.treasures[1])
@@ -493,7 +556,11 @@ func _events() -> void:
 	for i in 30:
 		var game := Hunt.new()
 		game.random.seed = i
-		game.minutes = 10.0
-		var plan := HuntEvents.make_plan(game)
-		counts[plan.reduce(func(s: int, p: Dictionary) -> int: return s + p.count, 0)] = true
-	check(counts.keys() == [4], "途中で現れる宝は、いつも合わせて4つ")
+		game.minutes = 2.0
+		var kinds := {}
+		for n in 3:
+			game.round_now = n + 1
+			for p in HuntEvents.make_plan(game):
+				kinds[p.kind] = true
+		counts[kinds.size() == 6] = true
+	check(counts.keys() == [true], "3ラウンドで、6種類が1回ずつ起きる")

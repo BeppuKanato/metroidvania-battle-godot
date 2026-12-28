@@ -1,16 +1,17 @@
 class_name Hunt
 extends Match
-## モードB「お宝集め」。探索1本（ビルドを作りながら宝を集める）→ 決戦1回。宝の数と決戦の順位の合計で優勝が決まる。
+## モードB「お宝集め」。店 → 探索（ビルドを作りながら宝を集める）→ 試合、を3回。宝の数と、試合でもらった点の合計で優勝が決まる。
+## 迷宮は3回とも同じで、宝・宝箱・かけらはラウンドごとに置き直す。
 ## 戦いの計算はモードA（match.gd, battle.gd）と共通で、違うところだけをここに書く。
-## 武器=arms.gd、パッシブ=perks.gd、買い方=vendor.gd、スペシャル=special.gd、イベント=hunt_events.gd、CPU=hunter.gd
+## 武器=arms.gd、パッシブ=perks.gd、店=vendor.gd、試合のルール=contest.gd、スペシャル=special.gd、イベント=hunt_events.gd、CPU=hunter.gd
 
 const SKILL_SLOTS := 2         ## 持てるスキルの数。増やすときは、ここだけ変える（4まで）
 
 # 宝
-const TOTAL := 10
-const FIRST := 6               ## 最初からある数。残りはイベントで現れる
+const FIRST := 2               ## ラウンドの始めからある数。残りは、イベントのたびに1つ現れる
 const SHOWN_FROM := 3          ## これ以上持つと、居場所が全員の地図に出る
-const PRIZES := [4, 2, 1, 0]   ## 決戦の順位ごとの点
+const PRIZES := [2, 1, 0, 0]   ## 試合の順位ごとの点
+const LAST_PRIZES := [4, 2, 1, 0]  ## 最後の試合
 const SAFE_AFTER := 900        ## 復活してから宝を落とさないコマ
 const FROM_START := 120.0      ## 始まりの部屋から、これくらい歩く場所に置く
 const HINT := 13.0             ## 地図に出る「この辺り」の輪の大きさ（マス）
@@ -18,9 +19,9 @@ const HINT := 13.0             ## 地図に出る「この辺り」の輪の大�
 # コイン。敵は少なめ、宝箱はそこそこ、中ボスは多め
 const COINS_MOB := 4
 const COINS_CHEST := 12
-const COINS_BOSS := 42
-const COINS_KING := 60
-const BOSS_SLEEP := 60 * 150   ## 中ボスが復活するまでのコマ
+const COINS_BOSS := 48
+const COINS_KING := 72
+const SHARD_CHANCE_MOB := 0.25
 
 const SHIELD := 30.0
 const ONE_HIT := 65.0          ## 人が一度に受けるダメージの上限。どんな組み合わせでも、一撃では倒れないように
@@ -32,11 +33,15 @@ enum At { LATER, FLOOR, HELD, KING }  ## 宝のありか: まだ、床、誰か�
 enum From { OTHER, ARM, SKILL }       ## 何で当てたか。パッシブの効き方が変わる
 
 var treasures: Array[Dictionary] = []  ## { at, x, y, cell, room, by, lock, seen={人の番号: true}, open=全員に知らせた, hint=地図に出す輪の中心 }
-var machines: Array[Dictionary] = []   ## 自販機 { x, y, cell, room, closed }
+var rules: Array[StringName] = []      ## 3回の試合のルール
+var rule := &"brawl"                   ## 今の（次の）試合のルール
+var flag := {}                         ## 旗取り競走の旗 { x, y, cell, room, age }
+var crown := {}                        ## 王冠 { x, y, vx, vy, by, hurt, lock, last }
+var kinds_left: Array[StringName] = [] ## まだ起きていないイベント
 var rains: Array[Dictionary] = []      ## 星降りの場所
 var stars: Array[Dictionary] = []      ## 落ちてくる星 { by, x, y, left }
 var plan: Array[Dictionary] = []       ## 起きるイベント { at=残りコマ, kind, count=一緒に現れる宝 }
-var _boss_wait := {}                   ## 中ボスの居場所の番号 → 復活までのコマ
+var _opening := false                  ## 試合の前の店にいる
 var _choice := {}
 var _zone_hit := false                 ## 罠や爆発など、手を離れたスキルが当たっている
 var _walk := {}                        ## 始まりの部屋から歩いて行けるマス → 距離
@@ -45,8 +50,29 @@ var _strong := false                   ## 今当てているのは、強い一�
 
 func _setup(map: Maze, options: Dictionary) -> void:
 	_choice = options
-	super(map, options.merged({ rounds = 1 }, true))
 	stats.merge({ perks = 0, specials = 0, events = 0 })
+	super(map, options.merged({ rounds = 3 }, true))
+	_opening = true
+	_open_shop()
+
+
+## 全員で店へ。CPUは一瞬で買い終わる
+func _open_shop() -> void:
+	phase = Phase.SHOP
+	for b in players:
+		Vendor.open_for(b, self)
+		if b.is_cpu:
+			Vendor.shop_as_cpu(self, b)
+
+
+## 次の試合のルール。店にいる間は、これから始まるラウンドのもの
+func next_rule() -> StringName:
+	return rules[mini(round_now - 1 if _opening or phase != Phase.SHOP else round_now, rules.size() - 1)]
+
+
+## 全部のラウンドで現れる宝の数
+func total() -> int:
+	return rounds * (FIRST + HuntEvents.per_round(self))
 
 
 ## モードBには技で開く扉がないので、全部開けておき、行ける場所の表も作り直す
@@ -60,7 +86,34 @@ func _make_gates() -> void:
 
 
 func next_round() -> void:
-	stats.merge({ perks = 0, specials = 0, events = 0 })
+	if _opening: # 1ラウンド目の迷宮は、店に入る前に作ってある
+		_opening = false
+		phase = Phase.EXPLORE
+		tell(&"round", me.x, me.y)
+		return
+	if round_now == 0:
+		_choose_people()
+	_drop_walls()
+	rains.clear()
+	stars.clear()
+	for b in players:
+		b.burden = 1.0
+	for t in treasures:
+		if t.at == At.KING:
+			t.at = At.LATER
+	for b in mobs:
+		if b.is_big() and b.boss.king:
+			b.hp = 0.0
+	super()
+	rule = next_rule()
+	plan = HuntEvents.make_plan(self)
+
+
+func _choose_people() -> void:
+	rules.assign(_choice.get("rules", []))
+	if rules.is_empty():
+		rules.assign(Contest.RULES.keys())
+		shuffle(rules)
 	var looks := range(Arms.LOOKS.size())
 	var mine: int = _choice.get("look", 0)
 	looks.erase(mine)
@@ -72,13 +125,15 @@ func next_round() -> void:
 		var type: StringName = types[random.randi() % types.size()] if b.id > 0 else StringName(_choice.get("arm", "sword"))
 		b.gear = Arms.make(type, &"arm_std", 0)
 		b.hands.assign([&"arm_std", &"", &"", &"", &""])
-		Vendor.open_for(b, random)
-	plan = HuntEvents.make_plan(self)
-	super()
+
+
+## かけらの種類と、1つで上がる割合（体力だけは量）
+const SHARDS := { "hp": 6.0, "attack": 0.05, "speed": 0.03, "jump": 0.02, "quick": 0.04 }
+const SHARD_MOST := 12
 
 
 func shard_names() -> Dictionary:
-	return {}
+	return { "hp": "体力", "attack": "攻撃", "speed": "速さ", "jump": "跳躍", "quick": "技の速さ" }
 
 
 func label(b: Fighter, skill: StringName, star := 0) -> String:
@@ -105,13 +160,22 @@ func color_of(skill: StringName) -> Color:
 	return Skills.ROLE_COLORS[Skills.HUNT[skill].role] if Skills.HUNT.has(skill) else Skills.color(skill)
 
 
+## 持ち物とかけらを、実際の強さに反映する。攻撃のかけらは fighter.gd の attack_rate が計算する
 func refit(b: Fighter) -> void:
 	var l: Dictionary = Arms.LOOKS[b.look]
+	var before := b.gear
 	b.gear = Arms.make(b.gear.type, b.hands[0], b.star(b.hands[0]))
-	b.max_hp = l.hp
-	b.fast = Mover.RUN * l.speed * b.gear.light
-	b.spring = l.leap
-	b.arrows = b.gear.risk if b.reload <= 0 else 0
+	b.max_hp = l.hp + SHARDS.hp * b.shards.hp
+	b.fast = Mover.RUN * l.speed * b.gear.light * (1.0 + SHARDS.speed * b.shards.speed)
+	b.spring = l.leap * (1.0 + SHARDS.jump * b.shards.jump)
+	b.quick = 1.0 + SHARDS.quick * b.shards.quick
+	if before.variant != b.gear.variant:
+		b.arrows = b.gear.risk if b.reload <= 0 else 0
+
+
+func take_shard(b: Fighter, stat: String) -> void:
+	if b.shards[stat] < SHARD_MOST:
+		super(b, stat)
 
 
 # ---- 迷宮に物を置く ----
@@ -121,15 +185,22 @@ func _fill_maze() -> void:
 	for r in world.starts:
 		home.append(world.spots[r][0])
 	_walk = scout.distances(home)
+	orbs.clear()
+	coins.clear()
+	shards.clear()
+	chests.clear()
 	_place_treasures()
-	for r in world.starts: # 始まりの部屋に、最初のスキル
+	for r in world.starts: # 始まりの部屋に、スキルを1つ
 		_drop_orb(spot(r), _next_gear(true))
 	_wake_bosses()
 	_add_mobs()
-	_place_machines()
-	var used := Array(world.starts) + machines.map(func(m: Dictionary) -> int: return m.room)
-	for r in _spread(Array(open_rooms) + Array(world.pockets), players.size() * 3 + 5, used):
+	var rooms := Array(open_rooms) + Array(world.pockets) + Array(world.secrets)
+	for r in _spread(rooms, players.size() * 2 + 6, Array(world.starts)):
 		_place_chest(r, false)
+	for i in players.size() * 5 + 6:
+		var r: int = rooms[random.randi() % rooms.size()]
+		if not world.spots[r].is_empty():
+			_drop_shard(spot(r), shard_names().keys()[random.randi() % 5])
 
 
 func next_skill() -> StringName:
@@ -173,24 +244,25 @@ func _place_treasures() -> void:
 	var avoid := Array(world.starts)
 	for lair in _lairs:
 		avoid.append(lair.room)
-	# 秘境と行き止まりの部屋から半分、ふつうの部屋から半分
+	while treasures.size() < total():
+		treasures.append({ at = At.LATER, x = 0.0, y = 0.0, cell = -1, room = -1, by = null, lock = 0, seen = {}, open = false, hint = Vector2.ZERO })
+	var pool := treasures.filter(func(t: Dictionary) -> bool: return t.at != At.HELD)
+	for t: Dictionary in pool:
+		t.at = At.LATER
+	# これからのラウンドとイベントの分を残して、あとは全部置く。前のラウンドで見つからなかった分も、ここに入る
+	var later := rounds - round_now
+	var count := maxi(0, pool.size() - (later + 1) * HuntEvents.per_round(self) - later * FIRST)
 	var hidden := Array(world.secrets) + Array(world.pockets)
 	var fair := func(r: int) -> bool: return not world.spots[r].is_empty() and _walk.get(world.spots[r][0], 0.0) >= FROM_START
-	var rooms := _spread(hidden.filter(fair), FIRST / 2, avoid)
-	rooms += _spread(Array(open_rooms).filter(fair), FIRST - rooms.size(), avoid + rooms)
-	rooms += _spread(Array(open_rooms), FIRST - rooms.size(), avoid + rooms) # 遠い部屋が足りない地図
-	for r: int in rooms:
-		_new_treasure(spot(r))
-	while treasures.size() < TOTAL:
-		treasures.append({ at = At.LATER, x = 0.0, y = 0.0, cell = -1, room = -1, by = null, lock = 0, seen = {}, open = false, hint = Vector2.ZERO })
-
-
-func _new_treasure(cell: int) -> Dictionary:
-	var t := { at = At.FLOOR, by = null, lock = 0, seen = {}, open = false }
-	put_treasure(t, cell)
-	t.hint = Vector2(t.x, t.y) + Vector2.from_angle(random.randf() * TAU) * random.randf_range(2.0, HINT * 0.75)
-	treasures.append(t)
-	return t
+	var rooms := _spread(hidden.filter(fair), count / 2, avoid)
+	rooms += _spread(Array(open_rooms).filter(fair), count - rooms.size(), avoid + rooms)
+	rooms += _spread(Array(open_rooms), count - rooms.size(), avoid + rooms) # 遠い部屋が足りない地図
+	for i in rooms.size():
+		var t: Dictionary = pool[i]
+		put_treasure(t, spot(rooms[i]))
+		t.seen = {}
+		t.open = false
+		t.hint = Vector2(t.x, t.y) + Vector2.from_angle(random.randf() * TAU) * random.randf_range(2.0, HINT * 0.75)
 
 
 func put_treasure(t: Dictionary, cell: int, lock := 0) -> void:
@@ -202,20 +274,6 @@ func put_treasure(t: Dictionary, cell: int, lock := 0) -> void:
 	t.cell = cell
 	t.room = world.room[cell]
 	t.lock = lock
-
-
-## 自販機。追い詰められないように、入口が2つ以上ある部屋に置く
-func _place_machines() -> void:
-	var doors := {}
-	for p in world.passages:
-		for r: int in [p.a, p.b]:
-			doors[r] = doors.get(r, 0) + 1
-	var used := Array(world.starts) + treasures.map(func(t: Dictionary) -> int: return t.room)
-	var list := Array(open_rooms).filter(func(r: int) -> bool: return doors.get(r, 0) >= 2 and not is_lair(r))
-	for r: int in _spread(list, Vendor.COUNT, used):
-		var cell := spot(r)
-		var at := _feet_at(cell)
-		machines.append({ x = at.x, y = at.y, cell = cell, room = r, closed = 0 })
 
 
 func _add_mobs() -> void:
@@ -252,6 +310,7 @@ func scatter(cell: int, value: int, pieces: int) -> void:
 func _open_chest(b: Fighter, c: Dictionary) -> void:
 	earn(b, COINS_CHEST)
 	_drop_orb(c.cell, c.skill, c.get("star", 0), 45)
+	_drop_shard(_cells_beside(c.cell)[0], shard_names().keys()[random.randi() % 5])
 	tell(&"chest", c.x, c.y, { body = b, chest = c, value = COINS_CHEST })
 
 
@@ -260,6 +319,11 @@ func _on_down(b: Fighter, from: Fighter) -> void:
 	if by and by.has_perk(&"finish"):
 		_refresh_skills(by)
 		tell(&"perk_on", by.x, by.y, { body = by, perk = &"finish" })
+	if phase == Phase.BRAWL and rule != &"brawl" and b.gift != &"double":
+		if by:
+			by.kills += 1
+		Contest.down(self, b)
+		return
 	if phase != Phase.EXPLORE:
 		super(b, from)
 		return
@@ -282,6 +346,8 @@ func _on_down(b: Fighter, from: Fighter) -> void:
 		by.hp = minf(by.max_hp, by.hp + 12.0)
 	if not b.is_big():
 		scatter(cell, COINS_MOB, 1)
+		if random.randf() < SHARD_CHANCE_MOB:
+			_drop_shard(cell, shard_names().keys()[random.randi() % 5])
 		return
 	stats.bosses += 1
 	stop = maxi(stop, 12)
@@ -289,8 +355,9 @@ func _on_down(b: Fighter, from: Fighter) -> void:
 	news("%sが%sを倒した" % [by.name if by else "誰か", b.name])
 	scatter(cell, COINS_KING if b.boss.king else COINS_BOSS, 6)
 	_drop_orb(cell, _next_gear(), 1, 45)
-	if by:
-		Vendor.give_free(self, by)
+	var beside := _cells_beside(cell)
+	for i in 4 if b.boss.king else 2:
+		_drop_shard(beside[random.randi() % beside.size()], shard_names().keys()[random.randi() % 5])
 	if b.boss.king:
 		var near := _cells_beside(cell)
 		for t in treasures:
@@ -413,7 +480,6 @@ func use(b: Fighter, want: StringName) -> bool:
 			_cast(b)
 			_used_skill(b)
 			return true
-		&"h3": Vendor.cycle(b)
 		&"h4": Special.press(self, b)
 		&"hook", &"dash": return begin(b, want)
 	return false
@@ -765,6 +831,8 @@ func wound(b: Fighter, damage: float, push: float, from: Fighter) -> void:
 			b.riposte = 300
 	var before := b.hp
 	super(b, damage, push, from)
+	if b.hp > 0.0:
+		Contest.hurt(self, b, before - b.hp)
 	if b.armor > 0: # 鎧の間は、何を受けてもひるまない
 		b.stun = 0
 		b.push = 0.0
@@ -796,6 +864,10 @@ func _tick_body(b: Fighter, keys: Mover.Keys) -> void:
 	b.caught = maxi(0, b.caught - 1)
 	if b.gear == null or b.hp <= 0.0:
 		super(b, keys)
+		if b.is_player() and phase == Phase.BRAWL and rule != &"brawl":
+			b.dead -= 1
+			if b.dead <= 0:
+				Contest.revive(self, b)
 		return
 	_tick_effects(b)
 	if not b.aims.is_empty() and not b.is_cpu: # 地図で行き先を選んでいる
@@ -809,7 +881,6 @@ func _tick_body(b: Fighter, keys: Mover.Keys) -> void:
 		b.lean = dir
 		return
 	super(b, keys)
-	Vendor.tick(self, b)
 	if b.dark > 0:
 		Special.rob(self, b)
 
@@ -855,46 +926,44 @@ func _tick_explore() -> void:
 	mobs.assign(mobs.filter(func(b: Fighter) -> bool: return b.hp > 0.0))
 	for o in orbs:
 		o.lock = maxi(0, o.lock - 1)
-	for m in machines:
-		m.closed = maxi(0, m.closed - 1)
 	if frame % 30 == 0:
 		_count_meets()
-	if frame % 600 == 0:
+	if frame % 480 == 0:
 		_add_mobs()
-	_tick_sleep()
-	if left == 3600:
-		news("あと1分で決戦")
 	if left <= 0:
 		_to_hall()
 
 
+func brawl_frames() -> int:
+	return Contest.RULES[rule].seconds * 60
+
+
 func _tick_brawl() -> void:
 	Special.tick_rains(self)
-	super()
+	if rule == &"brawl":
+		super()
+		return
+	Happening.tick_storms(self)
+	Contest.tick(self)
 
 
-## 決戦へ。スペシャルは、全員が1回ずつ使える
+## 試合へ。最後の試合だけ、スペシャルを全員が使える
 func _to_hall() -> void:
-	for z in zones:
-		_drop_wall(z)
+	_drop_walls()
 	rains.clear()
 	stars.clear()
-	super()
 	for b in players:
-		b.gauge = 1.0
+		b.burden = 1.0
+	super()
+	if round_now == rounds:
+		for b in players:
+			b.gauge = 1.0
+	Contest.enter(self)
 
 
-## 倒した中ボスは、しばらくすると復活する
-func _tick_sleep() -> void:
-	for i in _lairs.size():
-		var lair := _lairs[i]
-		if lair.body == null or lair.body.hp > 0.0:
-			continue
-		_boss_wait[i] = _boss_wait.get(i, BOSS_SLEEP) - 1
-		if _boss_wait[i] <= 0 and not players.any(func(p: Fighter) -> bool: return world.room[world.cell_at(p.x, p.y)] == lair.room):
-			_boss_wait.erase(i)
-			_wake_one(lair)
-			bodies.append(lair.body)
+func _drop_walls() -> void:
+	for z in zones:
+		_drop_wall(z)
 
 
 func _tick_treasures() -> void:
@@ -945,21 +1014,34 @@ func knows(b: Fighter, t: Dictionary) -> bool:
 	return t.at == At.FLOOR and (t.open or t.seen.has(b.id))
 
 
-# ---- 決戦と得点 ----
+# ---- 試合と得点 ----
 
 func _brawl_news() -> String:
-	return "決戦。最後まで残れ"
+	return "%s。%s" % [Contest.RULES[rule].name, Contest.RULES[rule].text]
 
 
 func _finish_brawl() -> void:
-	places.assign(players.filter(func(b: Fighter) -> bool: return b.hp > 0.0) + _fallen)
+	_drop_walls()
+	var last := round_now == rounds
+	if rule == &"brawl":
+		places.assign(players.filter(func(b: Fighter) -> bool: return b.hp > 0.0) + _fallen)
+	else:
+		places.assign(Contest.order(self))
 	for i in places.size():
-		places[i].gain = PRIZES[i]
-		places[i].points = places[i].treasures + PRIZES[i]
-	ranking.assign(places)
-	ranking.sort_custom(func(a: Fighter, b: Fighter) -> bool: # 同点なら、決戦で上だった人
-		return a.points > b.points or a.points == b.points and places.find(a) < places.find(b))
-	phase = Phase.END
+		var b := places[i]
+		b.gain = (LAST_PRIZES if last else PRIZES)[i]
+		if rule != &"brawl" and b.tally == 0: # 旗も王冠も取れなかった
+			b.gain = 0
+		b.won += b.gain
+	for b in players:
+		b.points = b.treasures + b.won
+	if last:
+		ranking.assign(places)
+		ranking.sort_custom(func(a: Fighter, b: Fighter) -> bool: # 同点なら、最後の試合で上だった人
+			return a.points > b.points or a.points == b.points and places.find(a) < places.find(b))
+		phase = Phase.END
+	else:
+		_open_shop()
 	tell(&"over", 0, 0)
 
 
@@ -968,6 +1050,7 @@ func dispose() -> void:
 		t.by = null
 	rains.clear()
 	stars.clear()
+	crown.clear()
 	for b in players:
 		b.robbed.clear()
 		b.aims.clear()

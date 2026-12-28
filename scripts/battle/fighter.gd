@@ -79,11 +79,11 @@ var shield_left := 0
 var wind := 0            ## 風で速く、高く跳べる残りコマ
 var slow := 0            ## 氷で動きが鈍い残りコマ
 var perks: Array[StringName] = []   ## 持っているパッシブ
-var offers: Array[StringName] = []  ## 自分だけの3択。買うまで変わらない
+var offers: Array[StringName] = []  ## 店に並んでいる、自分だけの3つ。売れた場所は空
 var deck: Array[StringName] = []
-var want := -1           ## 予約している番号。3なら引き直し
-var want_age := 0
-var free_picks := 0      ## 中ボスのごほうびで、タダでもらえる数
+var tally := 0           ## 今の試合の成績。旗の本数か、王冠を持っていたコマ
+var burden := 1.0        ## 王冠の重さ。足が遅くなる
+var won := 0             ## 試合でもらった点の合計
 var arrows := 0          ## 残りの矢
 var reload := 0          ## 撃ち切って、矢が戻るまで
 var lull := 0            ## 最後に撃ってからのコマ
@@ -147,7 +147,7 @@ func pace() -> float:
 
 ## 効果も入れた、今の走る速さと跳ぶ勢い（モードB）
 func run_now() -> float:
-	return fast * (0.55 if slow > 0 else 1.0) * (1.3 if wind > 0 else 1.0) * (1.25 if tail > 0 else 1.0) * (1.3 if dark > 0 else 1.0)
+	return fast * (0.55 if slow > 0 else 1.0) * (1.3 if wind > 0 else 1.0) * (1.25 if tail > 0 else 1.0) * (1.3 if dark > 0 else 1.0) * burden
 
 
 func leap_now(base: float) -> float:

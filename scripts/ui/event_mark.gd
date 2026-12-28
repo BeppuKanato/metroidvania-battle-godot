@@ -15,7 +15,11 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	if game == null or game.phase != Match.Phase.EXPLORE:
+	if game == null:
+		return
+	if game is Hunt and game.phase in [Match.Phase.READY, Match.Phase.BRAWL]:
+		_point_contest(game as Hunt)
+	if game.phase != Match.Phase.EXPLORE:
 		return
 	for g in game.gifts: # 落ちている特別なアイテムも指し続ける
 		_point_to(Vector2(g.x, g.y), Color(Happening.GIFTS[g.kind].color), func(on: CanvasItem, at: Vector2, wide: float) -> void: GiftIcon.draw(on, g.kind, at, wide))
@@ -89,6 +93,14 @@ static func _draw_crown(on: CanvasItem, at: Vector2, wide: float) -> void:
 		shape.append(at + p * s)
 	on.draw_colored_polygon(shape, Color("ff7a4a"))
 	on.draw_circle(at + Vector2(0, 0.3) * s, s * 0.18, TreasureIcon.GOLD)
+
+
+## 旗と、落ちている王冠を指す。持ち主がいる王冠は、頭の上にあるので指さない
+func _point_contest(hunt: Hunt) -> void:
+	if not hunt.flag.is_empty():
+		_point_to(Vector2(hunt.flag.x, hunt.flag.y), Color("7fd0ff"), func(on: CanvasItem, at: Vector2, wide: float) -> void: ContestIcon.flag(on, at, wide, Color("7fd0ff"), hunt.frame * 0.1))
+	elif not hunt.crown.is_empty() and hunt.crown.by == null:
+		_point_to(Vector2(hunt.crown.x, hunt.crown.y), TreasureIcon.GOLD)
 
 
 func _point_to(place: Vector2, color: Color, icon := Callable()) -> void:

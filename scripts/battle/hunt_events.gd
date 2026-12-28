@@ -1,10 +1,10 @@
 class_name HuntEvents
 extends RefCounted
-## モードBのイベント。10分に3回、6種類から重ならないように選ぶ。
-## どのイベントでも一緒に宝が現れるので、人が集まる。20秒前に、場所が全員に知らされる。
+## モードBのイベント。探索1分につき1回くらい起きる。6種類を使い切るまで、同じものは出ない。
+## どのイベントでも一緒に宝が1つ現れるので、人が集まる。10秒前に、場所が全員に知らされる。
 
-const TIMES := [0.76, 0.5, 0.24]  ## 起きる時刻（残り時間の割合）
-const LASTS := 60 * 75            ## 狙われる王者と逆転の光が続く長さ
+const LASTS := 60 * 30            ## 狙われる王者と逆転の光が続く長さ
+const NOTICE := 600
 const BOUNTY := 40
 
 const KINDS := {
@@ -12,25 +12,32 @@ const KINDS := {
 	&"king": { name = "番人の王", soon = "宝を持った番人の王が現れる", color = Color("ff7a4a") },
 	&"rain": { name = "宝の雨", soon = "宝とコインが降ってくる", color = Color("ffd84a") },
 	&"bounty": { name = "狙われる王者", soon = "1位の居場所が見える。倒すと宝を1つ多く落とす", color = Color("ff9ad0") },
-	&"underdog": { name = "逆転の光", soon = "最下位だけが取れる光。スペシャルがすぐたまる", color = Color("9fe8ff") },
-	&"gift": { name = "特別なアイテム", soon = "決戦で使えるアイテムが落ちてくる", color = Color("ffe08a") },
+	&"underdog": { name = "逆転の光", soon = "最下位だけが取れる光。スペシャルがすぐたまり、コインも入る", color = Color("9fe8ff") },
+	&"gift": { name = "特別なアイテム", soon = "次の試合で使えるアイテムが落ちてくる", color = Color("ffe08a") },
 }
 
 
-## 起きるイベントを3つ決める。途中で現れる宝は全部で4つ。宝の雨があればそこで2つ、なければ最後が2つ
+static func per_round(game: Hunt) -> int:
+	return maxi(2, roundi(game.minutes))
+
+
 static func make_plan(game: Hunt) -> Array[Dictionary]:
-	var kinds := KINDS.keys()
-	game.shuffle(kinds)
-	kinds = kinds.slice(0, TIMES.size())
 	var out: Array[Dictionary] = []
-	for i in kinds.size():
-		var two: bool = kinds[i] == &"rain" or i == kinds.size() - 1 and not &"rain" in kinds
-		out.append({ at = roundi(game.minutes * 3600.0 * TIMES[i]), kind = kinds[i], count = 2 if two else 1 })
+	var count := per_round(game)
+	for i in count:
+		if game.kinds_left.is_empty():
+			game.kinds_left.assign(KINDS.keys())
+			game.shuffle(game.kinds_left)
+		var pick := 0
+		if game.round_now == 1 and i == 0: # まだ誰も宝を持たず、宝箱も開いていないうちは、意味のないもの
+			while game.kinds_left[pick] in [&"bounty", &"refill"]:
+				pick += 1
+		out.append({ at = roundi(game.minutes * 3600.0 * (count - i) / (count + 1.0)), kind = game.kinds_left.pop_at(pick), count = 1 })
 	return out
 
 
 static func notice(game: Hunt) -> int:
-	return mini(Happening.NOTICE, roundi(game.minutes * 400.0))
+	return mini(NOTICE, roundi(game.minutes * 300.0))
 
 
 static func tick(game: Hunt) -> void:
@@ -55,7 +62,7 @@ static func tick(game: Hunt) -> void:
 			var who: Fighter = h.who
 			if who.hp > 0.0 and who.is_near(Vector2(h.x, h.y), 1.4):
 				who.gauge = 1.0
-				Vendor.give_free(game, who)
+				game.earn(who, BOUNTY)
 				game.tell(&"underdog", h.x, h.y, { body = who })
 				game.happening = {}
 				return
@@ -123,6 +130,8 @@ static func _start(game: Hunt) -> void:
 		&"rain":
 			for i in 12:
 				game.drop_coin(spots[game.random.randi() % spots.size()], 5)
+			for i in 5:
+				game._drop_shard(spots[game.random.randi() % spots.size()], game.shard_names().keys()[i])
 		&"gift":
 			var kinds := Happening.GIFTS.keys()
 			var near := game._cells_beside(h.cell)

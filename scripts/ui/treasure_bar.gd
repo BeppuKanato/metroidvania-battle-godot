@@ -1,6 +1,6 @@
 class_name TreasureBar
 extends Control
-## 画面の上の、宝10個の様子（モードB）。金=まだ残っている、輪郭だけ=これから現れる、人の色=その人が持っている。
+## 画面の上の、宝の様子（モードB）。金=まだ残っている、輪郭だけ=これから現れる、人の色=その人が持っている。
 ## 数が変わった人の杯は跳ねる。自分が取った宝は、取った場所からここへ飛んでくる。
 
 const SIZE := 24.0
@@ -52,9 +52,9 @@ func _draw() -> void:
 	for t in hunt.treasures:
 		if t.at in [Hunt.At.FLOOR, Hunt.At.KING]:
 			list.append([TreasureIcon.GOLD, 1.0, false])
-	var x := (size.x - (SIZE + GAP) * Hunt.TOTAL + GAP) / 2.0
-	draw_rect(Rect2(x - 12, 48, (SIZE + GAP) * Hunt.TOTAL + 18, SIZE + 12), Color(0.03, 0.07, 0.08, 0.7))
-	for i in Hunt.TOTAL:
+	var x := (size.x - (SIZE + GAP) * hunt.total() + GAP) / 2.0
+	draw_rect(Rect2(x - 12, 48, (SIZE + GAP) * hunt.total() + 18, SIZE + 12), Color(0.03, 0.07, 0.08, 0.7))
+	for i in hunt.total():
 		var at := Vector2(x + SIZE / 2.0 + i * (SIZE + GAP), 54 + SIZE / 2.0)
 		if i >= list.size():
 			TreasureIcon.draw(self, at, SIZE, Color("6f8683"), true)

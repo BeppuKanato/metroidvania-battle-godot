@@ -173,6 +173,10 @@ func color_of(skill: StringName) -> Color:
 	return Skills.color(skill)
 
 
+func brawl_frames() -> int:
+	return BRAWL_SECONDS * 60
+
+
 func _brawl_news() -> String:
 	return "第%dラウンドの乱闘。最後まで残れ" % round_now
 
@@ -662,7 +666,7 @@ func tick(keys: Mover.Keys) -> void:
 			move_body(b, idle)
 		if left <= 0:
 			phase = Phase.BRAWL
-			left = BRAWL_SECONDS * 60
+			left = brawl_frames()
 			tell(&"fight", 0, 0)
 		return
 	if keys.skill == &"":

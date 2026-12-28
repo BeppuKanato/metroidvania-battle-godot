@@ -58,7 +58,7 @@ func tick(frozen := false) -> void:
 
 ## まだ見つけていない宝の近くでは、金の粒と小さな音で、ありそうな方が分かる
 func _hint_near(hunt: Hunt) -> void:
-	if _in_hall or game.me.hp <= 0.0 or game.frame % 70 != 0:
+	if game.phase != Match.Phase.EXPLORE or game.me.hp <= 0.0 or game.frame % 70 != 0:
 		return
 	for t in hunt.treasures:
 		if t.at != Hunt.At.FLOOR or hunt.knows(game.me, t):
@@ -85,6 +85,10 @@ func _start_round() -> void:
 				view.gate = g
 				view.barred = g.round > game.round_now
 		view.refresh()
+	if game is Hunt: # ラウンドごとに置き直されるので、作り直す
+		for view: ChestView in _chests.values():
+			view.queue_free()
+		_chests.clear()
 	for c in game.chests:
 		if not _chests.has(c.room):
 			var view := ChestView.new()
@@ -95,6 +99,18 @@ func _start_round() -> void:
 			_chests[c.room] = view
 	camera.follow(game.me.pos * Maze.PIXELS, game.world)
 	effects.play(&"gong")
+
+
+## 旗取り競走。迷宮の中で走る
+func _enter_race() -> void:
+	_in_hall = false
+	_room = -1
+	maze_view.visible = true
+	hall_view.visible = false
+	for view: ChestView in _chests.values(): # 競走中は開けられないので、隠す
+		view.queue_free()
+	_chests.clear()
+	camera.follow(game.me.pos * Maze.PIXELS, game.world)
 
 
 func _enter_hall() -> void:
@@ -123,7 +139,7 @@ func _sync_fighters(frozen := false) -> void:
 			_fighters.erase(b)
 			continue
 		var hidden := b.dark > 0 and b != game.me and b.distance_to(game.me) > 4.5 # 明かりを消した人は、近くでしか見えない
-		view.visible = b.hp > 0.0 and not hidden and (_in_hall and b.is_player() or not _in_hall and maze_view.is_lit(game.world.cell_at(b.x, b.y)))
+		view.visible = b.hp > 0.0 and not hidden and (b.is_player() or game.phase == Match.Phase.EXPLORE) and (_in_hall and b.is_player() or not _in_hall and maze_view.is_lit(game.world.cell_at(b.x, b.y)))
 		var sound := view.tick(frozen)
 		if sound != &"" and view.visible:
 			effects.play(sound, _loudness(b.pos) * (1.0 if b == game.me else 0.3))
@@ -148,7 +164,7 @@ func _look_around() -> void:
 	_room = room
 	maze_view.reveal(room)
 	for b in game.mobs:
-		if b.is_big() and b.home == room and not _met.has(room): # 名乗り
+		if game.phase == Match.Phase.EXPLORE and b.is_big() and b.home == room and not _met.has(room): # 名乗り
 			_met[room] = true
 			camera.focus(b.pos * Maze.PIXELS, 0.6, 1.15, 0.9)
 			effects.play(&"boss")
@@ -179,6 +195,27 @@ func _show(e: Dictionary) -> void:
 			return
 		&"hall":
 			_enter_hall()
+			return
+		&"race":
+			_enter_race()
+			return
+		&"flag": # 誰が取っても、全員に伝わる
+			effects.play(&"over" if e.body == game.me else &"alarm", 1.0 if e.body == game.me else 0.6)
+			hud.praise([_face_icon(e.body, false), _contest_icon(&"flags", Color("7fd0ff"))], Color("7fd0ff") if e.body == game.me else Color("8a9aa0"))
+			if e.body == game.me:
+				effects.dust(at, Color(0.8, 1.6, 2.4), 60, 260.0)
+				effects.ring(at, Color(0.8, 1.6, 2.4), 130.0, 0.5)
+			return
+		&"crown":
+			effects.play(&"gift")
+			effects.ring(at, Color(2.2, 1.7, 0.6), 110.0, 0.45)
+			effects.dust(at, Color(2.2, 1.7, 0.6), 40, 200.0)
+			hud.praise([_face_icon(e.body, false), _contest_icon(&"crown", TreasureIcon.GOLD)], TreasureIcon.GOLD)
+			return
+		&"crown_off":
+			effects.play(&"steal")
+			effects.shake(5.0)
+			effects.sparks(at, 0.0, Color(2.2, 1.7, 0.6), 24)
 			return
 		&"fight":
 			effects.shake(6.0)
@@ -219,7 +256,7 @@ func _show(e: Dictionary) -> void:
 			if e.body == game.me:
 				var gift: Dictionary = Happening.GIFTS[e.kind]
 				hud.praise([_gift_icon(e.kind)], gift.color)
-				hud.teach(e.kind, gift.name, gift.text + "（次の乱闘で使える）", gift.color)
+				hud.teach(e.kind, gift.name, gift.text + "（次の試合で使える）", gift.color)
 				effects.ring(at, gift.color * 1.6, 130.0, 0.6)
 				effects.dust(at, gift.color * 1.6, 60, 240.0)
 				effects.flash(at, gift.color, 11.0, 2.4, 0.9)
@@ -262,10 +299,6 @@ func _show(e: Dictionary) -> void:
 				effects.ring(at, perk.color * 1.6, 110.0, 0.5)
 				effects.dust(at, perk.color * 1.6, 50, 200.0)
 				effects.play(&"buy")
-			return
-		&"reroll":
-			if e.body == game.me:
-				effects.play(&"snap")
 			return
 		&"aim":
 			if e.body == game.me:
@@ -545,6 +578,10 @@ func _gift_icon(kind: StringName) -> Callable:
 
 func _stat_icon(stat: String) -> Callable:
 	return func(on: CanvasItem, at: Vector2, wide: float) -> void: StatIcon.draw(on, stat, at, wide, ItemsView.SHARD_COLORS[stat])
+
+
+func _contest_icon(rule: StringName, color: Color) -> Callable:
+	return func(on: CanvasItem, at: Vector2, wide: float) -> void: ContestIcon.draw(on, rule, at, wide, color)
 
 
 func _perk_icon(perk: StringName) -> Callable:

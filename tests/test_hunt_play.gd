@@ -9,17 +9,25 @@ func _run() -> void:
 	game.lobby.options.mode = "B"
 	game.lobby._refresh()
 	await shot("01_設定")
-	game.start({ mode = "B", people = people, minutes = 3, level = 1, look = 0, arm = "sword" })
+	game.start({ mode = "B", people = people, minutes = 2, level = 1, look = 0, arm = "sword" })
 	var m: Hunt = game.game
 	var world := m.world
+	await _check_shop(m)
 	await frames(40)
 	await shot("02_開始")
 	await _check_hands(m)
 	await _check_build(m)
-	var limit := 60 * 60 * 6
+	var limit := 60 * 60 * 16
 	while limit > 0 and not game.result.visible:
 		limit -= 1
 		m.me.is_cpu = true
+		if game.hunt_shop.visible:
+			await frames(3)
+			await shot("店%d" % m.round_now)
+			var round_was := m.round_now
+			game.hunt_shop._left = 0.05 # 時間が来たら、自動で出る
+			await frames(8)
+			check(m.round_now == round_was + 1 and m.phase == Match.Phase.EXPLORE, "店から次のラウンドへ進まない")
 		await frames(1)
 		if game.hud.is_praising() and m.frame % 20 == 0:
 			await shot("手柄_%d" % m.frame)
@@ -31,14 +39,16 @@ func _run() -> void:
 			await frames(3)
 			await shot("地図_%d" % m.left)
 			game.hud.toggle_map()
-		if m.phase == Match.Phase.BRAWL and m.left < 70 * 60:
-			await shot("決戦")
+		if m.phase == Match.Phase.READY and m.left == 60:
+			await shot("試合前_" + m.rule)
+		if m.phase == Match.Phase.BRAWL and m.left == 40 * 60:
+			await shot("試合_" + m.rule)
 	check(game.result.visible, "最後まで終わらない")
 	await frames(5)
 	await shot("99_結果")
 	await tap(JOY_BUTTON_A) # もう一度
 	await frames(30)
-	check(game.game is Hunt and game.game.world != world, "もう一度で、新しい迷宮のモードBが始まらない")
+	check(game.game is Hunt and game.game.world != world and game.hunt_shop.visible, "もう一度で、新しい迷宮のモードBが始まらない")
 	print("モードBの画面 ", "失敗あり" if failed else "すべてOK")
 	quit(1 if failed else 0)
 
@@ -72,18 +82,21 @@ func _check_hands(m: Hunt) -> void:
 		b.is_cpu = true
 
 
-## ボタンで、パッシブの予約とスペシャルが使えるか
+## 店の画面で買えるか。コントローラーだけで操作する
+func _check_shop(m: Hunt) -> void:
+	await frames(6)
+	check(game.hunt_shop.visible and m.phase == Match.Phase.SHOP, "試合の前に店が開かない")
+	await shot("02_店")
+	await tap(JOY_BUTTON_A)
+	check(m.me.perks.size() == 1 and m.me.coins == 0, "店で買えない")
+	await shot("02_店で買った")
+	await tap(JOY_BUTTON_A)
+	check(not game.hunt_shop.visible and m.phase == Match.Phase.EXPLORE and m.round_now == 1, "店を出られない")
+
+
+## ボタンで、スペシャルが使えるか
 func _check_build(m: Hunt) -> void:
 	var me := m.me
-	await tap(JOY_BUTTON_LEFT_SHOULDER)
-	check(me.want == 0, "予約のボタンが効かない")
-	var machine := m.machines[0]
-	me.reset(Vector2(machine.x, machine.y))
-	me.invincible = 400
-	me.coins = 500
-	await frames(60)
-	check(me.perks.size() == 1, "自販機で買えない")
-	await shot("04_自販機")
 	me.gauge = 1.0
 	me.invincible = 400
 	await tap(JOY_BUTTON_RIGHT_SHOULDER)

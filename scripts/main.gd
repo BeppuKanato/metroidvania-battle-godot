@@ -20,6 +20,7 @@ var _waited := 0.0
 @onready var maker: MapMaker = $MapMaker
 @onready var lobby := Lobby.new()
 @onready var shop := ShopScreen.new()
+@onready var hunt_shop := HuntShop.new()
 @onready var result := ResultScreen.new()
 @onready var pause := PauseScreen.new()
 
@@ -27,10 +28,12 @@ var _waited := 0.0
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color("050b0d"))
 	discovery.setup(effects, hud)
-	for screen: Screen in [lobby, shop, result, pause]:
+	for screen: Screen in [lobby, shop, hunt_shop, result, pause]:
 		$Screens.add_child(screen)
 	lobby.started.connect(start)
 	shop.left_shop.connect(func() -> void: game.next_round())
+	hunt_shop.left_shop.connect(func() -> void: game.next_round())
+	hunt_shop.bought.connect(func() -> void: effects.play(&"buy"))
 	shop.bought.connect(func() -> void: effects.play(&"buy"))
 	result.again.connect(func() -> void: start(options))
 	result.quit.connect(_close_match)
@@ -71,7 +74,7 @@ func _close_match() -> void:
 
 
 func _is_playing() -> bool:
-	return game != null and not pause.visible and not shop.visible and not result.visible
+	return game != null and not pause.visible and not shop.visible and not hunt_shop.visible and not result.visible
 
 
 # ---- 操作 ----
@@ -130,9 +133,12 @@ func _physics_process(delta: float) -> void:
 	view.tick(stopped or game.stop > 0)
 	if game.phase == Match.Phase.SHOP or game.phase == Match.Phase.END:
 		_waited += delta
-		if _waited > SHOP_DELAY:
+		if _waited > SHOP_DELAY or game is Hunt and (game as Hunt)._opening:
 			_waited = 0.0
 			if game.phase == Match.Phase.SHOP:
-				shop.open_shop(game)
+				if game is Hunt:
+					hunt_shop.open_shop(game)
+				else:
+					shop.open_shop(game)
 			else:
 				result.open_result(game)

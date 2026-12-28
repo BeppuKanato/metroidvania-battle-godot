@@ -28,13 +28,12 @@ func _draw() -> void:
 			if maze_view.is_lit(o.cell):
 				_draw_orb(o)
 		if game is Hunt:
-			for m in (game as Hunt).machines:
-				if maze_view.is_lit(m.cell):
-					_draw_machine(m)
 			for t in (game as Hunt).treasures:
 				if t.at == Hunt.At.FLOOR and maze_view.is_lit(t.cell):
 					_draw_treasure(t)
 	if game is Hunt:
+		if game.phase in [Match.Phase.READY, Match.Phase.BRAWL]:
+			_draw_contest(game as Hunt)
 		_draw_specials(game as Hunt)
 	for s in game.shots:
 		_draw_shot(s)
@@ -107,25 +106,23 @@ func _draw_gift(c: Dictionary) -> void:
 const SPECIAL_COLORS: Array[Color] = [Color("ff8a4a"), Color("a8c4ff"), Color("ffe27a"), Color("b07aff")]
 
 
-## パッシブの自販機。閉まっている間は暗く、開くまでの残りが下から満ちる
-func _draw_machine(m: Dictionary) -> void:
-	var foot := Vector2(m.x, m.y + 0.45) * Maze.PIXELS
-	var open: bool = m.closed <= 0
-	var body := Rect2(foot + Vector2(-23, -70), Vector2(46, 70))
-	draw_rect(body.grow(2), Color("0d2a2c"))
-	draw_rect(body, Color("2c7f78") if open else Color("2a4544"))
-	draw_rect(Rect2(foot + Vector2(-18, -64), Vector2(36, 38)), Color(0.04, 0.1, 0.12))
-	draw_rect(Rect2(foot + Vector2(-11, -15), Vector2(22, 8)), Color("0a1c1e"))
-	if not open:
-		var part: float = 1.0 - m.closed / float(Vendor.CLOSED)
-		draw_rect(Rect2(foot + Vector2(-18, -26 - 38 * part), Vector2(36, 38 * part)), Color("3f6a66"))
-		return
-	var offers := game.me.offers
-	for i in offers.size(): # 自分の3択が、窓に見える
-		var at := foot + Vector2(-11 + (i % 2) * 22, -54 + (i / 2) * 19)
-		PerkIcon.draw(self, offers[i], at, 15.0, 1.0 if game.me.want in [-1, i] else 0.35)
-	var ready := game.me.want >= 0 and game.me.want < 3 and game.me.coins >= Vendor.price(game.me)
-	draw_rect(body.grow(2), Color(1.0, 2.0, 1.7, 0.55 + 0.35 * sin(game.frame * (0.18 if ready else 0.05))), false, 3.0 if ready else 1.5)
+## 旗取り競走の旗と、王冠
+func _draw_contest(hunt: Hunt) -> void:
+	if not hunt.flag.is_empty() and maze_view.is_lit(hunt.flag.cell):
+		var at := Vector2(hunt.flag.x, hunt.flag.y) * Maze.PIXELS
+		_draw_pillar(at + Vector2(0, 16), Color("7fd0ff"), 1.0)
+		ContestIcon.flag(self, at + Vector2(10, -28), 88.0, Color(0.7, 1.4, 2.0), hunt.frame * 0.12)
+	if not hunt.crown.is_empty():
+		var c := hunt.crown
+		var at := Vector2(c.x, c.y) * Maze.PIXELS + Vector2(0, sin(hunt.frame * 0.1) * 3.0)
+		draw_circle(at, 30.0, Color(1.6, 1.2, 0.3, 0.16))
+		for i in 6:
+			var way := Vector2.from_angle(hunt.frame * 0.03 + TAU * i / 6.0)
+			draw_line(at + way * 24.0, at + way * 32.0, Color(2.2, 1.7, 0.6, 0.7), 3.0)
+		ContestIcon.crown(self, at, 38.0, Color(1.9, 1.45, 0.45))
+		if c.by: # あとどれだけ殴れば落ちるか
+			var part: float = 1.0 - c.hurt / Contest.CROWN_HOLD
+			draw_arc(at, 27.0, -PI / 2.0, -PI / 2.0 + TAU * part, 30, Color(2.2, 1.8, 0.7), 3.0)
 
 
 ## 星降りと、突進の狙い

@@ -39,12 +39,15 @@ static func think(game: Match, b: Fighter) -> Mover.Keys:
 		a.path.clear()
 		return k
 	if game is Hunt:
-		Hunter.pick(game, b)
 		if not b.flight.is_empty() or Hunter.use_special(game, b):
 			return k
 	b.run = b.run_now()
 	b.leap = b.leap_now(b.spring)
-	if game.phase == Match.Phase.BRAWL:
+	var racing := game is Hunt and game.phase == Match.Phase.BRAWL and (game as Hunt).rule == &"flags"
+	if game.phase == Match.Phase.BRAWL and not racing:
+		if game is Hunt and (game as Hunt).rule == &"crown":
+			Contest.steer(game, b, k)
+			return k
 		var target := game.nearest(b)
 		if target:
 			fight(game, b, target, k)
@@ -377,7 +380,7 @@ static func fight(game: Match, b: Fighter, t: Fighter, k: Mover.Keys) -> void:
 		return
 	var a := b.mind
 	var random := game.random
-	var in_hall := game.phase == Match.Phase.BRAWL
+	var in_hall := game.phase == Match.Phase.BRAWL and game.maze == game.hall
 	var dx := t.x - b.x
 	var dy := t.y - b.y
 	var gap := maxf(0.0, absf(dx) - t.half_w + Mover.HALF_W)

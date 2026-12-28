@@ -98,14 +98,14 @@ func tick() -> void:
 	_clock.scale = Vector2.ONE * (1.0 + 0.3 * (game.left % 60) / 60.0) if seconds <= 30 and fighting else Vector2.ONE
 	_count_down()
 	_hint.text = _hint_text() if not _build.detailed else ""
-	_map.visible = game.phase == Match.Phase.EXPLORE
+	_map.visible = game.phase == Match.Phase.EXPLORE or game is Hunt and game.maze == game.world
 	_build.detailed = _map.visible and _map.is_large()
 	_bar.queue_redraw()
 
 
 ## 真ん中の大きな数字
 func _count_down() -> void:
-	var frames := game.left if game.phase == Match.Phase.READY else game.me.dead if game.phase == Match.Phase.EXPLORE and game.me.hp <= 0.0 else 0
+	var frames := game.left if game.phase == Match.Phase.READY else game.me.dead if game.me.hp <= 0.0 and (game.phase == Match.Phase.EXPLORE or game is Hunt and game.phase == Match.Phase.BRAWL and (game as Hunt).rule != &"brawl") else 0
 	_title.text = str(ceili(frames / 60.0)) if frames > 0 else ""
 	_title.modulate.a = 1.0
 	_title.pivot_offset = _title.size / 2.0
@@ -116,8 +116,11 @@ func _hint_text() -> String:
 	var me := game.me
 	if me.hp <= 0.0:
 		return ""
+	if game is Hunt and game.phase == Match.Phase.READY: # ルールは、読まないと動けない
+		var rule: Dictionary = Contest.RULES[(game as Hunt).rule]
+		return "%s\n%s" % [rule.name, rule.text]
 	if game is Hunt and me.on_orb.is_empty():
-		return _build.hint()
+		return ""
 	if not me.on_orb.is_empty() and game is Hunt:
 		return _compare_text(me)
 	if not me.on_orb.is_empty():

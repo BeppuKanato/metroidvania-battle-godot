@@ -16,7 +16,7 @@ func open_result(game: Match) -> void:
 	table.add_theme_constant_override("v_separation", 10)
 	body.add_child(table)
 	var hunt := game as Hunt
-	for head: String in (["順位", "名前", "宝", "決戦", "合計"] if hunt else ["順位", "名前", "得点", "倒した", "最後の技"]):
+	for head: String in (["順位", "名前", "宝", "試合", "合計"] if hunt else ["順位", "名前", "得点", "倒した", "最後の技"]):
 		_cell(table, head, DIM)
 	for i in game.ranking.size():
 		var b := game.ranking[i]
@@ -24,7 +24,7 @@ func open_result(game: Match) -> void:
 		var names := "、".join(b.skills().map(func(s: StringName) -> String: return Skills.title(s, b.star(s))))
 		var texts := [str(i + 1), b.name, str(b.points), str(b.kills), names if names else "なし"]
 		if hunt:
-			texts = [str(i + 1), b.name, "%d個" % b.treasures, "%d位 +%d点" % [game.places.find(b) + 1, b.gain], "%d点" % b.points]
+			texts = [str(i + 1), b.name, "%d個" % b.treasures, "%d点" % b.won, "%d点" % b.points]
 		for text: String in texts:
 			_cell(table, text, color)
 	if hunt:

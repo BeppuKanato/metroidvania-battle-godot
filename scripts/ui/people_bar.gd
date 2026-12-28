@@ -35,7 +35,9 @@ func _draw() -> void:
 			draw_rect(Rect2(x, y - 4, 74, 8).grow(1.5), Color(0, 0, 0, 0.6))
 			draw_rect(Rect2(x, y - 4, 74.0 * b.hp / b.max_hp, 8), Color("8fdc7a") if b.hp > b.max_hp * 0.35 else Color("ff8a5c"))
 			x += 88.0
-		if game is Hunt:
+		if game is Hunt and game.phase in [Match.Phase.READY, Match.Phase.BRAWL]:
+			_draw_tally(b, Vector2(x + 9, y))
+		elif game is Hunt:
 			for i in b.treasures:
 				TreasureIcon.draw(self, Vector2(x + 9 + i * 20, y), 20.0, Color(TreasureIcon.GOLD, 1.0 if alive else 0.45))
 			if (Hunter._is_marked(game, b) or b.treasures >= Hunt.SHOWN_FROM) and game.phase == Match.Phase.EXPLORE:
@@ -46,6 +48,20 @@ func _draw() -> void:
 			draw_string_outline(font, Vector2(x, y + 6), str(b.points), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0, 0, 0, 0.8))
 			draw_string(font, Vector2(x, y + 6), str(b.points), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 1.0 if alive else 0.45))
 		y += ROW
+
+
+## 試合の成績。旗の本数か、王冠を持っていた秒数
+func _draw_tally(b: Fighter, at: Vector2) -> void:
+	var hunt := game as Hunt
+	var font := ThemeDB.fallback_font
+	if hunt.rule == &"flags":
+		for i in b.tally:
+			ContestIcon.flag(self, at + Vector2(i * 19, 0), 19.0, Color("7fd0ff"), 0.0)
+	elif hunt.rule == &"crown":
+		var has: bool = hunt.crown.get("by") == b
+		ContestIcon.crown(self, at, 20.0 if not has else 25.0, TreasureIcon.GOLD if has else Color("6f8683"))
+		draw_string_outline(font, at + Vector2(16, 6), "%.1f" % (b.tally / 60.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0, 0, 0, 0.8))
+		draw_string(font, at + Vector2(16, 6), "%.1f" % (b.tally / 60.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
 
 
 ## 目の印。居場所が全員に見られている

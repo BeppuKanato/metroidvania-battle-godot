@@ -48,13 +48,14 @@ func _draw() -> void:
 			for c: int in view.passage.cells:
 				draw_rect(Rect2(c % maze.width, c / maze.width, 1, 1), _door_color(view))
 	var hunt := _game as Hunt
-	if hunt: # 探す当てになるものは、行ったことがなくても最初から載せる
+	var racing := hunt != null and hunt.phase != Match.Phase.EXPLORE # 旗取り競走。旗と人だけを載せる
+	if hunt and not racing:
 		_draw_guides(hunt)
 	for c in _game.chests:
 		if hunt == null and _view.is_seen(c.room):
 			draw_circle(Vector2(c.x, c.y), 3.0, Color("6b6b5a") if c.taken else Color("ffe08a"))
 	for b in _game.mobs: # 見つけた中ボスは、居場所が残る
-		if b.is_big() and (hunt or _view.is_seen(b.home)):
+		if hunt == null and b.is_big() and _view.is_seen(b.home):
 			var at := maze.room_middle(b.home)
 			var half := 4.5 if not is_large() else 3.2
 			draw_colored_polygon(PackedVector2Array([at + Vector2(0, -half), at + Vector2(half, 0), at + Vector2(0, half), at + Vector2(-half, 0)]), Color("e0523a"))
@@ -66,15 +67,20 @@ func _draw() -> void:
 		var pulse := fposmod(_game.frame / 40.0, 1.0)
 		draw_arc(Vector2(m.x, m.y), 3.0 + pulse * 11.0, 0, TAU, 24, Color(color, 1.0 - pulse), 2.0)
 		draw_circle(Vector2(m.x, m.y), 3.6, color)
-	if _game is Hunt: # 自分が見た宝と、全員に知らされた宝。取られたら消える
+	if hunt and not racing: # 自分が見た宝と、全員に知らされた宝。取られたら消える
 		for t in (_game as Hunt).treasures:
 			if (_game as Hunt).knows(_game.me, t):
 				draw_circle(Vector2(t.x, t.y), 5.4 if not is_large() else 4.0, Color(0.05, 0.08, 0.1, 0.9))
 				TreasureIcon.draw(self, Vector2(t.x, t.y), 9.0 if not is_large() else 6.5)
+	if racing and not hunt.flag.is_empty():
+		var pole := Vector2(hunt.flag.x, hunt.flag.y)
+		var ring := fposmod(hunt.frame / 40.0, 1.0)
+		draw_arc(pole, 4.0 + ring * 12.0, 0, TAU, 24, Color(0.5, 0.85, 1.0, 1.0 - ring), 2.0)
+		ContestIcon.flag(self, pole, 15.0 if not is_large() else 10.0, Color("7fd0ff"), hunt.frame * 0.1)
 	var here := maze.room[maze.cell_at(_game.me.x, _game.me.y)]
 	for b in _game.players:
 		var near := here >= 0 and maze.room[maze.cell_at(b.x, b.y)] == here
-		if b.hp > 0.0 and (b == _game.me or _game.show_all or near or hunt and _is_shown(hunt, b)):
+		if b.hp > 0.0 and (b == _game.me or _game.show_all or near or racing or hunt and _is_shown(hunt, b)):
 			draw_circle(b.pos, (4.8 if not is_large() else 3.2) if b == _game.me else 4.0 if not is_large() else 2.6, Color.WHITE)
 			draw_circle(b.pos, (3.8 if not is_large() else 2.5) if b == _game.me else 3.0 if not is_large() else 2.0, FighterView.COLORS[b.id][1])
 	if hunt and not _game.me.aims.is_empty(): # スペシャルの行き先
@@ -95,30 +101,18 @@ static func _door_color(view: PassageView) -> Color:
 	return { Maze.CRACK: Color("ffb14a"), Maze.SEAL: Color("c79bff"), Maze.TARGET: Color("a8f07e") }[view.gate.kind]
 
 
-## 宝の「この辺り」の輪、宝箱の中身、自販機
+## まだ見つけていない宝の「この辺り」。真ん中の宝の絵と「？」で、円の中のどこかにあると分かるように。
+## 宝箱や中ボスは載せない。印をたどるだけになって、見つける楽しみがなくなるため
 func _draw_guides(hunt: Hunt) -> void:
 	var small := not is_large()
+	var font := ThemeDB.fallback_font
 	for t in hunt.treasures:
-		if t.at == Hunt.At.FLOOR and not hunt.knows(hunt.me, t):
-			var pulse := 0.12 + 0.05 * sin(hunt.frame * 0.05)
-			draw_circle(t.hint, Hunt.HINT, Color(1.0, 0.82, 0.25, pulse))
-			draw_arc(t.hint, Hunt.HINT, 0, TAU, 32, Color(1.0, 0.84, 0.3, 0.55), 1.0 if small else 0.6)
-	for c in hunt.chests:
-		if c.taken:
+		if t.at != Hunt.At.FLOOR or hunt.knows(hunt.me, t):
 			continue
-		var at := Vector2(c.x, c.y)
-		var color := hunt.color_of(c.skill)
-		if small:
-			draw_rect(Rect2(at - Vector2(2.2, 2.2), Vector2(4.4, 4.4)), color)
-		else: # 大きな地図では、中身の絵が読める
-			var icon := hunt.icon_of(hunt.me, c.skill)
-			draw_circle(at, 4.0, Color(0.04, 0.07, 0.09, 0.9))
-			SkillIcon.draw(self, icon[0], at, 5.8 * icon[1], color.lightened(0.25))
-	for m in hunt.machines:
-		var half := Vector2(2.6, 3.6) if small else Vector2(1.9, 2.7)
-		var open: bool = m.closed <= 0
-		draw_rect(Rect2(Vector2(m.x, m.y) - half, half * 2.0), Color("52e0c4") if open else Color("52706c"))
-		draw_rect(Rect2(Vector2(m.x, m.y) - half * 0.55, half * 1.1), Color(0.03, 0.1, 0.1))
+		draw_circle(t.hint, Hunt.HINT, Color(1.0, 0.82, 0.25, 0.16 + 0.06 * sin(hunt.frame * 0.05)))
+		draw_arc(t.hint, Hunt.HINT, 0, TAU, 32, Color(1.0, 0.84, 0.3, 0.75), 1.4 if small else 0.7)
+		TreasureIcon.draw(self, t.hint + Vector2(-3.4, 0.4), 11.0)
+		draw_string(font, t.hint + Vector2(1.6, 5.2), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("fff0b0"))
 
 
 static func _is_shown(hunt: Hunt, b: Fighter) -> bool:

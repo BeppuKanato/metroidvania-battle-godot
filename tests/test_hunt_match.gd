@@ -5,7 +5,7 @@ extends SceneTree
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
-	var minutes := float(args[0]) if args.size() > 0 else 10.0
+	var minutes := float(args[0]) if args.size() > 0 else 2.0
 	var games := int(args[1]) if args.size() > 1 else 3
 	var failed := false
 	for people: int in ([int(args[2])] if args.size() > 2 else [2, 3, 4]):
@@ -19,16 +19,29 @@ func _init() -> void:
 		var comeback := 0
 		var spent := 0
 		var worst := 0
+		var rule_row := {}
+		var wins := {}
+		var purse := []
 		var frames := 0
 		for i in games:
 			var game: Hunt = Match.create(Stock.random_map(i), { mode = "B", people = people, minutes = minutes, level = 1, seed = i + 1, all_cpu = true, look = i % 4, arm = ["sword", "mallet", "bow"][i % 3] })
 			var keys := Mover.Keys.new()
 			var taken := {}
-			while game.phase != Match.Phase.END and game.frame < (minutes + 3.0) * 3600 * 1.6:
+			while game.phase != Match.Phase.END and game.frame < (minutes + 3.0) * 3600 * 5:
 				keys.clear()
-				for e in game.events:
-					if e.what == &"perk":
-						when.append(snappedf(game.frame / 3600.0, 0.1))
+				if game.phase == Match.Phase.SHOP:
+					if game.round_now > 0 and not game._opening:
+						var name: String = Contest.RULES[game.rule].name
+						var row: Array = rule_row.get_or_add(name, [0, 0, []])
+						row[0] += 1
+						row[2].append("-".join(game.places.map(func(b: Fighter) -> String: return str(b.tally))))
+						for b in game.players:
+							wins.get_or_add(name, {}).get_or_add(Arms.LOOKS[b.look].name, [0, 0])[0] += 1
+						wins[name][Arms.LOOKS[game.places[0].look].name][1] += 1
+					for b in game.players:
+						when.append(b.perks.size())
+						purse.append(b.coins)
+					game.next_round()
 				game.events.clear()
 				var t := Time.get_ticks_usec()
 				game.tick(keys)
@@ -57,9 +70,9 @@ func _init() -> void:
 					row[1] += 1 if game.places[0] == b else 0
 					row[2] += 1 if game.ranking[0] == b else 0
 					row[3] += b.treasures
-				if b.points != b.treasures + b.gain:
+				if b.points != b.treasures + b.won:
 					bad.append("種%d:得点" % i)
-			if held + game.remaining() != Hunt.TOTAL or game.treasures.size() != Hunt.TOTAL:
+			if held + game.remaining() != game.total() or game.treasures.size() != game.total():
 				bad.append("種%d:宝の数%d" % [i, held])
 			var most := game.players.map(func(b: Fighter) -> int: return b.treasures)
 			most.sort()
@@ -77,12 +90,14 @@ func _init() -> void:
 		failed = failed or not bad.is_empty()
 		when.sort()
 		taken_at.sort()
-		print("%d人 %d試合 異常:%s | 会う間隔 %.1f分 | 倒した %.1f 宝が動いた %.1f | 取られた宝 %.1f/10 | 1人あたり: パッシブ %.1f スキル %.1f 武器を替えた %.0f%% コイン %.0f スペシャル %.1f | 中ボス %.1f 宝箱 %.1f イベント %.1f | 宝が最多でない人の優勝 %d | 1コマ %.2f（最長 %.0f）ミリ秒" % [
-			people, games, " ".join(bad) if bad else "なし", minutes * games / maxf(0.01, sum.meets), sum.kills / games, sum.drops / games, sum.held / games,
+		print("%d人 %d試合 異常:%s | 会う間隔 %.1f分 | 倒した %.1f 宝が動いた %.1f | 取られた宝 %.1f/12 | 1人あたり: パッシブ %.1f スキル %.1f 武器を替えた %.0f%% コイン %.0f スペシャル %.1f | 中ボス %.1f 宝箱 %.1f イベント %.1f | 宝が最多でない人の優勝 %d | 1コマ %.2f（最長 %.0f）ミリ秒" % [
+			people, games, " ".join(bad) if bad else "なし", minutes * 3 * games / maxf(0.01, sum.meets), sum.kills / games, sum.drops / games, sum.held / games,
 			sum.perks / games / people, sum.skills / games, sum.arms / games * 100, sum.coins / games, sum.specials / games / people, sum.bosses / games, sum.chests / games, sum.events / games, comeback, spent / 1000.0 / frames, worst / 1000.0])
 		print("  宝の分かれ方 ", spread)
 		print("  宝の時刻（分） ", taken_at.slice(0, 200))
-		print("  パッシブの時刻 早い1/4 %s 真ん中 %s 遅い1/4 %s" % ([when[when.size() / 4], when[when.size() / 2], when[when.size() * 3 / 4]] if when else ["-", "-", "-"]))
+		print("  ルールごとの成績 ", rule_row)
+		print("  ルールごとの、キャラの [出た, 勝った] ", wins)
+		print("  店を出るときのパッシブの数 ", when.slice(0, 60), " 残ったコイン ", purse.slice(0, 60))
 		print("  [使った, 決戦の勝ち, 優勝, 宝の合計] ", used)
 		print("  パッシブ ", chosen)
 	quit(1 if failed else 0)

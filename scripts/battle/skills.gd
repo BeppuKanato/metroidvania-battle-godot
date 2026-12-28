@@ -28,11 +28,12 @@ const TABLE := {
 	&"poison": { kind = THROW, name = "毒の瓶", wait = 140, text = "割れた場所に毒が残り、中の敵を削り続ける" },
 	&"shield": { kind = GUARD, name = "盾", wait = 420, text = "4秒のあいだ、受けるダメージを40まで防ぐ。ひるまない" },
 	&"wind": { kind = HELP, name = "風", wait = 540, text = "6秒のあいだ、速く動けて、高く跳べる" },
-	&"seek": { kind = HELP, name = "探知", wait = 900, text = "8秒のあいだ、一番近い宝の方向が分かる。決戦では相手の弱点が見えて、攻撃が上がる" },
-	&"arm_std": { kind = ARM, name = "標準", wait = 0, text = "くせがない" },
-	&"arm_heavy": { kind = ARM, name = "重い", wait = 0, text = "威力が高いが、手数が減り、動きも重くなる" },
-	&"arm_light": { kind = ARM, name = "軽い", wait = 0, text = "手数が多く、身軽に動けるが、威力は低い" },
-	&"arm_long": { kind = ARM, name = "長い", wait = 0, text = "遠くまで届くが、手数が少し減る" },
+	&"wall": { kind = GUARD, name = "石の壁", wait = 600, text = "目の前に石の壁を立てて、5秒のあいだ道をふさぐ" },
+	&"decoy": { kind = HELP, name = "偽の宝", wait = 720, text = "本物そっくりの宝を置く。相手が触ると爆発する" },
+	&"arm_std": { kind = ARM, name = "標準", wait = 0, text = "" },
+	&"arm_heavy": { kind = ARM, name = "重い", wait = 0, text = "" },
+	&"arm_light": { kind = ARM, name = "軽い", wait = 0, text = "" },
+	&"arm_long": { kind = ARM, name = "長い", wait = 0, text = "" },
 	&"hook": { kind = FREE, name = "鎖", wait = 60, text = "上や斜め上に掛けて飛ぶ。近い敵は引き寄せる" },
 	&"dash": { kind = FREE, name = "ステップ", wait = 54, text = "横へ素早く動く。その間は攻撃を受けない" },
 	&"slash": { kind = FREE, name = "基本攻撃", wait = 18, text = "近接が空か、待ち時間のときに出る弱い攻撃" },
@@ -43,6 +44,24 @@ const KIND_COLORS := { MELEE: Color("ff9a5c"), MAGIC: Color("b18cff"), THROW: Co
 const HANDS: Array[StringName] = [MELEE, MAGIC, MAGIC, THROW, THROW]  ## 技の枠
 const SLOTS: Array[StringName] = [&"h0", &"h1", &"h2", &"h3", &"h4"]
 const MAX_STAR := 3
+
+## モードBのスキル10種。「倒しきるのは武器、スキルはきっかけ」なので、待ち時間は長く、1つが1つの仕事をする。
+## wait=待ち時間、power=モードAの威力に掛ける倍率、role=仕事（枠の色が変わる）
+const HUNT := {
+	&"thunder": { wait = 480, power = 2.0, role = "attack", text = "狙った相手にすぐ当たる。威力は控えめ" },
+	&"fire": { wait = 600, power = 2.0, role = "attack", text = "避けやすいが、当たると痛くて燃える" },
+	&"bomb": { wait = 480, power = 0.5, role = "move", text = "爆風で相手を大きく吹き飛ばす。自分は浮き上がる" },
+	&"gravity": { wait = 540, power = 1.0, role = "move", text = "近くの相手を1か所に吸い寄せる" },
+	&"ice": { wait = 480, power = 1.0, role = "hold", text = "当たると2.5秒、動きが鈍くなる" },
+	&"trap": { wait = 480, power = 1.0, role = "hold", text = "床に置く。踏んだ相手は少しの間止まる" },
+	&"wall": { wait = 600, power = 1.0, role = "guard", text = "目の前に石の壁を立てて、5秒道をふさぐ" },
+	&"shield": { wait = 600, power = 0.75, role = "guard", text = "4秒のあいだ、ダメージを30まで防ぐ" },
+	&"wind": { wait = 600, power = 0.7, role = "run", text = "4秒のあいだ、速く動けて高く跳べる" },
+	&"decoy": { wait = 720, power = 1.0, role = "trick", text = "本物そっくりの宝を置く。相手が触ると爆発" },
+}
+const ROLE_COLORS := { "attack": Color("ff7a5c"), "move": Color("ffb35c"), "hold": Color("7fc8ff"), "guard": Color("8a9cff"), "run": Color("7fe08a"), "trick": Color("e58cf0") }
+const STRIKERS := [&"thunder", &"fire", &"bomb", &"gravity", &"ice", &"trap", &"decoy"]  ## 当てるスキル
+const HOLDERS := [&"ice", &"trap", &"gravity"]  ## 相手を鈍らせる・止めるスキル
 
 
 static func collectable() -> Array[StringName]:

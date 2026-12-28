@@ -20,14 +20,20 @@ var _banner_tween: Tween
 var _treasures := TreasureBar.new()
 var _people := PeopleBar.new()
 var _glory := Glory.new()
+var _build := BuildBar.new()
+var _blackout := Blackout.new()
 
 
 func _ready() -> void:
-	for part: Control in [_treasures, _people, _glory]:
+	for part: Control in [_treasures, _people, _build, _glory]:
 		part.set_anchors_preset(Control.PRESET_FULL_RECT)
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(part)
 		move_child(part, _event.get_index())
+	_blackout.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_blackout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_blackout)
+	move_child(_blackout, 0) # 時計や技の枠は、暗闇でも見える
 
 
 func setup(match_game: Match, view: MazeView) -> void:
@@ -39,6 +45,8 @@ func setup(match_game: Match, view: MazeView) -> void:
 	_event.game = game
 	_people.game = game
 	_treasures.setup(game)
+	_build.setup(game)
+	_blackout.game = game
 	_glory.clear()
 	_map.setup(game, view)
 
@@ -76,6 +84,10 @@ func toggle_map() -> void:
 	_map.large = not _map.large
 
 
+func is_map_open() -> bool:
+	return _map.is_large()
+
+
 func tick() -> void:
 	var seconds := ceili(game.left / 60.0)
 	var fighting := game.phase == Match.Phase.EXPLORE or game.phase == Match.Phase.BRAWL
@@ -86,6 +98,7 @@ func tick() -> void:
 	_count_down()
 	_hint.text = _hint_text()
 	_map.visible = game.phase == Match.Phase.EXPLORE
+	_build.detailed = _map.visible and _map.is_large()
 	_bar.queue_redraw()
 
 
@@ -102,6 +115,10 @@ func _hint_text() -> String:
 	var me := game.me
 	if me.hp <= 0.0:
 		return ""
+	if not me.aims.is_empty():
+		return "← → 行き先を選ぶ　[ %s ] 発動　[ %s ] やめる" % [Buttons.label(&"throw2"), Buttons.label(&"jump")]
+	if game is Hunt and me.on_orb.is_empty():
+		return _build.hint()
 	if not me.on_orb.is_empty() and game is Hunt:
 		return _compare_text(me)
 	if not me.on_orb.is_empty():
@@ -126,8 +143,9 @@ func _hint_text() -> String:
 func _compare_text(me: Fighter) -> String:
 	var o := me.on_orb
 	var arm := Skills.kind(o.skill) == Skills.ARM
-	var text: String = Arms.compare(me.gear, o.skill, o.star) if arm else Skills.TABLE[o.skill].text
-	return "%s　%s\n%s" % [game.label(me, o.skill, o.star), text, _swap_key(Buttons.label(&"melee" if arm else &"magic1"))]
+	var text: String = Arms.compare(me.gear, o.skill, o.star) if arm else game.about(o.skill)
+	var keys := Buttons.label(&"melee") if arm else "%s・%s" % [Buttons.label(&"magic1"), Buttons.label(&"magic2")]
+	return "%s　%s\n%s" % [game.label(me, o.skill, o.star), text, _swap_key(keys)]
 
 
 func _swap_key(button: String) -> String:

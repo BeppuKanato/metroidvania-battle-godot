@@ -159,6 +159,11 @@ func label(_b: Fighter, skill: StringName, star := 0) -> String:
 	return Skills.title(skill, star)
 
 
+## 技の説明
+func about(skill: StringName) -> String:
+	return Skills.TABLE[skill].text
+
+
 ## 絵に使う技と、その大きさ
 func icon_of(_b: Fighter, skill: StringName) -> Array:
 	return [skill, 1.0]

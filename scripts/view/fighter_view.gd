@@ -167,12 +167,24 @@ func _draw_skill() -> void:
 			var blade := Vector2(cos(swing) * body.face, sin(swing))
 			draw_line(blade * 4.0, blade * 10.0, Color("9a704b"), 4.0)
 			var long := 38.0 * body.reach_of(body.act)
-			var wide := 4.5 * (body.power(body.act) if body.gear else 1.0)
+			var wide := 4.5 * (clampf(body.gear.power, 0.7, 2.2) if body.gear else 1.0)
+			if body.gear and body.chain == 2: # 3振り目。後ろに引いて光をため、大きく振る
+				swing = lerpf(-1.4, -2.5, clampf(t / 9.0, 0.0, 1.0)) if t < 10 else lerpf(-2.5, 1.1, clampf((t - 10.0) / 4.0, 0.0, 1.0))
+				blade = Vector2(cos(swing) * body.face, sin(swing))
+				draw_line(blade * 4.0, blade * 10.0, Color("9a704b"), 4.0)
+				draw_line(blade * 9.0, blade * long * 1.12, Color(2.4, 1.6, 0.6, 0.45), wide * 3.0)
+				if t < 12:
+					draw_circle(blade * long, 3.0 + t * 0.5, Color(2.6, 1.9, 0.8, 0.8))
+			if body.gear and t > (20 if body.chain == 2 else 11): # 外して隙ができている
+				blade = Vector2(body.face * 0.75, 0.66)
 			draw_line(blade * 9.0, blade * long, Color(1.2, 1.5, 1.7), wide)
 			draw_line(blade * 10.0, blade * (long - 1.0), Color(1.8, 1.9, 1.8), 1.5)
 		&"bow":
 			var pull := clampf(t / 6.0, 0.0, 1.0) * 7.0 if t <= 6 else 0.0
-			draw_arc(front * 8.0, 15.0, -1.2 if body.face > 0 else PI - 1.2, 1.2 if body.face > 0 else PI + 1.2, 12, Color("c69a63"), 3.0)
+			var arch := 15.0 * (clampf(0.55 + 0.3 * body.gear.power + 0.2 * body.gear.reach, 0.8, 1.5) if body.gear else 1.0)
+			if body.gear and body.arrows <= 1 and t <= 6: # 最後の矢は光る
+				draw_circle(front * 26.0, 5.0 + t, Color(2.5, 1.9, 0.7, 0.6))
+			draw_arc(front * 8.0, arch, -1.2 if body.face > 0 else PI - 1.2, 1.2 if body.face > 0 else PI + 1.2, 12, Color("c69a63"), 3.0)
 			draw_line(front * (8.0 - pull), front * 26.0, Color("f4e3b8"), 2.0)
 		&"spear":
 			var way := Vector2.DOWN if body.diving else front
@@ -208,6 +220,9 @@ func _draw_hammer(t: int) -> void:
 	var across := along.orthogonal()
 	var head := along * 62.0 * body.reach_of(&"hammer")
 	draw_line(Vector2.ZERO, head, Color("7b5a37"), 5.0)
+	var big := clampf(body.gear.power, 0.75, 1.7) if body.gear else 1.0
+	along *= sqrt(big)
+	across *= big
 	draw_colored_polygon(PackedVector2Array([
 		head - along * 11 - across * 18, head + along * 11 - across * 18,
 		head + along * 11 + across * 18, head - along * 11 + across * 18]), Color("9aa6ab"))
@@ -272,8 +287,8 @@ func _draw_state() -> void:
 		for i in 3:
 			var turn := Engine.get_physics_frames() * 0.16 + i * TAU / 3.0
 			draw_arc(Vector2(0, 8 - i * 9), 15.0, turn, turn + 1.7, 8, Color(0.8, 1.7, 1.0, 0.7), 2.0)
-	if body.focus > 0:
-		draw_arc(Vector2(0, -4), 20.0, 0, TAU, 28, Color(0.8, 1.8, 1.0, 0.35 + 0.2 * sin(Engine.get_physics_frames() * 0.2)), 1.5)
+	if body.gear:
+		_draw_build()
 	if body.treasures > 0: # 持っている宝の数は、誰からも見える
 		var top := Vector2(-(body.treasures - 1) * 5.0, -58)
 		for i in body.treasures:
@@ -282,3 +297,45 @@ func _draw_state() -> void:
 		# 名前の代わりに、その人の色の印。左上の顔や、地図の点と同じ色
 		draw_colored_polygon(PackedVector2Array([Vector2(-8, -44), Vector2(8, -44), Vector2(0, -34)]), Color(0, 0, 0, 0.7))
 		draw_colored_polygon(PackedVector2Array([Vector2(-6, -43), Vector2(6, -43), Vector2(0, -35.5)]), COLORS[body.id][1])
+
+
+## モードBの持ち物。背中の矢、パッシブの光、鎧、追い風。誰が見ても分かるように、体のまわりに出す
+func _draw_build() -> void:
+	var clock := Engine.get_physics_frames()
+	if body.gear.type == &"bow": # 背中の矢筒。残りの本数がそのまま見える
+		var back := Vector2(-body.face * 9.0, 0)
+		draw_line(back + Vector2(0, 7), back + Vector2(-body.face * 3, -7), Color("7a5535"), 7.0)
+		for i in body.arrows:
+			var top := back + Vector2(-body.face * (3.0 + (i % 4) * 2.4 - 3.6), -9.0 - (i / 4) * 5.0)
+			draw_line(top, top + Vector2(-body.face * 1.5, -7), Color("fff0c8"), 1.6)
+		if body.reload > 0:
+			var part := 1.0 - body.reload / float(Arms.RELOAD)
+			draw_arc(back + Vector2(0, -8), 8.0, -PI / 2.0, -PI / 2.0 + TAU * part, 16, Color(1.4, 1.2, 0.8), 2.5)
+	for i in body.perks.size(): # パッシブ。色の光が回る
+		var way := Vector2.from_angle(clock * 0.05 + TAU * i / body.perks.size())
+		var at := Vector2(way.x * 23.0, way.y * 9.0 - 2.0)
+		var color: Color = Perks.TABLE[body.perks[i]].color
+		draw_circle(at, 5.0, Color(color, 0.25))
+		draw_circle(at, 2.6, color * 1.6)
+	if body.riposte > 0 or body.since_attack >= Perks.SNEAK_WAIT and body.has_perk(&"sneak"): # 次の一撃が重い
+		draw_arc(Vector2(0, -2), 19.0, 0, TAU, 24, Color(2.2, 0.8, 1.0, 0.35 + 0.25 * sin(clock * 0.25)), 2.5)
+	if body.tail > 0:
+		for i in 3:
+			draw_line(Vector2(-body.face * 14, -8 + i * 8), Vector2(-body.face * (26 + 5 * sin(clock * 0.3 + i)), -8 + i * 8), Color(0.8, 1.8, 1.0, 0.6), 2.0)
+	if body.armor > 0: # 光の巨人
+		var strong := 1.0 if body.armor > 90 else 0.5 + 0.5 * sin(clock * 0.5)
+		draw_circle(Vector2(0, -2), 27.0, Color(1.8, 1.5, 0.6, 0.16 * strong))
+		for i in 8:
+			var way := Vector2.from_angle(clock * 0.03 + TAU * i / 8.0)
+			draw_line(way * 22.0, way * 31.0, Color(2.6, 2.1, 0.9, 0.8 * strong), 3.0)
+		draw_arc(Vector2(0, -2), 25.0, 0, TAU, 32, Color(2.4, 2.0, 0.9, strong), 3.0)
+	if body.dark > 0:
+		draw_circle(Vector2(0, -2), 22.0, Color(0.25, 0.1, 0.45, 0.4))
+		draw_arc(Vector2(0, -2), 22.0, clock * 0.1, clock * 0.1 + 4.0, 20, Color(1.2, 0.7, 2.2, 0.7), 2.5)
+	if not body.flight.is_empty() and body.flight.ready <= 0:
+		draw_circle(Vector2.ZERO, 24.0, Color(2.6, 1.2, 0.4, 0.5))
+		draw_circle(Vector2.ZERO, 14.0, Color(2.8, 2.2, 1.2, 0.8))
+	if body.gauge >= 1.0: # スペシャルがたまっている人は、足元が光る。相手にも見える
+		draw_set_transform(Vector2(0, 14), 0.0, Vector2(1.0, 0.28))
+		draw_arc(Vector2.ZERO, 20.0 + 3.0 * sin(clock * 0.12), 0, TAU, 24, ItemsView.SPECIAL_COLORS[body.look] * 1.6, 5.0)
+		draw_set_transform(Vector2.ZERO)

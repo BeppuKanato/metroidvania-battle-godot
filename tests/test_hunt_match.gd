@@ -10,36 +10,35 @@ func _init() -> void:
 	var failed := false
 	for people: int in ([int(args[2])] if args.size() > 2 else [2, 3, 4]):
 		var bad := PackedStringArray()
-		var sum := { meets = 0.0, drops = 0.0, held = 0.0, shards = 0.0, bosses = 0.0, kills = 0.0, chests = 0.0, setup = 0.0, sword = 0, mallet = 0, bow = 0 }
-		var used := { sword = 0, mallet = 0, bow = 0 }
-		var glass := []      # ガラス越しの宝が取られた時刻（分）
-		var first := []      # 全部の宝の取られた時刻（分）
-		var brawl_decides := 0
+		var sum := { meets = 0.0, drops = 0.0, held = 0.0, bosses = 0.0, kills = 0.0, chests = 0.0, perks = 0.0, specials = 0.0, events = 0.0, coins = 0.0, skills = 0.0, arms = 0.0 }
+		var used := {}   # 武器やキャラ → [使った数, 決戦の勝ち, 優勝, 宝]
+		var chosen := {} # パッシブ → 数
+		var when := []   # パッシブを手に入れた時刻（分）
+		var taken_at := []
 		var spread := []
+		var comeback := 0
 		var spent := 0
+		var worst := 0
 		var frames := 0
 		for i in games:
-			var t0 := Time.get_ticks_msec()
-			var game: Hunt = Match.create(Stock.random_map(i), { mode = "B", people = people, minutes = minutes, level = 1, seed = i + 1, all_cpu = true, look = i % 3, arm = ["sword", "mallet", "bow"][i % 3] })
-			sum.setup += Time.get_ticks_msec() - t0
-			if game.windows.size() < Hunt.BEHIND_GLASS:
-				bad.append("種%d:窓%d" % [i, game.windows.size()])
-			if game.treasures.filter(func(t: Dictionary) -> bool: return t.at == Hunt.At.FLOOR).size() != 6:
-				bad.append("種%d:最初の宝" % i)
+			var game: Hunt = Match.create(Stock.random_map(i), { mode = "B", people = people, minutes = minutes, level = 1, seed = i + 1, all_cpu = true, look = i % 4, arm = ["sword", "mallet", "bow"][i % 3] })
 			var keys := Mover.Keys.new()
 			var taken := {}
 			while game.phase != Match.Phase.END and game.frame < (minutes + 3.0) * 3600 * 1.6:
 				keys.clear()
+				for e in game.events:
+					if e.what == &"perk":
+						when.append(snappedf(game.frame / 3600.0, 0.1))
 				game.events.clear()
 				var t := Time.get_ticks_usec()
 				game.tick(keys)
-				spent += Time.get_ticks_usec() - t
+				t = Time.get_ticks_usec() - t
+				spent += t
+				worst = maxi(worst, t)
 				for n in game.treasures.size():
 					if game.treasures[n].at == Hunt.At.HELD and not taken.has(n):
-						taken[n] = game.frame / 3600.0
-						first.append(taken[n])
-						if not game.treasures[n].window.is_empty():
-							glass.append(taken[n])
+						taken[n] = true
+						taken_at.append(snappedf(game.frame / 3600.0, 0.1))
 			frames += game.frame
 			if game.phase != Match.Phase.END:
 				bad.append("種%d:終わらない" % i)
@@ -48,30 +47,42 @@ func _init() -> void:
 			for b in game.players:
 				held += b.treasures
 				sum.kills += b.kills
-				for s: String in b.shards:
-					sum.shards += float(b.shards[s]) / people
-				used[b.gear.type] += 1
+				sum.skills += float(b.hands.slice(1).filter(func(s: StringName) -> bool: return s != &"").size()) / people
+				sum.arms += (1.0 if b.hands[0] != &"arm_std" else 0.0) / people
+				for perk in b.perks:
+					chosen[perk] = chosen.get(perk, 0) + 1
+				for key: String in [Arms.TYPES[b.gear.type].name, Arms.LOOKS[b.look].name]:
+					var row: Array = used.get_or_add(key, [0, 0, 0, 0])
+					row[0] += 1
+					row[1] += 1 if game.places[0] == b else 0
+					row[2] += 1 if game.ranking[0] == b else 0
+					row[3] += b.treasures
 				if b.points != b.treasures + b.gain:
 					bad.append("種%d:得点" % i)
-			if held + game.remaining() != Hunt.TOTAL:
+			if held + game.remaining() != Hunt.TOTAL or game.treasures.size() != Hunt.TOTAL:
 				bad.append("種%d:宝の数%d" % [i, held])
-			sum[String(game.places[0].gear.type)] += 1
 			var most := game.players.map(func(b: Fighter) -> int: return b.treasures)
 			most.sort()
-			spread.append("%s" % "-".join(most.map(func(n: int) -> String: return str(n))))
+			spread.append("-".join(most.map(func(n: int) -> String: return str(n))))
 			if game.ranking[0].treasures < most[-1]:
-				brawl_decides += 1
+				comeback += 1
 			sum.held += held
 			sum.drops += game.stats.steals
 			sum.meets += game.stats.meets * 2.0 / people
-			sum.bosses += game.stats.bosses
+			sum.coins += float(game.stats.coins) / people
+			for key: String in ["bosses", "perks", "specials", "events"]:
+				sum[key] += game.stats[key]
 			sum.chests += game.chests.filter(func(c: Dictionary) -> bool: return c.taken).size()
 			game.dispose()
 		failed = failed or not bad.is_empty()
-		glass.sort()
-		print("%d人 %d試合 異常:%s | 準備 %.1f秒 | 会う間隔 %.1f分 | 倒した %.1f 宝を落とした %.1f | 取られた宝 %.1f/10 | 1人のかけら %.1f | 中ボス %.1f 宝箱 %.1f | 宝が最多でない人の優勝 %d | 1コマ %.2fミリ秒" % [
-			people, games, " ".join(bad) if bad else "なし", sum.setup / games / 1000.0, minutes * games / maxf(0.01, sum.meets), sum.kills / games, sum.drops / games, sum.held / games,
-			sum.shards / games, sum.bosses / games, sum.chests / games, brawl_decides, spent / 1000.0 / frames])
-		print("  ガラス越しの宝が取られた時刻（分） ", glass.map(func(m: float) -> float: return snappedf(m, 0.1)))
-		print("  宝の分かれ方 ", spread, "  決戦の勝ち 剣%d/%d 槌%d/%d 弓%d/%d" % [sum.sword, used.sword, sum.mallet, used.mallet, sum.bow, used.bow])
+		when.sort()
+		taken_at.sort()
+		print("%d人 %d試合 異常:%s | 会う間隔 %.1f分 | 倒した %.1f 宝が動いた %.1f | 取られた宝 %.1f/10 | 1人あたり: パッシブ %.1f スキル %.1f 武器を替えた %.0f%% コイン %.0f スペシャル %.1f | 中ボス %.1f 宝箱 %.1f イベント %.1f | 宝が最多でない人の優勝 %d | 1コマ %.2f（最長 %.0f）ミリ秒" % [
+			people, games, " ".join(bad) if bad else "なし", minutes * games / maxf(0.01, sum.meets), sum.kills / games, sum.drops / games, sum.held / games,
+			sum.perks / games / people, sum.skills / games, sum.arms / games * 100, sum.coins / games, sum.specials / games / people, sum.bosses / games, sum.chests / games, sum.events / games, comeback, spent / 1000.0 / frames, worst / 1000.0])
+		print("  宝の分かれ方 ", spread)
+		print("  宝の時刻（分） ", taken_at.slice(0, 200))
+		print("  パッシブの時刻 早い1/4 %s 真ん中 %s 遅い1/4 %s" % ([when[when.size() / 4], when[when.size() / 2], when[when.size() * 3 / 4]] if when else ["-", "-", "-"]))
+		print("  [使った, 決戦の勝ち, 優勝, 宝の合計] ", used)
+		print("  パッシブ ", chosen)
 	quit(1 if failed else 0)

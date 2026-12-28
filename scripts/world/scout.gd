@@ -164,3 +164,20 @@ func _try(c: int, number: int, crawl: bool, found: Dictionary) -> void:
 		still = still + 1 if absf(p.x - last_x) < 1e-9 and absf(p.y - last_y) < 1e-9 else 0
 		if still >= 3 and f > 30 and (out_at < 0 or f > out_at + 6):
 			return
+
+
+## 歩いて着くまでの距離の表。from のどれか一番近い所から測る
+func distances(from: PackedInt32Array) -> Dictionary:
+	var far := {}
+	for c in from:
+		far[c] = 0.0
+	var todo := from.duplicate()
+	var i := 0
+	while i < todo.size():
+		var c := todo[i]
+		i += 1
+		for n: int in links.get(c, []):
+			if not far.has(n):
+				far[n] = far[c] + maze.center(c).distance_to(maze.center(n))
+				todo.append(n)
+	return far

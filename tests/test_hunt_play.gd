@@ -15,7 +15,7 @@ func _run() -> void:
 	await frames(40)
 	await shot("02_開始")
 	await _check_hands(m)
-	await _show_window(m)
+	await _check_build(m)
 	var limit := 60 * 60 * 6
 	while limit > 0 and not game.result.visible:
 		limit -= 1
@@ -47,7 +47,8 @@ func _run() -> void:
 func _check_hands(m: Hunt) -> void:
 	var me := m.me
 	me.hands[1] = &"fire"
-	for one: Array in [[key(KEY_X), &"slash"], [key(KEY_Z), &"fire"], [pad(JOY_BUTTON_Y), &"slash"], [pad(JOY_BUTTON_X), &"fire"]]:
+	me.hands[2] = &"thunder"
+	for one: Array in [[key(KEY_X), &"slash"], [key(KEY_Z), &"fire"], [key(KEY_C), &"thunder"], [pad(JOY_BUTTON_Y), &"slash"], [pad(JOY_BUTTON_X), &"fire"], [pad(JOY_BUTTON_B), &"thunder"]]:
 		me.cooldown.clear()
 		me.act = &""
 		me.stun = 0
@@ -65,24 +66,32 @@ func _check_hands(m: Hunt) -> void:
 	press(key(KEY_X), true)
 	await frames(4)
 	press(key(KEY_X), false)
-	check(me.hands[0] == &"arm_heavy" and me.gear.power > 1.4 and m.orbs[-1].skill == &"arm_std", "武器を持ち替えられない")
+	check(me.hands[0] == &"arm_heavy" and me.gear.power > 1.7 and m.orbs[-1].skill == &"arm_std", "武器を持ち替えられない")
 	await frames(80)
 	for b in m.players.slice(1):
 		b.is_cpu = true
 
 
-## ガラスの前に立つと、宝は見えるが、取れない
-func _show_window(m: Hunt) -> void:
+## ボタンで、パッシブの予約とスペシャルが使えるか
+func _check_build(m: Hunt) -> void:
 	var me := m.me
-	for i in m.windows.size():
-		var w := m.windows[i]
-		var at := m.world.center(w.view)
-		me.place(at.x, at.y + 0.05)
-		me.face = 1 if m.world.center(w.cell).x > at.x else -1
-		me.invincible = 200
-		await frames(70)
-		await shot("窓%d_a" % i)
-		check(game.view.maze_view.is_lit(w.cell), "ガラスの向こうが見えない")
-		check(m.treasures[i].seen.has(0) and me.treasures == 0, "ガラス越しに見つけた扱いにならない")
-		await frames(110)
-		await shot("窓%d_b" % i)
+	await tap(JOY_BUTTON_LEFT_SHOULDER)
+	check(me.want == 0, "予約のボタンが効かない")
+	var machine := m.machines[0]
+	me.reset(Vector2(machine.x, machine.y))
+	me.invincible = 400
+	me.coins = 500
+	await frames(60)
+	check(me.perks.size() == 1, "自販機で買えない")
+	await shot("04_自販機")
+	me.gauge = 1.0
+	me.invincible = 400
+	await tap(JOY_BUTTON_RIGHT_SHOULDER)
+	check(not me.aims.is_empty() and game.hud.is_map_open(), "スペシャルの行き先が選べない")
+	await shot("05_行き先")
+	await tap(JOY_BUTTON_RIGHT_SHOULDER)
+	check(not me.flight.is_empty(), "スペシャルが出ない")
+	await frames(20)
+	await shot("06_突進")
+	await frames(200)
+	check(me.flight.is_empty() and me.act == &"", "突進が終わらない")

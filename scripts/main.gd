@@ -26,7 +26,7 @@ var _waited := 0.0
 
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color("050b0d"))
-	discovery.setup(effects, camera, hud, $Darkness)
+	discovery.setup(effects, hud)
 	for screen: Screen in [lobby, shop, result, pause]:
 		$Screens.add_child(screen)
 	lobby.started.connect(start)

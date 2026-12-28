@@ -33,7 +33,6 @@ var secrets := PackedInt32Array()     ## 秘境
 var spots: Array[PackedInt32Array] = []  ## 部屋ごとの、立てて行き来できるマス
 var links := {}  ## マス → そこから行けるマスの一覧
 var moves := {}  ## マス → { 行き先: 動き方の番号 }（番号は Scout の表）
-var glass := {}  ## ガラスの壁のマス。通れないのは岩と同じ（モードBで、地図を読み込んだ後に決める）
 
 
 static func blank(w: int, h: int) -> Maze:

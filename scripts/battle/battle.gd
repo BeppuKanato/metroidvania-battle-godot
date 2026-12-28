@@ -21,6 +21,7 @@ class Shot:
 	var chase: Fighter    ## 弾き返されて、この相手を追っている
 	var returning := false           ## ブーメランが戻っている
 	var struck: Array[Fighter] = []  ## ブーメランが、この行き（帰り）でもう当たった相手
+	var strong := false              ## 強い一撃として数える（モードB）
 
 ## 放り投げて、山なりに飛ぶもの
 class Lob:
@@ -34,12 +35,14 @@ class Lob:
 
 ## その場に残るもの
 class Zone:
-	var kind: StringName  ## gravity, trap, poison
+	var kind: StringName  ## gravity, trap, poison。モードBは wall, decoy も
 	var x: float
 	var y: float
 	var by: Fighter
 	var age := 0
 	var life := 0
+	var cells := PackedInt32Array()  ## 石の壁がふさいでいるマス
+	var touched: Array[Fighter] = [] ## 引力が、もうつかまえた相手
 
 const TRAP_LIMIT := 3     ## 1人が同時に置ける罠の数
 const TRAP_READY := 30    ## 置いてから効くまでのコマ
@@ -348,7 +351,6 @@ func _perform(b: Fighter) -> Hold:
 	var t := b.act_time
 	b.act_time += 1
 	match b.act:
-		&"slash" when b.gear != null: return _sword(b, t)
 		&"slash":
 			if t == 3:
 				strike(b, 1.7, 0.9, 0.6, 4, 4)
@@ -423,21 +425,6 @@ func _perform(b: Fighter) -> Hold:
 static func _end_after(b: Fighter, t: int, last: int) -> void:
 	if t > last:
 		b.act = &""
-
-
-## モードBの剣。続けて振ると、3振り目が大きく強い
-func _sword(b: Fighter, t: int) -> Hold:
-	if t == 0:
-		b.chain = (b.chain + 1) % 3 if b.chain_left > 0 else 0
-	if t == 3:
-		var last := b.chain == 2
-		var reach := (2.6 if last else 2.0) * b.reach_of(&"slash")
-		strike(b, reach, 1.1, 0.7, 11 if last else 6, 13 if last else 3)
-		tell(&"arc", b.x, b.y, { face = b.face, reach = reach - 0.2, flip = b.chain == 1, body = b })
-	if t > 11:
-		b.act = &""
-		b.chain_left = 22
-	return Hold.NONE
 
 
 func _combo(b: Fighter, t: int) -> Hold:
@@ -543,12 +530,12 @@ func _strike_bolt(b: Fighter) -> void:
 		hit(b, o, damage, b.face * 5.0)
 
 
-func _shoot(b: Fighter, kind: StringName, at: Dictionary, speed: float, damage: float, life: int) -> void:
+func _shoot(b: Fighter, kind: StringName, at: Dictionary, speed: float, damage: float, life: int) -> Shot:
 	var toward := Vector2(b.face, 0) if at.is_empty() else b.pos.direction_to(at.to)
-	fire_shot(b, kind, b.pos + Vector2(0, -0.1), toward * speed, damage, life)
+	return fire_shot(b, kind, b.pos + Vector2(0, -0.1), toward * speed, damage, life)
 
 
-func fire_shot(by: Fighter, kind: StringName, from: Vector2, speed: Vector2, damage: float, life: int) -> void:
+func fire_shot(by: Fighter, kind: StringName, from: Vector2, speed: Vector2, damage: float, life: int) -> Shot:
 	var s := Shot.new()
 	s.kind = kind
 	s.x = from.x
@@ -559,6 +546,7 @@ func fire_shot(by: Fighter, kind: StringName, from: Vector2, speed: Vector2, dam
 	s.damage = damage
 	s.life = life
 	shots.append(s)
+	return s
 
 
 func _throw_lob(b: Fighter, kind: StringName) -> void:
@@ -737,7 +725,7 @@ func _check_shot(s: Shot) -> void:
 		if not are_enemies(s.by, o) or not o.box().grow_individual(0.25, 0.3, 0.25, 0.3).has_point(at):
 			continue
 		var result := hit(s.by, o, s.damage, signf(s.vx) * 5.0, s)
-		if result == Hit.DONE and s.kind == &"boomerang" and not s.chase:
+		if result == Hit.DONE and s.kind in [&"boomerang", &"gust", &"quake"] and not s.chase:
 			s.struck.append(o)
 			continue
 		if result == Hit.DONE:
@@ -805,7 +793,7 @@ func _move_jar(q: Lob) -> void:
 			_add_zone(&"poison", q.x, q.y, q.by, 250)
 
 
-func _add_zone(kind: StringName, x: float, y: float, by: Fighter, life: int) -> void:
+func _add_zone(kind: StringName, x: float, y: float, by: Fighter, life: int) -> Zone:
 	var z := Zone.new()
 	z.kind = kind
 	z.x = x
@@ -818,6 +806,7 @@ func _add_zone(kind: StringName, x: float, y: float, by: Fighter, life: int) -> 
 			mine[0].life = 0
 	zones.append(z)
 	tell(&"settle", x, y, { kind = kind })
+	return z
 
 
 func _tick_zone(z: Zone) -> void:

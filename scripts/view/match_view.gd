@@ -28,8 +28,6 @@ func setup(match_game: Match, h: Hud, e: Effects, c: FollowCamera, d: Discovery)
 	maze_view = MazeView.new()
 	add_child(maze_view)
 	maze_view.setup(game.world)
-	if game is Hunt:
-		maze_view.add_windows((game as Hunt).windows)
 	hall_view = MazeView.new()
 	hall_view.visible = false
 	add_child(hall_view)
@@ -52,8 +50,25 @@ func tick(frozen := false) -> void:
 	_items.tick()
 	if not _in_hall and game.me.hp > 0.0:
 		_look_around()
+	if game is Hunt:
+		_hint_near(game as Hunt)
 	camera.tick(game.me.pos * Maze.PIXELS, game.me.face, effects.shaking)
 	hud.tick()
+
+
+## まだ見つけていない宝の近くでは、金の粒と小さな音で、ありそうな方が分かる
+func _hint_near(hunt: Hunt) -> void:
+	if _in_hall or game.me.hp <= 0.0 or game.frame % 70 != 0:
+		return
+	for t in hunt.treasures:
+		if t.at != Hunt.At.FLOOR or hunt.knows(game.me, t):
+			continue
+		var way := Vector2(t.x, t.y) - game.me.pos
+		if way.length() < 15.0:
+			var near := 1.0 - way.length() / 15.0
+			effects.play(&"coin", 0.15 + 0.35 * near)
+			effects.dust((game.me.pos + way.normalized() * 2.2) * Maze.PIXELS, Color(2.2, 1.8, 0.8), 6 + int(10 * near), 40.0)
+			return
 
 
 # ---- 場面の切り替え ----
@@ -74,7 +89,8 @@ func _start_round() -> void:
 		if not _chests.has(c.room):
 			var view := ChestView.new()
 			view.setup(c)
-			view.plain = game is Hunt
+			if game is Hunt:
+				view.content = _chest_icon(c)
 			maze_view.add_child(view)
 			_chests[c.room] = view
 	camera.follow(game.me.pos * Maze.PIXELS, game.world)
@@ -106,7 +122,8 @@ func _sync_fighters(frozen := false) -> void:
 			view.queue_free()
 			_fighters.erase(b)
 			continue
-		view.visible = b.hp > 0.0 and (_in_hall and b.is_player() or not _in_hall and maze_view.is_lit(game.world.cell_at(b.x, b.y)))
+		var hidden := b.dark > 0 and b != game.me and b.distance_to(game.me) > 4.5 # 明かりを消した人は、近くでしか見えない
+		view.visible = b.hp > 0.0 and not hidden and (_in_hall and b.is_player() or not _in_hall and maze_view.is_lit(game.world.cell_at(b.x, b.y)))
 		var sound := view.tick(frozen)
 		if sound != &"" and view.visible:
 			effects.play(sound, _loudness(b.pos) * (1.0 if b == game.me else 0.3))
@@ -115,7 +132,7 @@ func _sync_fighters(frozen := false) -> void:
 				if sound == &"land":
 					effects.landing(view.position + Vector2(0, 14), view.landing_speed)
 		var trail_step := 2 if b.act == &"dash" else 4
-		if not frozen and b.act in [&"dash", &"combo", &"iai"] and game.frame % trail_step == 0 and view.visible:
+		if not frozen and b.act in [&"dash", &"combo", &"iai", &"special"] and game.frame % trail_step == 0 and view.visible:
 			effects.trail(view)
 
 
@@ -125,8 +142,6 @@ func _look_around() -> void:
 	var cell := game.world.cell_at(me.x, me.y)
 	for view in maze_view.passage_views:
 		view.explore(me.pos, me.crawling)
-	for view in maze_view.window_views:
-		view.refresh(maze_view.is_seen(view.window.from), maze_view.is_seen(view.window.into), (game as Hunt).treasures.any(func(t: Dictionary) -> bool: return t.at == Hunt.At.FLOOR and t.cell == view.window.cell))
 	var room := game.world.room[cell]
 	if room == _room or room < 0:
 		return
@@ -193,6 +208,10 @@ func _show(e: Dictionary) -> void:
 			return
 		&"refill":
 			_chests[e.chest.room].close()
+			if game is Hunt:
+				_chests[e.chest.room].content = _chest_icon(e.chest)
+				if _chests[e.chest.room].visible:
+					_chests[e.chest.room].queue_redraw()
 			if maze_view.is_seen(e.chest.room) and e.chest.room == _room:
 				discovery.found(_chests[e.chest.room])
 			return
@@ -212,7 +231,7 @@ func _show(e: Dictionary) -> void:
 			return
 		&"spotted":
 			if e.body == game.me:
-				discovery.treasure_spotted(at, e.glass)
+				discovery.treasure_spotted(at)
 			return
 		&"beat": # モードBで人を倒した。宝は床に落ちる
 			if e.from == game.me:
@@ -227,10 +246,40 @@ func _show(e: Dictionary) -> void:
 			return
 		&"underdog":
 			if e.body == game.me:
-				hud.praise([_stat_icon("attack"), _stat_icon("hp"), _stat_icon("speed")], Color(0.6, 0.9, 1.0))
+				hud.praise([_star_icon] if game is Hunt else [_stat_icon("attack"), _stat_icon("hp"), _stat_icon("speed")], Color(0.6, 0.9, 1.0))
 				effects.ring(at, Color(1.0, 2.0, 2.4), 150.0, 0.7)
 				effects.dust(at, Color(1.0, 2.0, 2.4), 80, 260.0)
 				effects.play(&"gift")
+			return
+		&"special": # 誰が使っても、全員に音と光で伝わる
+			_announce_special(e, at)
+			return
+		&"perk":
+			if e.body == game.me:
+				var perk: Dictionary = Perks.TABLE[e.perk]
+				hud.praise([_perk_icon(e.perk)], perk.color)
+				hud.teach(e.perk, perk.name, perk.text, perk.color)
+				effects.ring(at, perk.color * 1.6, 110.0, 0.5)
+				effects.dust(at, perk.color * 1.6, 50, 200.0)
+				effects.play(&"buy")
+			return
+		&"reroll":
+			if e.body == game.me:
+				effects.play(&"snap")
+			return
+		&"aim":
+			if e.body == game.me:
+				effects.play(&"unseal")
+			return
+		&"robbed":
+			if e.from == game.me:
+				hud.praise([_face_icon(e.body), TreasureIcon.draw], Color(0.8, 0.6, 1.0))
+				hud.treasure_got(at)
+			elif e.body == game.me:
+				effects.flash(at, Color("a060ff"), 12.0, 2.4, 0.8)
+			if e.from == game.me or e.body == game.me:
+				effects.play(&"steal")
+				effects.slow(0.35)
 			return
 		&"bounty":
 			if e.from == game.me:
@@ -250,6 +299,10 @@ func _show(e: Dictionary) -> void:
 	match e.what:
 		&"use": _show_use(e, loud)
 		&"arc":
+			if e.get("big", false): # 剣の3振り目
+				effects.arc(at + Vector2(0, -2), e.face, e.reach * 1.12, false, Color(2.6, 1.7, 0.6))
+				effects.play(&"heavy", loud * 0.8)
+				effects.shake(2.5 if e.body == game.me else 0.0)
 			effects.arc(at + Vector2(0, -2), e.face, e.reach, e.get("flip", false), Color(1.6, 1.0, 0.7) if e.body.is_player() == false else Color(1.5, 1.5, 1.4))
 			effects.play(&"slash", loud)
 		&"slam":
@@ -300,6 +353,39 @@ func _show(e: Dictionary) -> void:
 				effects.ring(at, Color(1.4, 1.9, 2.2), 60.0 + i * 45.0, 0.35 + i * 0.12)
 			effects.play(&"perfect" if e.rank == 0 else &"bounce", loud)
 		&"spark": effects.sparks(at, 0.0, Color(2.2, 1.1, 0.5) if e.kind == &"fire" else Color(1.1, 1.8, 2.2) if e.kind == &"ice" else Color(1.4, 1.3, 1.0), 8)
+		&"windup": effects.play(&"swing", loud)
+		&"change": # 武器の何が変わったかは、数字を読めないと困るので文字で出す
+			if e.body == game.me:
+				effects.words(at + Vector2(0, -62), e.text, Color(1.7, 1.4, 0.8), 17)
+		&"loaded":
+			if e.body == game.me:
+				effects.play(&"set", 0.7)
+		&"perk_on": # パッシブが効いた瞬間。その色の輪と絵
+			effects.ring(at, Perks.TABLE[e.perk].color * 1.5, 34.0, 0.25)
+			if e.body == game.me:
+				effects.icon(at + Vector2(0, -44), _perk_icon(e.perk), 18.0)
+		&"crumble":
+			effects.rubble(at)
+			effects.rubble(at + Vector2(0, -50))
+			effects.play(&"break", loud * 0.6)
+		&"fooled": effects.play(&"snap", loud)
+		&"meteor":
+			effects.flash(at, Color("ffb070"), 14.0, 3.2, 0.6)
+			for i in 3:
+				effects.ring(at, Color(2.6, 1.3, 0.6), 90.0 + i * 55.0, 0.35 + i * 0.12)
+			effects.rubble(at)
+			effects.dust(at, Color(2.6, 1.4, 0.6), 80, 320.0)
+			effects.play(&"boom", loud)
+		&"star":
+			effects.ring(at, Color(1.3, 1.6, 2.6), Special.STAR_REACH * Maze.PIXELS, 0.25)
+			effects.flash(at, Color("a8c8ff"), 6.0, 1.8, 0.25)
+			effects.sparks(at, 0.0, Color(1.5, 1.8, 2.6), 12)
+			effects.shake(1.5)
+			effects.play(&"pop", loud * 0.7)
+		&"boom" when e.get("small", false):
+			effects.ring(at, Color(2.5, 1.2, 0.5), 2.2 * Maze.PIXELS, 0.25)
+			effects.sparks(at, 0.0, Color(2.5, 1.2, 0.5), 18)
+			effects.play(&"boom", loud * 0.6)
 		&"boom":
 			effects.flash(at, Color("ffb066"), 10.0, 2.6, 0.5)
 			effects.ring(at, Color(2.4, 1.6, 0.8), 3.0 * Maze.PIXELS, 0.35)
@@ -344,7 +430,8 @@ func _show(e: Dictionary) -> void:
 			effects.play(&"boom", loud)
 		&"shard":
 			effects.ring(at, ItemsView.SHARD_COLORS[e.stat] * 1.4, 55.0, 0.35)
-			if e.body == game.me:
+			if e.body == game.me: # 何が上がったかを、文字でも出す
+				effects.words(at + Vector2(0, -66), "%sアップ" % game.shard_names()[e.stat], ItemsView.SHARD_COLORS[e.stat] * 1.4, 20)
 				effects.icon(at + Vector2(0, -34), _stat_icon(e.stat))
 				effects.dust(at, ItemsView.SHARD_COLORS[e.stat] * 1.4, 18, 120.0)
 				effects.play(&"shard")
@@ -378,9 +465,24 @@ func _show(e: Dictionary) -> void:
 
 
 func _show_use(e: Dictionary, loud: float) -> void:
-	var sounds := { &"hammer": &"swing", &"fire": &"fire", &"ice": &"ice", &"orb": &"fire", &"bow": &"bow", &"bomb": &"throw", &"trap": &"throw", &"poison": &"throw", &"boomerang": &"throw", &"spear": &"throw", &"iai": &"guard", &"gravity": &"ice", &"counter": &"guard", &"hook": &"hook", &"dash": &"dash", &"shield": &"guard", &"wind": &"dash", &"seek": &"unseal" }
+	var sounds := { &"hammer": &"swing", &"fire": &"fire", &"ice": &"ice", &"orb": &"fire", &"bow": &"bow", &"bomb": &"throw", &"trap": &"throw", &"poison": &"throw", &"boomerang": &"throw", &"spear": &"throw", &"iai": &"guard", &"gravity": &"ice", &"counter": &"guard", &"hook": &"hook", &"dash": &"dash", &"shield": &"guard", &"wind": &"dash", &"wall": &"thud", &"decoy": &"set" }
 	if sounds.has(e.skill):
 		effects.play(sounds[e.skill], loud * (1.0 if e.body == game.me else 0.6))
+
+
+## スペシャル。使った人の顔と技の絵を、全員の画面に出す
+func _announce_special(e: Dictionary, at: Vector2) -> void:
+	var color: Color = ItemsView.SPECIAL_COLORS[e.look]
+	hud.praise([_face_icon(e.body), _special_icon(e.look)], color)
+	effects.play(&"grow")
+	effects.play(&"boss", 0.6)
+	effects.shake(9.0)
+	if _in_hall or maze_view.is_lit(game.world.cell_at(e.x, e.y)):
+		effects.flash(at, color, 14.0, 3.0, 0.8)
+		for i in 3:
+			effects.ring(at, color * 1.8, 90.0 + i * 70.0, 0.4 + i * 0.15)
+	if e.body == game.me:
+		effects.slow(0.4, 0.3)
 
 
 func _refresh_gate(gate: Dictionary) -> void:
@@ -443,6 +545,25 @@ func _gift_icon(kind: StringName) -> Callable:
 
 func _stat_icon(stat: String) -> Callable:
 	return func(on: CanvasItem, at: Vector2, wide: float) -> void: StatIcon.draw(on, stat, at, wide, ItemsView.SHARD_COLORS[stat])
+
+
+func _perk_icon(perk: StringName) -> Callable:
+	return func(on: CanvasItem, at: Vector2, wide: float) -> void: PerkIcon.draw(on, perk, at, wide)
+
+
+func _special_icon(look: int) -> Callable:
+	return func(on: CanvasItem, at: Vector2, wide: float) -> void: PerkIcon.draw_special(on, look, at, wide, ItemsView.SPECIAL_COLORS[look])
+
+
+func _star_icon(on: CanvasItem, at: Vector2, wide: float) -> void:
+	PerkIcon.draw_special(on, game.me.look, at, wide, ItemsView.SPECIAL_COLORS[game.me.look])
+
+
+## 宝箱の中身の絵。武器は、自分の武器種の形で見える
+func _chest_icon(c: Dictionary) -> Callable:
+	return func(on: CanvasItem, at: Vector2, wide: float) -> void:
+		var icon := game.icon_of(game.me, c.skill)
+		SkillIcon.draw(on, icon[0], at, wide * icon[1], game.color_of(c.skill).lightened(0.25))
 
 
 func _coin_icon(on: CanvasItem, at: Vector2, wide: float) -> void:

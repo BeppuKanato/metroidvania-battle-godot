@@ -1,7 +1,7 @@
 class_name EventMark
 extends Control
 ## イベントの案内。画面の外なら矢印で方向を示し、矢印は近いほど大きくなる。
-## モードBは絵と残り秒数だけ。モードAは種類が多く、ルールを読まないと動けないので文で書く。
+## ルールを読まないと動けないので、予告は文でも書く。
 
 const EDGE := 70.0
 const TOP := 120.0      ## 時計やイベントの文字を避ける
@@ -23,19 +23,17 @@ func _draw() -> void:
 		for t in (game as Hunt).treasures: # 現れた宝と、床に落ちた宝。取られるまで指し続ける
 			if t.at == Hunt.At.FLOOR and t.open:
 				_point_to(Vector2(t.x, t.y), TreasureIcon.GOLD, TreasureIcon.draw)
-		var sought := (game as Hunt).sought(game.me)
-		if not sought.is_empty() and not sought.open:
-			_point_to(Vector2(sought.x, sought.y), Color("7fe08a"), TreasureIcon.draw)
 	var h := game.happening
 	if h.is_empty():
 		return
 	var info := Happening.look(game, h.kind)
 	var color: Color = info.color
 	if game is Hunt:
-		var icon := _draw_crown if h.kind == &"king" else TreasureIcon.draw
-		_point_to(Vector2(h.x, h.y), color, icon)
+		var icon := _icon_for(h)
+		if h.kind != &"bounty" or h.who != game.me:
+			_point_to(Vector2(h.x, h.y), color, icon)
 		if h.soon:
-			_draw_soon(ceili(h.left / 60.0), color, icon)
+			_draw_soon(ceili(h.left / 60.0), color, icon, info.soon)
 		return
 	var text: String = info.name
 	if h.soon:
@@ -57,13 +55,30 @@ func _draw() -> void:
 		_point_to(Vector2(h.x, h.y), color)
 
 
-## これから現れるものの絵と、残りの秒数
-func _draw_soon(seconds: int, color: Color, icon: Callable) -> void:
-	var box := Rect2(size.x / 2.0 - 46, 90, 92, 40)
+## イベントごとの絵。狙われる人と、光を取れる人は、その人の顔で見せる
+func _icon_for(h: Dictionary) -> Callable:
+	match h.kind:
+		&"king": return _draw_crown
+		&"bounty", &"underdog":
+			var id: int = h.who.id if h.who else 0
+			return func(on: CanvasItem, at: Vector2, wide: float) -> void: PeopleBar.draw_face(on, at, wide, id)
+		&"gift": return func(on: CanvasItem, at: Vector2, wide: float) -> void: GiftIcon.draw(on, &"giant", at, wide)
+		&"refill": return func(on: CanvasItem, at: Vector2, wide: float) -> void:
+			on.draw_rect(Rect2(at + Vector2(-0.5, -0.15) * wide, Vector2(1.0, 0.55) * wide), Color("b87b3c"))
+			on.draw_rect(Rect2(at + Vector2(-0.5, -0.45) * wide, Vector2(1.0, 0.25) * wide), Color("d9a441"))
+	return TreasureIcon.draw
+
+
+## これから起きることの絵、残りの秒数、何が起きるか。イベントは、知らないと動けないので文でも書く
+func _draw_soon(seconds: int, color: Color, icon: Callable, text: String) -> void:
+	var font := ThemeDB.fallback_font
+	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	var box := Rect2(size.x / 2.0 - 54 - wide / 2.0, 90, 108 + wide, 40)
 	draw_rect(box, Color(0.03, 0.07, 0.08, 0.8))
 	draw_rect(box, Color(color, 0.75 + 0.25 * sin(game.frame * 0.12)), false, 2.0)
 	icon.call(self, box.position + Vector2(24, 20), 26.0)
 	draw_string(ThemeDB.fallback_font, box.position + Vector2(42, 28), str(seconds), HORIZONTAL_ALIGNMENT_CENTER, 46, 24, Color.WHITE)
+	draw_string(font, box.position + Vector2(94, 26), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, color.lightened(0.3))
 
 
 ## 番人の王の印。王冠

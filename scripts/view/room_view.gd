@@ -87,8 +87,6 @@ func _draw_wall(x: int, y: int, color: Color) -> void:
 func _draw_front(x: int, y: int) -> void:
 	var size := Maze.PIXELS
 	var at := Vector2(x, y) * size
-	if maze.glass.has(y * maze.width + x): # ガラスは WindowView が描く
-		return
 	var owner_room := maze.room_at(x, y)
 	if owner_room != index and owner_room != -1:
 		return

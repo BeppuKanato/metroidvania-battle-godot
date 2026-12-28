@@ -75,9 +75,16 @@ static func draw(on: CanvasItem, skill: StringName, at: Vector2, size: float, co
 				var y := -0.55 + i * 0.5
 				line.call(Vector2(-0.85, y), Vector2(0.3 + i * 0.12, y))
 				on.draw_arc(at + Vector2(0.3 + i * 0.12, y - 0.22) * s, s * 0.22, -PI * 0.9, PI / 2.0, 8, color, thick)
-		&"seek":
-			on.draw_arc(at + Vector2(-0.15, -0.15) * s, s * 0.6, 0, TAU, 20, color, thick * 1.2)
-			line.call(Vector2(0.3, 0.3), Vector2(0.85, 0.85), 1.8)
+		&"wall":
+			for row in 3:
+				var y := -0.75 + row * 0.52
+				var gap := 0.0 if row % 2 else 0.35
+				on.draw_rect(Rect2(at + Vector2(-0.8, y) * s, Vector2(0.75 + gap, 0.42) * s), color)
+				on.draw_rect(Rect2(at + Vector2(0.05 + gap, y) * s, Vector2(0.75 - gap, 0.42) * s), color)
+		&"decoy":
+			TreasureIcon.draw(on, at + Vector2(-0.12, 0.1) * s, size * 0.85, color)
+			line.call(Vector2(0.65, -0.95), Vector2(0.65, -0.35), 1.4)
+			on.draw_circle(at + Vector2(0.65, -0.08) * s, s * 0.11, color)
 		&"arm_std", &"arm_heavy", &"arm_light", &"arm_long": # 性能違いを、刃の太さと長さで見せる
 			var long: float = { &"arm_std": 0.7, &"arm_heavy": 0.75, &"arm_light": 0.35, &"arm_long": 0.95 }[skill]
 			var wide: float = { &"arm_std": 1.7, &"arm_heavy": 3.4, &"arm_light": 1.5, &"arm_long": 1.3 }[skill]

@@ -3,7 +3,7 @@ extends Control
 ## 画面の左上の、みんなの様子。文字の代わりに、色の顔と、宝の数だけ並んだ杯で見せる。
 ## モードAでは、ラウンドの丸と得点の数字を出す。
 
-const ROW := 34.0
+const ROW := 37.0
 
 var game: Match
 
@@ -38,8 +38,10 @@ func _draw() -> void:
 		if game is Hunt:
 			for i in b.treasures:
 				TreasureIcon.draw(self, Vector2(x + 9 + i * 20, y), 20.0, Color(TreasureIcon.GOLD, 1.0 if alive else 0.45))
-			if b.treasures >= Hunt.SHOWN_FROM and game.phase == Match.Phase.EXPLORE:
+			if (Hunter._is_marked(game, b) or b.treasures >= Hunt.SHOWN_FROM) and game.phase == Match.Phase.EXPLORE:
 				_draw_eye(Vector2(x + 18 + b.treasures * 20, y))
+			for i in b.perks.size(): # パッシブは、体のまわりの光と同じ色
+				draw_circle(Vector2(20 + i * 8, y + 16), 2.6, Perks.TABLE[b.perks[i]].color)
 		else:
 			draw_string_outline(font, Vector2(x, y + 6), str(b.points), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(0, 0, 0, 0.8))
 			draw_string(font, Vector2(x, y + 6), str(b.points), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 1.0 if alive else 0.45))

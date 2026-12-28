@@ -5,7 +5,6 @@ extends Node2D
 var maze: Maze
 var room_views: Array[RoomView] = []
 var passage_views: Array[PassageView] = []
-var window_views: Array[WindowView] = []  ## ガラスの壁（モードB）
 
 
 func setup(source: Maze) -> void:
@@ -26,21 +25,12 @@ func is_seen(room: int) -> bool:
 	return room >= 0 and room_views[room].seen
 
 
-## ガラスの壁を並べる（モードB）
-func add_windows(windows: Array[Dictionary]) -> void:
-	for w in windows:
-		var view := WindowView.new()
-		view.setup(maze, w)
-		add_child(view)
-		window_views.append(view)
-
-
-## そのマスが見えているか（見た部屋か、見た部屋につながる通路、ガラスの向こう）
+## そのマスが見えているか（見た部屋か、見た部屋につながる通路）
 func is_lit(cell: int) -> bool:
 	if cell < 0 or cell >= maze.room.size():
 		return false
 	if maze.room[cell] >= 0:
-		return is_seen(maze.room[cell]) or window_views.any(func(v: WindowView) -> bool: return v.shows(cell))
+		return is_seen(maze.room[cell])
 	return passage_views.any(func(v: PassageView) -> bool: return v.shows(cell))
 
 

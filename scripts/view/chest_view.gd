@@ -3,7 +3,7 @@ extends Node2D
 ## 宝箱の見た目。中身のやり取りは match.gd がする。
 
 var chest: Dictionary
-var plain := false    ## 宝の部屋でなく、ふつうの部屋の宝箱（モードB）
+var content := Callable()  ## 開ける前から見える中身の絵（モードB）。(描く先, 位置, 大きさ) で描く
 var shining := false  ## 自分が見つけた
 
 var _light: PointLight2D
@@ -47,6 +47,9 @@ func _set_lid(value: float) -> void:
 
 
 func _draw() -> void:
+	if content.is_valid() and _lid <= 0.0:
+		draw_circle(Vector2(0, -56), 17.0, Color(0.04, 0.07, 0.09, 0.85))
+		content.call(self, Vector2(0, -56), 22.0)
 	draw_rect(Rect2(-20, -20, 40, 20), Color("8a5a2b"))
 	for x: float in [-20.0, -2.0, 16.0]:
 		draw_rect(Rect2(x, -20, 4, 20), Color("d9a441"))

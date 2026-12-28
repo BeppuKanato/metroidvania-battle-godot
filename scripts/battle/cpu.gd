@@ -38,6 +38,10 @@ static func think(game: Match, b: Fighter) -> Mover.Keys:
 		a.move = []
 		a.path.clear()
 		return k
+	if game is Hunt:
+		Hunter.pick(game, b)
+		if not b.flight.is_empty() or Hunter.use_special(game, b):
+			return k
 	b.run = b.run_now()
 	b.leap = b.leap_now(b.spring)
 	if game.phase == Match.Phase.BRAWL:
@@ -74,6 +78,8 @@ static func _look_for_foe(game: Match, b: Fighter) -> Fighter:
 		var reach := 10.0
 		if o.is_big(): # 中ボスには、勝てそうなときだけ挑む
 			reach = 11.0 if _dares(b, o.boss.king) else 0.0
+		elif game is Hunt and o.is_player() and not Hunter.cares(game, b, o):
+			continue
 		elif not o.is_player() and is_same(o, b.mind.thing):
 			reach = 8.0
 		elif o.kind == Fighter.Kind.MOB:
@@ -94,6 +100,8 @@ static func _is_wanted(game: Match, o: Fighter) -> bool:
 
 ## 中ボスに挑めるくらい育っているか
 static func _dares(b: Fighter, king := false) -> bool:
+	if b.gear:
+		return Hunter._power(b) >= (4.0 if king else 2.0) and b.hp > b.max_hp * (0.3 if b.mind.foe and b.mind.foe.is_big() else 0.7)
 	return b.strength() >= (11 if king else 5) and b.hp > (30.0 if b.mind.foe and b.mind.foe.is_big() else b.max_hp * 0.7)
 
 
@@ -385,7 +393,7 @@ static func fight(game: Match, b: Fighter, t: Fighter, k: Mover.Keys) -> void:
 		if random.randf() < [0.2, 0.55][game.cpu_level]:
 			for guard: StringName in [&"counter", &"shield"]:
 				if b.has(guard) and b.ready_to(guard):
-					k.skill = Hunt.MAGIC_SLOT if b.gear else guard
+					k.skill = Skills.SLOTS[b.hands.find(guard)]
 					return
 			if b.ready_to(&"dash") and random.randf() < 0.5:
 				b.face = -b.face

@@ -28,7 +28,13 @@ func open_result(game: Match) -> void:
 		for text: String in texts:
 			_cell(table, text, color)
 	if hunt:
-		add_text("自分のビルド: %s・%s・%s　かけら%d個　倒した人数%d" % [Arms.LOOKS[game.me.look].name, hunt.label(game.me, game.me.hands[0], game.me.star(game.me.hands[0])), hunt.label(game.me, game.me.hands[1], game.me.star(game.me.hands[1])) if game.me.hands[1] else "魔法なし", game.me.shards.values().reduce(func(p: int, q: int) -> int: return p + q), game.me.kills], 16, DIM)
+		var me := game.me
+		var parts := PackedStringArray([Arms.LOOKS[me.look].name, hunt.label(me, me.hands[0], me.star(me.hands[0]))])
+		for skill in me.skills().slice(1):
+			parts.append(hunt.label(me, skill, me.star(skill)))
+		for perk in me.perks:
+			parts.append(Perks.TABLE[perk].name)
+		add_text("自分のビルド: %s" % "・".join(parts), 16, DIM)
 	var first := add_button("もう一度（新しい迷宮で）", _choose.bind(again), true)
 	add_button("設定に戻る", _choose.bind(quit))
 	open(first)

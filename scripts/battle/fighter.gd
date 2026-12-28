@@ -66,8 +66,8 @@ var giant := 0           ## 巨大化の残りコマ
 # モードB（お宝集め）だけで使うもの
 var gear: Arms.Gear      ## 持っている武器。モードAでは空
 var look := -1           ## 選んだキャラ。-1なら番号順の見た目
-var spring := 1.0        ## キャラ、武器、かけらで決まる、跳ぶ勢い
-var quick := 1.0         ## 技を出す速さ（かけら）
+var spring := 1.0        ## キャラで決まる、跳ぶ勢い
+var quick := 1.0         ## 技を出す速さ
 var treasures := 0
 var kept := 0            ## 一度に持った宝の、一番多い数
 var guarded := 0         ## 復活してから、宝を落とさない残りコマ
@@ -78,7 +78,32 @@ var shield := 0.0        ## 盾が受け止める残り
 var shield_left := 0
 var wind := 0            ## 風で速く、高く跳べる残りコマ
 var slow := 0            ## 氷で動きが鈍い残りコマ
-var focus := 0           ## 探知の残りコマ
+var perks: Array[StringName] = []   ## 持っているパッシブ
+var offers: Array[StringName] = []  ## 自分だけの3択。買うまで変わらない
+var deck: Array[StringName] = []
+var want := -1           ## 予約している番号。3なら引き直し
+var want_age := 0
+var free_picks := 0      ## 中ボスのごほうびで、タダでもらえる数
+var arrows := 0          ## 残りの矢
+var reload := 0          ## 撃ち切って、矢が戻るまで
+var lull := 0            ## 最後に撃ってからのコマ
+var since_attack := 0    ## 最後に武器を使ってからのコマ
+var sneaking := false    ## 今の一振りが不意打ちか
+var steady := 0          ## 外しても隙ができない残りコマ
+var riposte := 0
+var dashed := 0          ## ステップの直後として数える残りコマ
+var tail := 0            ## 追い風で速い残りコマ
+var caught := 0          ## 引力につかまっている
+var embers := 0.0        ## 火種の数
+var gauge := 0.0         ## スペシャル。1でたまる
+var aims: Array[Dictionary] = []    ## 地図で選んでいる行き先
+var aim_at := 0
+var aim_left := 0
+var flight := {}         ## ルカの突進の途中
+var armor := 0           ## ガルドの光の鎧の残りコマ
+var quake_wait := 0
+var dark := 0            ## ネロが明かりを消している残りコマ
+var robbed: Array[Fighter] = []
 var act_rest := 0.0      ## 技を何コマ分進めるかの、端数
 var act_hold := 0        ## 直前のコマの動き方（Battle.Hold）
 
@@ -110,7 +135,7 @@ func is_near(at: Vector2, reach: float) -> bool:
 
 ## 与えるダメージの倍率（店と、かけら）
 func attack_rate() -> float:
-	return (1.0 + 0.1 * levels.attack + 0.05 * shards.attack) * (1.3 if giant > 0 else 1.0) * (1.25 if focus > 0 else 1.0)
+	return (1.0 + 0.1 * levels.attack + 0.05 * shards.attack) * (1.3 if giant > 0 else 1.0)
 
 
 ## 出している技を、1コマで何コマ分進めるか
@@ -122,7 +147,7 @@ func pace() -> float:
 
 ## 効果も入れた、今の走る速さと跳ぶ勢い（モードB）
 func run_now() -> float:
-	return fast * (0.55 if slow > 0 else 1.0) * (1.3 if wind > 0 else 1.0)
+	return fast * (0.55 if slow > 0 else 1.0) * (1.3 if wind > 0 else 1.0) * (1.25 if tail > 0 else 1.0) * (1.3 if dark > 0 else 1.0)
 
 
 func leap_now(base: float) -> float:
@@ -156,6 +181,10 @@ func strength() -> int:
 	return sum
 
 
+func has_perk(perk: StringName) -> bool:
+	return perks.has(perk)
+
+
 func skills() -> Array[StringName]:
 	return hands.filter(func(h: StringName) -> bool: return h != &"")
 
@@ -180,12 +209,16 @@ func add_star(skill: StringName, count: int) -> void:
 func power(skill: StringName) -> float:
 	if gear and skill == gear.act:
 		return gear.power
+	if gear and Skills.HUNT.has(skill):
+		return Skills.HUNT[skill].power * (1.0 + 0.2 * star(skill))
 	return 1.0 + 0.3 * star(skill)
 
 
 func wait_of(skill: StringName) -> float:
 	if gear and skill == gear.act:
 		return gear.wait / (gear.quick * quick)
+	if gear and Skills.HUNT.has(skill):
+		return Skills.HUNT[skill].wait * (1.0 - 0.1 * star(skill))
 	return Skills.TABLE[skill].wait * (1.0 - 0.12 * star(skill)) / quick
 
 
@@ -227,7 +260,22 @@ func reset(at: Vector2) -> void:
 	shield_left = 0
 	wind = 0
 	slow = 0
-	focus = 0
+	arrows = gear.risk if gear else 0
+	reload = 0
+	lull = 0
+	since_attack = 0
+	sneaking = false
+	steady = 0
+	riposte = 0
+	dashed = 0
+	tail = 0
+	caught = 0
+	embers = 0.0
+	aims.clear()
+	flight = {}
+	armor = 0
+	dark = 0
+	robbed.clear()
 	act_rest = 0.0
 	dead = 0
 	on_orb = {}

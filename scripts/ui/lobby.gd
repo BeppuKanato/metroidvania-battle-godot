@@ -7,12 +7,12 @@ signal started(options: Dictionary)
 const SAVE := "user://lobby.cfg"
 const ABOUT := {
 	"A": "迷宮でスキルと通貨を集め、時間が来たら全員で乱闘。店で強化して次のラウンドへ。合計得点で優勝が決まる。\n倒すと相手の技と通貨を半分奪える。近接はひびの壁、魔法は封印、投擲は的で道が開き、奥に宝箱がある。",
-	"B": "迷宮に隠された宝を探しながら、武器・魔法・かけらで育つ。最後に1回だけ決戦。宝の数＋決戦の順位で優勝が決まる。\n宝は早い者勝ち。持っている人を倒すと、1つ床に落ちる。ガラスの向こうの宝は、別の部屋から回り込む。",
+	"B": "迷宮で武器・スキル・パッシブを集めてビルドを作りながら、宝を奪い合う。最後に1回だけ決戦。宝の数＋決戦の順位で優勝が決まる。\n宝は早い者勝ち。倒すと1つ落とす。パッシブは3択から予約し、コインを持って自販機に触れると買える。",
 }
 ## [キー, 見出し, 選択肢, どのモードで出すか]
 const ROWS := [
 	["mode", "モード", [["A", "A 3ラウンド対戦"], ["B", "B お宝集め"]], "AB"],
-	["look", "キャラ", [[0, "旅人"], [1, "魔法使い"], [2, "騎士"]], "B"],
+	["look", "キャラ", [[0, "ルカ"], [1, "ノエル"], [2, "ガルド"], [3, "ネロ"]], "B"],
 	["arm", "武器", [["sword", "剣"], ["mallet", "槌"], ["bow", "弓"]], "B"],
 	["people", "人数（自分とCPU）", [[2, "2人"], [3, "3人"], [4, "4人"]], "AB"],
 	["rounds", "ラウンド数", [[1, "1回"], [3, "3回"]], "A"],
@@ -80,7 +80,7 @@ func _refresh() -> void:
 	_build.visible = options.mode == "B"
 	var look: Dictionary = Arms.LOOKS[options.look]
 	var arm: Dictionary = Arms.TYPES[StringName(options.arm)]
-	_build.text = "%s: %s（体力%d　速さ%d%%　跳躍%d%%）\n%s: %s" % [look.name, look.text, look.hp, roundi(look.speed * 100), roundi(look.leap * 100), arm.name, arm.text]
+	_build.text = "%s（%s）　体力%d　速さ%d%%　跳躍%d%%\nスペシャル「%s」: %s\n%s: %s" % [look.name, look.job, look.hp, roundi(look.speed * 100), roundi(look.leap * 100), look.special, look.text, arm.name, arm.text]
 	_write_keys()
 
 
@@ -97,8 +97,8 @@ func _write_keys() -> void:
 	_was_pad = Buttons.using_pad
 	var b := func(action: StringName) -> String: return Buttons.label(action)
 	if options.mode == "B":
-		_keys.text = "武器 %s　魔法 %s　ジャンプ %s（空中でもう1回）　鎖 %s　ステップ %s　地図 %s　中断 %s" % [
-			b.call(&"melee"), b.call(&"magic1"), b.call(&"jump"), b.call(&"hook"), b.call(&"dash"), b.call(&"map"), b.call(&"pause")]
+		_keys.text = "武器 %s　スキル %s・%s　パッシブの予約 %s　スペシャル %s\nジャンプ %s（空中でもう1回）　鎖 %s　ステップ %s　地図 %s　中断 %s　特別なアイテム %s" % [
+			b.call(&"melee"), b.call(&"magic1"), b.call(&"magic2"), b.call(&"throw1"), b.call(&"throw2"), b.call(&"jump"), b.call(&"hook"), b.call(&"dash"), b.call(&"map"), b.call(&"pause"), b.call(&"gift")]
 		return
 	_keys.text = "近接 %s　魔法 %s・%s　投擲 %s・%s　ジャンプ %s　鎖 %s　ステップ %s　地図 %s　中断 %s　特別なアイテム %s" % [
 		b.call(&"melee"), b.call(&"magic1"), b.call(&"magic2"), b.call(&"throw1"), b.call(&"throw2"), b.call(&"jump"), b.call(&"hook"), b.call(&"dash"), b.call(&"map"), b.call(&"pause"), b.call(&"gift")]

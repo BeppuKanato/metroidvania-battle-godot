@@ -6,7 +6,6 @@ var perk := &""
 var price := 0
 var fits := 0      ## 今のビルドと噛み合う数
 var helps := false ## 次の試合で役に立つか
-var icon_only: Label
 
 
 func setup(what: StringName, cost: int, can: bool, count: int, good: bool) -> void:
@@ -28,14 +27,15 @@ func setup(what: StringName, cost: int, can: bool, count: int, good: bool) -> vo
 func _add_label(text_now: String, font_size: int, color: Color, where: Rect2, side: HorizontalAlignment) -> void:
 	var label := Label.new()
 	label.text = text_now
-	label.position = where.position
-	label.size = where.size
 	label.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	label.horizontal_alignment = side
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	add_child(label)
+	label.custom_minimum_size.x = where.size.x # 幅を決めてからでないと、折り返さずにはみ出す
+	label.position = where.position
+	label.size = where.size
 
 
 func _draw() -> void:

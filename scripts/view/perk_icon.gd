@@ -10,9 +10,12 @@ static func draw(on: CanvasItem, perk: StringName, at: Vector2, size: float, fad
 	var thick := maxf(1.5, size * 0.1)
 	var line := func(a: Vector2, b: Vector2, w := 1.0) -> void: on.draw_line(at + a * s, at + b * s, color, thick * w)
 	match perk:
-		&"chase": # 照準と刃
-			on.draw_arc(at, s * 0.8, 0, TAU, 20, color, thick)
-			line.call(Vector2(-0.45, 0.45), Vector2(0.5, -0.5), 1.8)
+		&"chase": # 狙いをつけた的
+			on.draw_arc(at, s * 0.55, 0, TAU, 20, color, thick)
+			on.draw_circle(at, s * 0.2, color)
+			for i in 4:
+				var way := Vector2.from_angle(TAU * i / 4.0)
+				line.call(way * 0.55, way * 0.98, 1.2)
 		&"drive": # 前へ進む時計
 			on.draw_arc(at, s * 0.8, -PI * 0.4, PI * 1.35, 20, color, thick)
 			_tri(on, at + Vector2(0.28, -0.78) * s, s * 0.34, 0.2, color)
@@ -63,7 +66,7 @@ static func draw(on: CanvasItem, perk: StringName, at: Vector2, size: float, fad
 			TreasureIcon.draw(on, at, size * 0.6, Color(TreasureIcon.GOLD, fade))
 
 
-## 予約の列の最後にある「引き直し」
+## 引き直しの、回る矢印
 static func draw_reroll(on: CanvasItem, at: Vector2, size: float, color: Color) -> void:
 	var s := size / 2.0
 	for turn: float in [0.0, PI]:

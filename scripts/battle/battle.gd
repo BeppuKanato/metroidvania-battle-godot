@@ -193,7 +193,7 @@ func wound(b: Fighter, damage: float, push: float, from: Fighter) -> void:
 		b.on_ground = false
 	if from and from.is_big(): # 中ボスの攻撃で、続けて何度も当たって動けなくならないように
 		b.invincible = maxi(b.invincible, 32)
-	tell(&"hurt", b.x, b.y, { damage = roundi(damage), body = b, heavy = heavy, dir = signf(push) })
+	tell(&"hurt", b.x, b.y, { damage = roundi(damage), body = b, heavy = heavy, dir = signf(push), from = from })
 	var mine := b == me or from == me
 	feel(b.x, b.y, 0 if not mine else HITSTOP_HEAVY if heavy else HITSTOP_LIGHT, 8.0 if heavy else 2.5)
 	if alive and b.hp <= 0.0:

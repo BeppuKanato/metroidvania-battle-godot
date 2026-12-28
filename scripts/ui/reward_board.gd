@@ -28,8 +28,8 @@ func _process(delta: float) -> void:
 	if shown < report.lines.size() and _wait <= 0.0:
 		var line: Dictionary = report.lines[shown]
 		shown += 1
-		_wait = 0.8 if line.has("deed") else STEP
-		sounded.emit(&"shard" if line.has("deed") else &"coin")
+		_wait = 2.2 if line.has("deed") else STEP
+		sounded.emit(&"deed" if line.has("deed") else &"coin")
 	var goal := 0
 	for i in shown:
 		goal += report.lines[i].gems

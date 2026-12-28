@@ -109,7 +109,7 @@ func _press(item: StringName) -> void:
 		locker.wear(item) # 買ったら、そのまま着る
 		sounded.emit(&"buy")
 	else:
-		sounded.emit(&"unlock")
+		sounded.emit(&"no")
 		return
 	dressed.emit()
 	_build(item)

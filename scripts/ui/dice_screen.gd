@@ -124,7 +124,7 @@ func _leave() -> void:
 	_step = Step.PRIZE
 	_mood = &"shock"
 	_line = "ま、待て。寒い。それは返せ"
-	sounded.emit(&"gift")
+	sounded.emit(&"win_round" if _got.items.size() + _bare >= 5 else &"flag")
 	_build()
 
 
@@ -159,6 +159,7 @@ func _show_result() -> void:
 		_mood = &"laugh"
 		_line = "はっはっは！ 全部返してもらうぞ" if _bare > 0 else "はっはっは！ 出直してこい"
 		_bare = 0
+		sounded.emit(&"flag_lost")
 		sounded.emit(&"laugh")
 
 

@@ -2,7 +2,18 @@ class_name Effects
 extends Node2D
 ## 揺れ、破片、光、文字、音。何が起きたかは知らず、頼まれたものを出すだけ。
 
+## 続けてコインを拾うと上がっていく音の高さ（半音の数）。曲と同じ音階
+const COIN_STEPS := [0, 3, 5, 7, 10, 12, 15, 17]
+const COIN_GAP := 1300  ## これより間が空くと、最初の高さに戻る（ミリ秒）
+## 大きな手柄の音。鳴る間は曲を下げる（秒）
+const GRAND := { &"treasure1": 1.0, &"treasure2": 1.2, &"treasure3": 1.8, &"deed": 2.6, &"win": 3.8, &"win_round": 1.8, &"boss_down": 1.8, &"special": 1.2, &"fallen": 1.2 }
+const VARIED: Array[StringName] = [&"foot", &"hit", &"slash", &"sword", &"arrow", &"land", &"heavy"]  ## 毎回少し高さを変える音
+
 var shaking := 0.0
+var music: Music
+var last_played := &""   ## 検査用
+var _coins := 0
+var _coin_time := -10000
 
 var _players := {}
 
@@ -15,6 +26,7 @@ func _ready() -> void:
 		player.stream = load("res://sounds/" + file.trim_suffix(".import"))
 		player.volume_db = -8.0
 		player.max_polyphony = 4
+		player.bus = &"Sound"
 		add_child(player)
 		_players[StringName(file.get_basename().get_basename())] = player
 
@@ -24,8 +36,23 @@ func play(sound: StringName, loud := 1.0) -> void:
 	if _players.has(sound) and loud > 0.02:
 		var player: AudioStreamPlayer = _players[sound]
 		player.volume_db = -8.0 + linear_to_db(loud)
-		player.pitch_scale = randf_range(0.96, 1.04)
+		player.pitch_scale = _pitch(sound)
 		player.play()
+		last_played = sound
+		if music and GRAND.has(sound) and loud > 0.5:
+			music.duck(GRAND[sound])
+
+
+## 曲に合わせた音は、高さを変えない。打つ音だけ、毎回少し変えて単調さをなくす
+func _pitch(sound: StringName) -> float:
+	if sound in VARIED:
+		return randf_range(0.94, 1.06)
+	if sound != &"coin":
+		return 1.0
+	var now := Time.get_ticks_msec()
+	_coins = _coins + 1 if now - _coin_time < COIN_GAP else 0
+	_coin_time = now
+	return pow(2.0, COIN_STEPS[mini(_coins, COIN_STEPS.size() - 1)] / 12.0)
 
 
 ## 決定的な瞬間だけ、全体をゆっくりにする

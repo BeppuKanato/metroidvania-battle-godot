@@ -6,7 +6,15 @@ extends PanelContainer
 const GOLD := Color("f7cf6a")
 const DIM := Color("9fb5b1")
 
+static var speaker := Callable()  ## 操作の音を鳴らす先（main.gd が入れる）
+static var opened_at := 0         ## 最後に画面を開いた時刻。開いた瞬間の選択では、音を鳴らさない
+
 var body: VBoxContainer
+
+
+static func say(sound: StringName) -> void:
+	if speaker.is_valid():
+		speaker.call(sound)
 
 
 func _init() -> void:
@@ -43,6 +51,7 @@ func add_text(text: String, font_size := 17, color := Color.WHITE) -> Label:
 func add_button(text: String, pressed: Callable, main := false) -> Button:
 	var button := Button.new()
 	button.text = text
+	button.pressed.connect(say.bind(&"ok"))
 	button.pressed.connect(pressed)
 	button.custom_minimum_size.y = 46
 	if main:
@@ -54,6 +63,7 @@ func add_button(text: String, pressed: Callable, main := false) -> Button:
 ## 開いて、最初の部品を選んだ状態にする
 func open(first: Control) -> void:
 	show()
+	opened_at = Time.get_ticks_msec()
 	_choose_first.call_deferred(first)
 
 

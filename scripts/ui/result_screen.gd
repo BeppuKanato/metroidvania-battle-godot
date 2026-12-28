@@ -55,6 +55,8 @@ func open_result(game: Match, report := {}) -> void:
 		add_text("自分のビルド: %s" % "・".join(parts), 16, DIM)
 	var first := add_button("街へ戻る", _choose.bind(quit), true)
 	add_button("すぐにもう1試合（新しい迷宮で）", _choose.bind(again))
+	if place == 0:
+		sounded.emit(&"win")
 	open(first)
 
 

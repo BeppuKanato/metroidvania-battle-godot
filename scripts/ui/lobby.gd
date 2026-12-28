@@ -81,6 +81,7 @@ func _add_row(key: String, title: String, choices: Array) -> void:
 		button.button_pressed = options[key] == choice[0]
 		button.pressed.connect(func() -> void:
 			options[key] = choice[0]
+			say(&"ok")
 			_refresh())
 		line.add_child(button)
 
@@ -106,6 +107,7 @@ func _on_left() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and Buttons.is_back(event):
 		get_viewport().set_input_as_handled()
+		say(&"back")
 		_on_left()
 
 

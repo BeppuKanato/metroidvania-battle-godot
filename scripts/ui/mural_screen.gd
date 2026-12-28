@@ -95,7 +95,8 @@ func _process(delta: float) -> void:
 			var i: int = _hidden.pop_front()
 			_flash[i] = 0.7
 			sounded.emit(&"piece")
-			sounded.emit(&"shard")
+			if _hidden.is_empty() and not Deeds.is_complete(locker.pieces):
+				sounded.emit(&"deed")
 			_head.text = Deeds.TABLE[i].text
 			_head.add_theme_color_override("font_color", GOLD)
 			if _hidden.is_empty():
@@ -103,7 +104,7 @@ func _process(delta: float) -> void:
 				locker.save()
 				if Deeds.is_complete(locker.pieces):
 					_tell_story()
-					sounded.emit(&"over")
+					sounded.emit(&"win")
 	_art.queue_redraw()
 
 

@@ -24,6 +24,19 @@
 
 記録は `user://town.cfg` に残る。消すと最初から。
 
+## 音
+曲は5つで、**全部同じメロディー**（夜市・探索・残り30秒・試合・賭場）。`scripts/view/music.gd` が場面ごとに切り替える。大きさは中断画面（Esc）で変えられる。
+
+効果音は、聞いただけで意味が分かるように決まりを守る。足すときも、これに合わせる。
+- 良いことは音が上がり、悪いことは下がる
+- 同じ物にはいつも同じ楽器。宝=鐘と鉄琴、時間=木の音、イベント=角笛、危険=半音でぶつかる高い弦
+- 重い武器ほど、低くて長い
+- 大きな手柄ほど、曲のメロディーが長く続く（宝1個目 → 3個目 → お題 → 優勝）
+- 自分に起きたことははっきり、ほかの人に起きたことは短く控えめに
+
+作り直すとき: `python3 tools/make_music.py music`、`python3 tools/make_effects.py sounds`（mido・numpy・fluidsynth・ffmpeg と、音色集 FluidR3 GM が要る）。
+音色は FluidR3 GM（© Frank Wen、MITライセンス）を使っている。
+
 ## 2つのモード
 門で選ぶ。どちらの方向が面白いかを、遊び比べて決めるため。
 - **A 3ラウンド対戦** … 探索→乱闘→店を3回。技15種類（下の「技」から「流れ」までの説明は、こちらのもの）
@@ -140,6 +153,7 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 - `tests/test_balance.gd` … CPU同士を何百回も乱闘させて、技ごとの勝率を出す
 - `tests/test_match.gd` … CPUだけの試合を通して、得点や通貨を数える
 - `tests/test_hunt.gd`・`tests/test_hunt_match.gd`・`tests/test_hunt_play.gd` … モードBのルール、CPUだけの試合、画面の通し
+- `tests/test_sound.gd` … 使っている音が全部あるか、場面ごとの曲、知らせの音、音量
 - `tests/test_town.gd` … 夜市。お題の判定、報酬、賭けの勝率、着替え、街を歩いて全部の場所に行けるか
 - `tests/test_play.gd` … 本物の画面で、設定から結果まで通す
 

@@ -53,14 +53,14 @@ func gate_opened(gate: Dictionary, maze: Maze) -> void:
 func found(view: ChestView) -> void:
 	var secret: bool = view.chest.secret
 	view.shine(0.9)
-	effects.play(&"secret" if secret else &"found")
+	effects.play(&"secret" if secret else &"chest_seen")
 	effects.dust(view.position + Vector2(0, -20), Color(1.2, 1.7, 2.4) if secret else Color(2.2, 1.7, 0.8), 30, 70.0)
 
 
 func chest_opened(view: ChestView, value: int) -> void:
 	view.open(true)
 	effects.shake(take_shake)
-	effects.play(&"take")
+	effects.play(&"chest")
 	effects.dust(view.position + Vector2(0, -24), CHEST_GOLD, 60, 260.0)
 	if value > 0:
 		effects.words(view.position + Vector2(0, -60), "+%d" % value, Color(2.0, 1.6, 0.7), 26)
@@ -68,14 +68,14 @@ func chest_opened(view: ChestView, value: int) -> void:
 
 ## モードBの宝が見えた。音と光だけで知らせる
 func treasure_spotted(at: Vector2) -> void:
-	effects.play(&"found")
+	effects.play(&"treasure_seen")
 	effects.dust(at, CHEST_GOLD, 30, 80.0)
 
 
 func skill_got(at: Vector2, game: Match, skill: StringName, star: int) -> void:
 	var base := game.color_of(skill)
 	var color := base * 1.5
-	effects.play(&"orb")
+	effects.play(&"equip")
 	effects.ring(at, color, 80.0, 0.5)
 	effects.dust(at, color, 26, 150.0)
 	effects.flash(at, base, 6.0, 1.6, 0.6)

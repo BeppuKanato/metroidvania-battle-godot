@@ -120,7 +120,9 @@ func tick(keys: Mover.Keys) -> void:
 		me.face = keys.dir
 	me.step(keys)
 	var sound := _view.tick()
-	if sound != &"":
+	if sound == &"foot":
+		_effects.play(sound, 0.5)
+	elif sound != &"":
 		_effects.play(sound)
 		_effects.puff(_view.position + Vector2(0, 14))
 		if sound == &"land":

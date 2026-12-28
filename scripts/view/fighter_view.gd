@@ -16,6 +16,7 @@ var _was_fall := 0.0
 var _sprite: CharacterSprite
 var _recoil := Vector2.ZERO
 var landing_speed := 0.0
+var _stride := 0.0
 
 
 ## その人が使っているキャラ。モードAでは番号順
@@ -42,7 +43,7 @@ func setup(b: Fighter, mine: bool) -> void:
 	reset_physics_interpolation()
 
 
-## 1コマ進める。戻り値は、出した音の名前（jump, land）
+## 1コマ進める。戻り値は、出した音の名前（jump, land, foot）
 func tick(frozen := false) -> StringName:
 	var goal := body.pos * Maze.PIXELS
 	var jumped := goal.distance_to(position) > Maze.PIXELS * 3.0
@@ -66,6 +67,11 @@ func tick(frozen := false) -> StringName:
 	elif body.vy < -15.0 and _was_fall >= -15.0 and not body.crawling and body.act != &"hook":
 		_squash = 0.25
 		sound = &"jump"
+	elif body.on_ground and absf(body.vx) > 4.0: # 足音
+		_stride += absf(body.vx) * Mover.STEP
+		if _stride > 2.3:
+			_stride = 0.0
+			sound = &"foot"
 	_was_ground = body.on_ground
 	_was_fall = body.vy
 	_squash = lerpf(_squash, 0.0, 0.18)

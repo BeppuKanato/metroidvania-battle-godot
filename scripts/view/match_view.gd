@@ -54,6 +54,21 @@ func tick(frozen := false) -> void:
 		_hint_near(game as Hunt)
 	camera.tick(game.me.pos * Maze.PIXELS, game.me.face, effects.shaking)
 	hud.tick()
+	if not frozen:
+		_tell_time()
+
+
+## 残り時間。時計を見なくても、木の音で分かる
+func _tell_time() -> void:
+	match game.phase:
+		Match.Phase.EXPLORE, Match.Phase.BRAWL:
+			if game.left == 1800:
+				effects.play(&"low_time")
+			elif game.left <= 300 and game.left > 0 and game.left % 60 == 0:
+				effects.play(&"tick")
+		Match.Phase.READY:
+			if game.left % 60 == 0 and game.left > 0:
+				effects.play(&"tick")
 
 
 ## まだ見つけていない宝の近くでは、金の粒と小さな音で、ありそうな方が分かる
@@ -66,7 +81,7 @@ func _hint_near(hunt: Hunt) -> void:
 		var way := Vector2(t.x, t.y) - game.me.pos
 		if way.length() < 15.0:
 			var near := 1.0 - way.length() / 15.0
-			effects.play(&"coin", 0.15 + 0.35 * near)
+			effects.play(&"treasure_near", 0.25 + 0.6 * near)
 			effects.dust((game.me.pos + way.normalized() * 2.2) * Maze.PIXELS, Color(2.2, 1.8, 0.8), 6 + int(10 * near), 40.0)
 			return
 
@@ -98,7 +113,7 @@ func _start_round() -> void:
 			maze_view.add_child(view)
 			_chests[c.room] = view
 	camera.follow(game.me.pos * Maze.PIXELS, game.world)
-	effects.play(&"gong")
+	effects.play(&"start")
 
 
 ## 旗取り競走。迷宮の中で走る
@@ -118,7 +133,6 @@ func _enter_hall() -> void:
 	maze_view.visible = false
 	hall_view.visible = true
 	camera.hold(game.hall.room_middle(0) * Maze.PIXELS + Vector2(0, 46)) # 床が技の枠より上に来る高さ
-	effects.play(&"gong")
 
 
 # ---- 人と敵 ----
@@ -141,7 +155,9 @@ func _sync_fighters(frozen := false) -> void:
 		var hidden := b.dark > 0 and b != game.me and b.distance_to(game.me) > 4.5 # 明かりを消した人は、近くでしか見えない
 		view.visible = b.hp > 0.0 and not hidden and (b.is_player() or game.phase == Match.Phase.EXPLORE) and (_in_hall and b.is_player() or not _in_hall and maze_view.is_lit(game.world.cell_at(b.x, b.y)))
 		var sound := view.tick(frozen)
-		if sound != &"" and view.visible:
+		if sound == &"foot" and view.visible: # 近づいてくる人も、足音で分かる
+			effects.play(sound, 0.5 if b == game.me else _loudness(b.pos) * 0.4)
+		elif sound != &"" and view.visible:
 			effects.play(sound, _loudness(b.pos) * (1.0 if b == game.me else 0.3))
 			if b == game.me:
 				effects.puff(view.position + Vector2(0, 14))
@@ -200,29 +216,30 @@ func _show(e: Dictionary) -> void:
 			_enter_race()
 			return
 		&"flag": # 誰が取っても、全員に伝わる
-			effects.play(&"over" if e.body == game.me else &"alarm", 1.0 if e.body == game.me else 0.6)
+			effects.play(&"flag" if e.body == game.me else &"flag_lost")
 			hud.praise([_face_icon(e.body, false), _contest_icon(&"flags", Color("7fd0ff"))], Color("7fd0ff") if e.body == game.me else Color("8a9aa0"))
 			if e.body == game.me:
 				effects.dust(at, Color(0.8, 1.6, 2.4), 60, 260.0)
 				effects.ring(at, Color(0.8, 1.6, 2.4), 130.0, 0.5)
 			return
 		&"crown":
-			effects.play(&"gift")
+			effects.play(&"flag" if e.body == game.me else &"flag_lost")
 			effects.ring(at, Color(2.2, 1.7, 0.6), 110.0, 0.45)
 			effects.dust(at, Color(2.2, 1.7, 0.6), 40, 200.0)
 			hud.praise([_face_icon(e.body, false), _contest_icon(&"crown", TreasureIcon.GOLD)], TreasureIcon.GOLD)
 			return
 		&"crown_off":
-			effects.play(&"steal")
+			effects.play(&"treasure_lost" if e.body == game.me else &"glass")
 			effects.shake(5.0)
 			effects.sparks(at, 0.0, Color(2.2, 1.7, 0.6), 24)
 			return
 		&"fight":
 			effects.shake(6.0)
-			effects.play(&"gong")
+			effects.play(&"start")
 			return
 		&"over":
-			effects.play(&"over")
+			var won: bool = not game.places.is_empty() and game.places[0] == game.me
+			effects.play(&"win_round" if won else &"round_over")
 			return
 		&"shake":
 			effects.shake(e.power)
@@ -238,7 +255,7 @@ func _show(e: Dictionary) -> void:
 			return
 		&"happening":
 			var info := Happening.look(game, e.kind)
-			effects.play(&"alarm" if e.soon else &"event")
+			effects.play(&"event" if e.soon else &"king_comes" if e.kind == &"king" else &"treasure_on" if game is Hunt else &"gift")
 			if not e.soon and maze_view.is_lit(game.world.cell_at(e.x, e.y)):
 				effects.ring(at, info.color * 1.6, 120.0, 0.6)
 				effects.flash(at, info.color, 9.0, 2.0, 0.6)
@@ -274,10 +291,10 @@ func _show(e: Dictionary) -> void:
 			if e.from == game.me:
 				hud.praise([_face_icon(e.body)] + ([TreasureIcon.draw] if e.dropped else []), Color(1.0, 0.6, 0.45))
 				effects.slow(0.35)
-				effects.play(&"steal")
+				effects.play(&"beat")
 			elif e.body == game.me and e.dropped:
 				effects.flash(at, Color("ff6a4a"), 12.0, 2.4, 0.8)
-				effects.play(&"glass")
+				effects.play(&"treasure_lost")
 			if e.dropped:
 				effects.dust(at, Color(2.4, 1.9, 0.8), 40, 200.0)
 			return
@@ -286,7 +303,7 @@ func _show(e: Dictionary) -> void:
 				hud.praise([_star_icon] if game is Hunt else [_stat_icon("attack"), _stat_icon("hp"), _stat_icon("speed")], Color(0.6, 0.9, 1.0))
 				effects.ring(at, Color(1.0, 2.0, 2.4), 150.0, 0.7)
 				effects.dust(at, Color(1.0, 2.0, 2.4), 80, 260.0)
-				effects.play(&"gift")
+				effects.play(&"revive")
 			return
 		&"special": # 誰が使っても、全員に音と光で伝わる
 			_announce_special(e, at)
@@ -298,7 +315,7 @@ func _show(e: Dictionary) -> void:
 				hud.teach(e.perk, perk.name, perk.text, perk.color)
 				effects.ring(at, perk.color * 1.6, 110.0, 0.5)
 				effects.dust(at, perk.color * 1.6, 50, 200.0)
-				effects.play(&"buy")
+				effects.play(&"power")
 			return
 		&"aim":
 			if e.body == game.me:
@@ -311,16 +328,16 @@ func _show(e: Dictionary) -> void:
 			elif e.body == game.me:
 				effects.flash(at, Color("a060ff"), 12.0, 2.4, 0.8)
 			if e.from == game.me or e.body == game.me:
-				effects.play(&"steal")
+				effects.play(&"treasure%d" % clampi(game.me.treasures, 1, 3) if e.from == game.me else &"treasure_lost")
 				effects.slow(0.35)
 			return
 		&"bounty":
 			if e.from == game.me:
 				hud.praise([_face_icon(e.body), _coin_icon], Color(1.0, 0.8, 0.4))
-				effects.play(&"over")
+				effects.play(&"win_round")
 			return
 		&"storm_soon":
-			effects.play(&"alarm")
+			effects.play(&"danger")
 			return
 	var loud := _loudness(Vector2(e.x, e.y))
 	if loud <= 0.0 or not _in_hall and not maze_view.is_lit(game.world.cell_at(e.x, e.y)):
@@ -334,7 +351,7 @@ func _show(e: Dictionary) -> void:
 		&"arc":
 			if e.get("big", false): # 剣の3振り目
 				effects.arc(at + Vector2(0, -2), e.face, e.reach * 1.12, false, Color(2.6, 1.7, 0.6))
-				effects.play(&"heavy", loud * 0.8)
+				effects.play(&"swing", loud)
 				effects.shake(2.5 if e.body == game.me else 0.0)
 			effects.arc(at + Vector2(0, -2), e.face, e.reach, e.get("flip", false), Color(1.6, 1.0, 0.7) if e.body.is_player() == false else Color(1.5, 1.5, 1.4))
 			effects.play(&"slash", loud)
@@ -348,7 +365,7 @@ func _show(e: Dictionary) -> void:
 			effects.impact(at - Vector2(e.dir * 7.0, 3), e.dir, e.heavy)
 			effects.words(at + Vector2(randf_range(-8, 8), -24), str(e.damage), Color(1.5, 0.9, 0.7) if e.body == game.me else Color(1.4, 1.3, 1.0), 26 if e.heavy else 17)
 			effects.sparks(at, e.dir, Color(2.2, 1.6, 0.9), 16 if e.heavy else 7)
-			effects.play(&"heavy" if e.heavy else &"hit", loud)
+			effects.play(_hit_sound(e), loud)
 		&"burn": effects.words(at + Vector2(0, -24), str(e.damage), Color(2.2, 1.0, 0.5), 15)
 		&"poison": effects.words(at + Vector2(randf_range(-6, 6), -24), str(e.damage), Color(1.1, 1.8, 0.7), 15)
 		&"heal":
@@ -392,7 +409,7 @@ func _show(e: Dictionary) -> void:
 				effects.words(at + Vector2(0, -62), e.text, Color(1.7, 1.4, 0.8), 17)
 		&"loaded":
 			if e.body == game.me:
-				effects.play(&"set", 0.7)
+				effects.play(&"equip", 0.5)
 		&"perk_on": # パッシブが効いた瞬間。その色の輪と絵
 			effects.ring(at, Perks.TABLE[e.perk].color * 1.5, 34.0, 0.25)
 			if e.body == game.me:
@@ -446,7 +463,9 @@ func _show(e: Dictionary) -> void:
 		&"block":
 			effects.ring(at, Color(0.9, 1.5, 2.4), 46.0, 0.2)
 			effects.play(&"guard" if not e.broken else &"glass", loud)
-		&"boss_ready": effects.play(&"growl", loud)
+		&"boss_ready":
+			effects.play(&"growl", loud)
+			effects.play(&"danger", loud)
 		&"angry":
 			effects.ring(at, Color(2.6, 0.8, 0.4), 150.0, 0.5)
 			effects.dust(at, Color(2.4, 0.8, 0.4), 40, 240.0)
@@ -467,7 +486,7 @@ func _show(e: Dictionary) -> void:
 				effects.words(at + Vector2(0, -66), "%sアップ" % game.shard_names()[e.stat], ItemsView.SHARD_COLORS[e.stat] * 1.4, 20)
 				effects.icon(at + Vector2(0, -34), _stat_icon(e.stat))
 				effects.dust(at, ItemsView.SHARD_COLORS[e.stat] * 1.4, 18, 120.0)
-				effects.play(&"shard")
+				effects.play(&"power")
 		&"storm":
 			effects.bolt(at + Vector2(randf_range(-40, 40), -620), at)
 			effects.bolt(at + Vector2(randf_range(-60, 60), -620), at)
@@ -482,22 +501,42 @@ func _show(e: Dictionary) -> void:
 		&"revive":
 			effects.ring(at, Color(1.0, 2.0, 2.4), 120.0, 0.6)
 			effects.dust(at, Color(1.0, 2.0, 2.4), 60, 220.0)
-			effects.play(&"gift")
+			effects.play(&"revive")
 		&"steal":
 			if e.from == game.me: # 人を倒したのは大きな手柄
 				hud.praise([_face_icon(e.body)] + e.skills.slice(0, 4).map(_skill_icon), Color(1.0, 0.6, 0.45))
 				effects.slow(0.35)
 			effects.dust((e.from as Fighter).pos * Maze.PIXELS, Color(2.2, 1.0, 1.6), 40, 200.0)
-			effects.play(&"steal")
+			effects.play(&"beat" if e.from == game.me else &"treasure_lost" if e.body == game.me else &"down")
 		&"down":
 			if e.body.is_big():
 				return
 			effects.rubble(at, FighterView.COLORS[FighterView.look_of(e.body)][0] if e.body.is_player() else Color("9fb45a"))
 			effects.ring(at, Color(1.8, 1.4, 1.0), 70.0)
-			effects.play(&"down" if e.body.is_player() else &"pop", loud)
+			if e.body == game.me:
+				effects.play(&"fallen")
+			elif not (e.body.is_player() and e.get("from") == game.me): # 自分が倒したときは、別の手柄の音が鳴る
+				effects.play(&"down" if e.body.is_player() else &"pop", loud)
+			elif game.phase == Match.Phase.BRAWL:
+				effects.play(&"beat")
+
+
+## 当たった音。自分が当てられたときは、こもった痛い音。武器の一撃は、武器の重さが分かる音
+func _hit_sound(e: Dictionary) -> StringName:
+	if e.body == game.me:
+		return &"hurt"
+	var from: Fighter = e.get("from")
+	if from and from.gear:
+		match [from.gear.type, from.act]:
+			[&"sword", &"slash"]: return &"sword_big" if from.chain == 2 else &"sword"
+			[&"mallet", &"hammer"]: return &"mallet"
+			[&"bow", &"bow"], [&"bow", &""], [&"bow", &"dash"], [&"bow", &"hook"]: return &"arrow"
+	return &"heavy" if e.heavy else &"hit"
 
 
 func _show_use(e: Dictionary, loud: float) -> void:
+	if e.skill == &"hammer" and e.body != game.me: # 相手の槌は、振り下ろす前に気づけるように
+		effects.play(&"danger", loud * 0.7)
 	var sounds := { &"hammer": &"swing", &"fire": &"fire", &"ice": &"ice", &"orb": &"fire", &"bow": &"bow", &"bomb": &"throw", &"trap": &"throw", &"poison": &"throw", &"boomerang": &"throw", &"spear": &"throw", &"iai": &"guard", &"gravity": &"ice", &"counter": &"guard", &"hook": &"hook", &"dash": &"dash", &"shield": &"guard", &"wind": &"dash", &"wall": &"thud", &"decoy": &"set" }
 	if sounds.has(e.skill):
 		effects.play(sounds[e.skill], loud * (1.0 if e.body == game.me else 0.6))
@@ -507,8 +546,7 @@ func _show_use(e: Dictionary, loud: float) -> void:
 func _announce_special(e: Dictionary, at: Vector2) -> void:
 	var color: Color = ItemsView.SPECIAL_COLORS[e.look]
 	hud.praise([_face_icon(e.body, false), _special_icon(e.look)], color)
-	effects.play(&"grow")
-	effects.play(&"boss", 0.6)
+	effects.play(&"special")
 	effects.shake(9.0)
 	if _in_hall or maze_view.is_lit(game.world.cell_at(e.x, e.y)):
 		effects.flash(at, color, 14.0, 3.0, 0.8)
@@ -536,9 +574,10 @@ func _praise_boss(e: Dictionary, at: Vector2) -> void:
 	effects.dust(at, color, 90, 320.0)
 	effects.flash(at, Color("ffe0a0"), 14.0, 3.0, 1.0)
 	effects.shake(14.0)
-	effects.play(&"boom", _loudness(Vector2(e.x, e.y)))
-	if e.from == game.me:
-		effects.play(&"over")
+	if e.from != game.me:
+		effects.play(&"boom", _loudness(Vector2(e.x, e.y)))
+	else:
+		effects.play(&"boss_down")
 		hud.praise([EventMark._draw_crown], Color(1.0, 0.8, 0.4))
 		effects.slow(0.7, 0.22)
 
@@ -553,13 +592,13 @@ func _praise_treasure(e: Dictionary, at: Vector2) -> void:
 		effects.dust(at, gold, 90, 300.0)
 		effects.flash(at, Color("ffe08a"), 13.0, 2.8, 1.1)
 		effects.shake(6.0)
-		effects.play(&"gift")
+		effects.play(&"treasure%d" % clampi(e.count, 1, 3)) # 集めるほど、メロディーが長くなる
 		effects.slow(0.5, 0.25)
 		return
 	if maze_view.is_lit(game.world.cell_at(e.x, e.y)) and _loudness(Vector2(e.x, e.y)) > 0.0:
 		effects.ring(at, gold, 70.0)
 		effects.dust(at, gold, 30, 160.0)
-	effects.play(&"alarm", 0.35)
+	effects.play(&"treasure_taken")
 
 
 # ---- たたえる絵の部品。Glory と Effects.icon に渡す ----

@@ -13,6 +13,8 @@ var town: Town
 var locker: Locker      ## 試合をまたいで残るもの
 var diary: Diary        ## 今の試合の記録
 
+var music := Music.new()
+
 var _want := &""
 var _pressed := false
 var _waited := 0.0
@@ -35,6 +37,12 @@ var _waited := 0.0
 
 
 func _ready() -> void:
+	add_child(music)
+	effects.music = music
+	Screen.speaker = func(sound: StringName) -> void: effects.play(sound)
+	get_viewport().gui_focus_changed.connect(func(_to: Control) -> void:
+		if Time.get_ticks_msec() - Screen.opened_at > 150:
+			effects.play(&"cursor"))
 	RenderingServer.set_default_clear_color(Color("050b0d"))
 	discovery.setup(effects, hud)
 	for screen: Screen in [lobby, shop, hunt_shop, tailor, dice, mural, result, pause]:
@@ -143,7 +151,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			_pressed = true
 		if event.is_action_pressed(&"melee"):
 			get_viewport().set_input_as_handled()
+			if not town.near().is_empty():
+				effects.play(&"ok")
 			town.touch()
+		if event.is_action_pressed(&"pause"):
+			pause.open_pause(false)
 		return
 	if not _is_playing():
 		return
@@ -182,6 +194,28 @@ func _read_keys(me: Fighter, maze: Maze) -> Mover.Keys:
 	k.jump = Input.is_action_pressed(&"jump") or climbs and Input.is_action_pressed(&"up")
 	k.pressed = _pressed
 	return k
+
+
+# ---- 曲 ----
+
+## 今の場面に合う曲。[曲, 控えめに流すか]
+func _choose_music() -> Array:
+	if town:
+		return [&"den" if town.is_under() else &"market", lobby.visible]
+	if game == null:
+		return [&"", false]
+	if result.visible:
+		return [&"market", false]
+	match game.phase:
+		Match.Phase.SHOP: return [&"explore", true]
+		Match.Phase.EXPLORE: return [&"rush" if game.left <= 1800 else &"explore", pause.visible]
+		Match.Phase.READY, Match.Phase.BRAWL: return [&"battle", pause.visible]
+	return [&"", false]
+
+
+func _process(_delta: float) -> void:
+	var song := _choose_music()
+	music.play(song[0], song[1], 0.35 if song[0] in [&"rush", &"battle"] else 0.9)
 
 
 # ---- 1コマ ----

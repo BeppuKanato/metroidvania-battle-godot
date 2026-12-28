@@ -1,7 +1,7 @@
 """BGMを作る。1つのメロディーを、場面ごとに楽器・速さ・伴奏を変えて鳴らす。
-使い方: python3 tools/make_music.py 出力先   （mido, fluidsynth, FluidR3_GM.sf2, ffmpeg が要る）
+使い方: python3 tools/make_music.py music   （mido, fluidsynth, FluidR3_GM.sf2, ffmpeg が要る）
 音色は FluidR3 GM（Frank Wen、MITライセンス）。"""
-import random, subprocess, sys
+import random, subprocess, sys, tempfile
 from pathlib import Path
 import mido
 
@@ -144,34 +144,44 @@ def market():
     return s
 
 
-def explore():
-    """探索。メロディーは間を空けて控えめに、伴奏が前へ前へと転がる"""
-    s = Song(126, 16)
-    lead, echo = s.part(73, 88, 56, 80), s.part(11, 62, 92, 90)
-    marimba, harp, bass, pad, d = s.part(12, 92, 40, 45), s.part(46, 72, 88, 70), s.part(32, 104, 64, 20), s.part(48, 52, 64, 80), s.drums(74)
-    for beat, length, note in melody(list(range(0, 4)) + list(range(8, 12)) + [14, 15]):
-        s.add(lead, beat, length * .95, note, 80)
-    for beat, length, note in melody(range(4, 8)): # 2回目は、別の楽器が応える
-        s.add(echo, beat, length, note, 74)
+def explore(bpm=126, rush=False):
+    """探索。メロディーは間を空けて控えめに、伴奏が前へ前へと転がる。
+    2周で1回り。2周目の前半はメロディーを休んで、長く流れても疲れないようにする。
+    rush: 残り30秒の版。同じ曲のまま速くなり、太鼓が加わって、メロディーは休まない"""
+    s = Song(bpm, 16 if rush else 32)
+    lead, echo = s.part(73, 92 if rush else 88, 56, 80), s.part(11, 70 if rush else 62, 92, 90)
+    marimba, harp, bass, pad, d = s.part(12, 92, 40, 45), s.part(46, 72, 88, 70), s.part(32, 104, 64, 20), s.part(48, 62 if rush else 52, 64, 80), s.drums(100 if rush else 74)
+    if rush:
+        horn = s.part(60, 84, 74, 60)
+        for beat, length, note in melody(range(16)):
+            s.add(lead, beat, length * .95, note, 92)
+            s.add(horn, beat, length * .9, note - 12, 84)
+    else:
+        for beat, length, note in melody(list(range(0, 4)) + list(range(8, 12)) + [14, 15]):
+            s.add(lead, beat, length * .95, note, 80)
+        for beat, length, note in melody(range(4, 8)): # 別の楽器が応える
+            s.add(echo, beat, length, note, 74)
+        for beat, length, note in melody(list(range(8, 14))): # 2周目は、後半だけ2つの楽器で
+            s.add(lead, 64 + beat, length * .95, note, 82)
+            s.add(echo, 64 + beat, length, under(note, beat), 62)
     shape = [0, 1, 2, 1, 3, 2, 1, 2]
-    for half in range(32):
-        b, chord = half * 2, CHORDS[half]
+    for half in range(s.bars * 2):
+        b, chord = half * 2, CHORDS[half % 32]
         tones = [near(chord[0], 57), near(chord[1], 57), near(chord[2], 57)]
         tones.sort()
         tones.append(tones[0] + 12)
         for i in range(4):
             s.add(marimba, b + i / 2, .4, tones[shape[i + 4 * (half % 2)]], 84 if i % 2 == 0 else 66)
-        if half >= 16:
+        if half % 32 >= 16 or half >= 32 or rush:
             for i in range(4):
                 s.add(harp, b + i / 2 + .25, .4, tones[shape[7 - i]] + 12, 52)
         root = near(chord[0], 33)
         s.add(bass, b, .7, root, 98)
         s.add(bass, b + .75, .2, root, 72)
         s.add(bass, b + 1.5, .4, near(chord[2], 35), 84)
-        if half % 2 == 0 or CHORDS[half] != CHORDS[half - 1]:
-            for tone in chord:
-                s.add(pad, b, 3.9 if half % 2 == 0 and CHORDS[half + 1] == chord else 1.9, near(tone, 55), 58)
-    for bar in range(16):
+        for tone in chord:
+            s.add(pad, b, 1.95, near(tone, 55), 58)
+    for bar in range(s.bars):
         b = bar * 4
         for i in range(16):
             s.add(d, b + i / 4, .1, SHAKE, 62 if i % 4 == 2 else 34)
@@ -180,6 +190,43 @@ def explore():
         if bar % 4 == 3:
             for i in range(4):
                 s.add(d, b + 3 + i / 4, .1, CONGA_H if i % 2 else CONGA_L, 64 + i * 6)
+        if rush:
+            for at, note, loud in ((0, TOM_L, 104), (.75, TOM_L, 84), (1.5, TOM_M, 92), (2, KICK, 104), (2.75, TOM_L, 88), (3, SNARE, 84), (3.5, TOM_M, 90), (3.75, TOM_M, 78)):
+                s.add(d, b + at, .1, note, loud)
+    return s
+
+
+def rush():
+    return explore(146, True)
+
+
+def den():
+    """井戸の底の賭場。同じメロディーを、骨の音（木琴）と間抜けな低い管で。わざと少し外す"""
+    s = Song(112, 16, swing=.12)
+    bones, bassoon, piano = s.part(13, 104, 50, 40), s.part(70, 92, 80, 40), s.part(3, 84, 40, 35)
+    tuba, trombone, d = s.part(58, 94, 64, 20), s.part(57, 74, 90, 40), s.drums(86)
+    for beat, length, note in melody(range(16)):
+        s.add(bones, beat, .2, note + 12, 100)
+        s.add(bassoon, beat, length * .5, note - 12, 92)
+        if length >= 1 and beat % 8 == 4: # 半音下から引っかかる
+            s.add(bones, beat - .12, .1, note + 11, 84)
+            s.add(bassoon, beat - .12, .1, note - 13, 84)
+    for half in range(32):
+        b, chord = half * 2, CHORDS[half]
+        s.add(tuba, b, .4, near(chord[0], 34) if half % 2 == 0 else near(chord[2], 34), 98)
+        for tone in chord:
+            s.add(piano, b + 1, .2, near(tone, 57), 84)
+        s.add(piano, b + 1.5, .15, near(chord[1], 57), 60)
+    for bar in (3, 7, 11, 15): # 「なんちゃって」の合いの手。半音ずつずり落ちる
+        for i in range(4):
+            s.add(trombone, bar * 4 + 2 + i * .5, .5, 57 - i, 88)
+    for bar in range(16):
+        b = bar * 4
+        for at, note, loud in ((0, KICK, 84), (1, 76, 72), (2, KICK, 76), (3, 76, 78), (3.5, 77, 66)): # 76・77=木の打楽器
+            s.add(d, b + at, .1, note, loud)
+        for i in range(8):
+            s.add(d, b + i / 2, .1, HAT, 50 if i % 2 else 34)
+    s.add(d, 62.5, .1, 56, 90) # カウベル
     return s
 
 
@@ -236,7 +283,15 @@ def battle():
     return s
 
 
-SONGS = {"market": market, "explore": explore, "battle": battle}
+SONGS = {"market": market, "explore": explore, "rush": rush, "battle": battle, "den": den}
+INTRO = {"battle": 4}  # 初めの1回だけ鳴らす小節の数。くり返しでは飛ばす
+
+
+def twice(song, intro):
+    """前奏の後を2回くり返した曲にする。2回目を切り出すと、終わりの残響が頭につながって、継ぎ目が消える"""
+    start, length = intro * 4, (song.bars - intro) * 4
+    song.notes += [(b + length, l, c, n, v) for b, l, c, n, v in song.notes if b >= start - .1]
+    return start * 60 / song.bpm, length * 60 / song.bpm
 
 
 def main():
@@ -244,10 +299,18 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     for name, make in SONGS.items():
         song = make()
-        mid, raw = out / (name + ".mid"), out / (name + "_raw.wav")
-        song.save(mid)
-        subprocess.run(["fluidsynth", "-ni", "-g", "0.5", "-r", "44100", "-F", str(raw), FONT, str(mid)], check=True, capture_output=True)
-        print(name, "%.2f秒" % (song.bars * 4 * 60 / song.bpm))
+        start, length = twice(song, INTRO.get(name, 0))
+        with tempfile.TemporaryDirectory() as folder:
+            mid, raw = Path(folder) / "a.mid", Path(folder) / "a.wav"
+            song.save(mid)
+            subprocess.run(["fluidsynth", "-ni", "-g", "0.5", "-r", "44100", "-F", str(raw), FONT, str(mid)], check=True, capture_output=True)
+            # 前奏のある曲は、頭から2回目の終わりまで。ない曲は、2回目だけ
+            begin = 0 if start else length
+            report = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(raw), "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
+            loud = float(report.split("I:")[-1].split("LUFS")[0])
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-af", f"atrim=start_sample={round(begin * 44100)}:end_sample={round((start + 2 * length) * 44100)},asetpts=PTS-STARTPTS,volume={-16 - loud:.2f}dB,alimiter=limit=0.85:level=false",
+                            "-c:a", "libvorbis", "-q:a", "5", str(out / (name + ".ogg"))], check=True)
+        print(name, "くり返しの始まり %.4f秒" % (start + length if start else 0), "くり返し %.2f秒" % length)
 
 
 if __name__ == "__main__":

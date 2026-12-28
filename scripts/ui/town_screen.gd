@@ -11,6 +11,7 @@ var locker: Locker
 func _unhandled_input(event: InputEvent) -> void:
 	if visible and Buttons.is_back(event) and can_close():
 		get_viewport().set_input_as_handled()
+		say(&"back")
 		close()
 
 

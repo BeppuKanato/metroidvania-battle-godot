@@ -74,6 +74,7 @@ func _build(keep: int) -> void:
 	_go.theme_type_variation = &"MainButton"
 	_go.custom_minimum_size = Vector2(300, 48)
 	_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_go.pressed.connect(say.bind(&"ok"))
 	_go.pressed.connect(_leave)
 	foot.add_child(_go)
 	open(first if first else _go)

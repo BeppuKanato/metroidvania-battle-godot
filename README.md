@@ -239,3 +239,5 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 - 成長: `scenes/end_grow_trial.tscn`。新人に戦い方を教え、2人の動きがそろう。音は `tools/make_end_grow_sound.py`
 - 資産: `scenes/end_voyage_trial.tscn`。船で街を出て、知らない島に着く。音は `tools/make_end_voyage_sound.py`
 - 破産: `scenes/end_broke_trial.tscn`。部屋の物が運び出され、つぎの朝は食堂で皿洗い。音は `tools/make_end_broke_sound.py`
+
+起動してから街を歩き始めるまでは `scenes/opening_trial.tscn`（`scripts/diorama/opening_trial.gd`、題とボタンは `opening_card.gd`）。題の文字は仮。音は `python3 tools/make_opening_sound.py 出力.wav`。

@@ -133,8 +133,8 @@ static func ball(r: float) -> SphereMesh:
 	return m
 
 
-## 回転体。[半径, 高さ] を下から並べる
-static func lathe(line: Array, steps := 36) -> ArrayMesh:
+## 回転体。[半径, 高さ] を下から並べる。from と to で、一部の向きだけにできる（0.25周が手前）
+static func lathe(line: Array, steps := 36, from := 0.0, to := 1.0) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k in line.size() - 1:
@@ -142,8 +142,8 @@ static func lathe(line: Array, steps := 36) -> ArrayMesh:
 		var b: Vector2 = Vector2(line[k + 1][0], line[k + 1][1])
 		var n := Vector2(b.y - a.y, a.x - b.x).normalized()
 		for i in steps:
-			var t0 := TAU * i / steps
-			var t1 := TAU * (i + 1) / steps
+			var t0 := TAU * lerpf(from, to, float(i) / steps)
+			var t1 := TAU * lerpf(from, to, float(i + 1) / steps)
 			var quad := []
 			for one: Array in [[a, t0], [a, t1], [b, t1], [b, t0]]:
 				quad.append([Vector3(cos(one[1]) * one[0].x, one[0].y, sin(one[1]) * one[0].x), Vector3(cos(one[1]) * n.x, n.y, sin(one[1]) * n.x)])

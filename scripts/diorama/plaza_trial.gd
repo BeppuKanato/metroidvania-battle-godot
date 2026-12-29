@@ -19,7 +19,7 @@ const PALE := Color("e6dccd")
 ## 歩けない所 [x, z, 半径]
 const BLOCKS := [[-4.9, -1.2, 2.5], [-4.2, 1.35, 1.0], [-1.7, -3.7, 0.7], [4.2, -3.6, 0.6], [6.2, -1.6, 1.3], [-6.6, 4.2, 1.1]]
 
-var hero: PaperPerson
+var hero: Doll
 var camera: Camera3D
 var _smoke: Array[MeshInstance3D] = []
 var _cloths: Array[MeshInstance3D] = []
@@ -28,6 +28,8 @@ var _seen := Vector3.ZERO
 
 
 func _ready() -> void:
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH) # 影のざらつきを消す
+	get_viewport().msaa_3d = Viewport.MSAA_4X
 	_make_air()
 	_make_ground()
 	_make_hole()
@@ -304,8 +306,8 @@ func _make_things() -> void:
 				rope.look_at_from_position((p + next) / 2.0, next)
 
 
-func _add(who: String, at: Vector3, way: Vector2) -> PaperPerson:
-	var one := PaperPerson.new()
+func _add(who: String, at: Vector3, way: Vector2) -> Doll:
+	var one := Doll.new()
 	add_child(one)
 	one.position = at
 	one.way = way
@@ -314,12 +316,12 @@ func _add(who: String, at: Vector3, way: Vector2) -> PaperPerson:
 
 
 func _make_people() -> void:
-	hero = _add("hero", Vector3(-1.9, 0, 3.7), Vector2(1, -0.2))
+	hero = _add("hero", Vector3(-1.2, 0, 3.9), Vector2(0.6, 1))
 	_add("baker", Vector3(-5.05, 0, 1.75), Vector2(0.3, 1))
 	# 穴に並ぶ3人
-	_add("violet", Vector3(-1.35, 0, 1.55), Vector2(1, 0))
-	_add("green", Vector3(-2.35, 0, 1.15), Vector2(1, 0))
-	_add("blue", Vector3(-3.25, 0, 0.55), Vector2(1, 0))
+	_add("violet", Vector3(-1.45, 0, 1.75), Vector2(1, 0.25))
+	_add("green", Vector3(-2.35, 0, 2.15), Vector2(1, -0.1))
+	_add("blue", Vector3(-3.2, 0, 2.7), Vector2(0.4, 1))
 
 
 # ---- 歩く ----

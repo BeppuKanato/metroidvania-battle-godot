@@ -70,6 +70,7 @@ var _hat := Node3D.new()      ## 頭の真ん中を中心に傾ける
 var _right := Node3D.new()
 var _left := Node3D.new()
 var _tool: Node3D
+var _heavy := false           ## 長い物を持っているか。顔にかぶらないよう、肩にかつぐ
 var _tail: Node3D
 var _eyes: Array[MeshInstance3D] = []
 var _facing := 0.0
@@ -151,6 +152,7 @@ func hold(what: String) -> void:
 	if _tool:
 		_tool.queue_free()
 		_tool = null
+	_heavy = what == "hammer"
 	if what == "":
 		return
 	_tool = Node3D.new()
@@ -217,6 +219,9 @@ func _process(delta: float) -> void:
 		pose.squash = sin(_step) * 0.012
 		pose.right += Vector3(0, sin(_step + 0.6) * 0.012, 0)
 		pose.left += Vector3(0, sin(_step + 0.6) * 0.012, 0)
+	if _heavy and move == &"":
+		pose.tool = -52.0
+		pose.right = Vector3(-0.34, pose.right.y - 0.02, pose.right.z * 0.5 - 0.02)
 	if airborne:
 		_landed = 0.0
 	elif _landed < 0.2:

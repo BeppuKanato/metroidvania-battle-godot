@@ -30,7 +30,7 @@
 
 ## 見た目の試作: 立体のダンジョン
 `scenes/dungeon_trial.tscn` を開いて F6。操作はゲーム本体と同じ（矢印、スペース、X）。Tab で、自動生成の迷宮に切り替わる。
-床・壁・柱・つた・ランタン・窓は、`scripts/diorama/maze_stage.gd` が部屋の形を読んで自動で並べる。カメラは遠めで固定（`dungeon_trial.gd` の `VIEW_TALL`）。
+床・壁・柱・つた・ランタン・窓は、`scripts/diorama/maze_stage.gd` が部屋の形を読んで自動で並べる。カメラは遠めで固定（`dungeon_trial.gd` の `view_tall`、キャラの大きさは `doll_size`）。
 
 ## 夜市（対戦の合間の街）
 最初の画面で「対戦する」を選ぶと、門の前の夜市に出る。

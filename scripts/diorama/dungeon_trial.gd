@@ -2,7 +2,8 @@ extends Node3D
 ## 見た目の確認用。ダンジョンの1部屋。動きはゲーム本体と同じ計算（Mover）なので、床に乗れて、つたも登れる。
 ## Tab で、本物の自動生成の迷宮に切り替わる。同じ部品が、どんな形の部屋にも並ぶかを見るため。
 
-const VIEW_TALL := 16.5     ## 画面に映る高さ（マス）。いつも同じ距離で、近づいたり離れたりしない
+static var view_tall := 11.0  ## 画面に映る高さ（マス）。小さいほどキャラが大きい。遊んでいる間は変えない
+static var doll_size := 1.15  ## キャラの見た目の大きさ。当たる大きさは変わらない
 const FOV := 26.0
 
 var maze: Maze
@@ -26,8 +27,8 @@ func _ready() -> void:
 	get_viewport().msaa_3d = Viewport.MSAA_4X
 	_make_air()
 	hero = Doll.new()
-	hero.shine = 0.24
-	hero.scale = Vector3.ONE * 0.82
+	hero.shine = 0.3
+	hero.scale = Vector3.ONE * doll_size
 	add_child(hero)
 	hero.setup("hero")
 	hero.hold("hammer")
@@ -71,7 +72,7 @@ func _make_air() -> void:
 	camera.fov = FOV
 	add_child(camera)
 	camera.make_current()
-	var far := VIEW_TALL / 2.0 / tan(deg_to_rad(FOV / 2.0))
+	var far := view_tall / 2.0 / tan(deg_to_rad(FOV / 2.0))
 	e.fog_depth_begin = far + 1.5
 	e.fog_depth_end = far + 13.0
 	var lens := CameraAttributesPractical.new()
@@ -124,11 +125,11 @@ func show_room() -> void:
 	_cup = MazeStage.cup(_things, Vector3(26.5, -12, 0))
 	_blob = MazeStage.blob(_things, Vector3(29.6, -19, 0), -1.0)
 	var rival := Doll.new()
-	rival.shine = 0.2
+	rival.shine = 0.3
 	rival.scale = hero.scale
 	_things.add_child(rival)
 	rival.position = Vector3(32.4, -16, 0)
-	rival.way = Vector2(-1, 0.45)
+	rival.way = Vector2(-1, 0.8)
 	rival.setup("blue")
 	rival.hold("hammer")
 	_add_beam(Vector3(22, 0, 0), 19.0, 2.0)
@@ -216,7 +217,7 @@ func _physics_process(delta: float) -> void:
 func _update(delta: float) -> void:
 	_clock += delta
 	hero.position = Vector3(body.x, -(body.y + Mover.HALF_H), 0)
-	hero.way = Vector2(0, -1) if body.on_vine else Vector2(_face, 0.45) # 少しだけ手前を向かせて、顔を見せる
+	hero.way = Vector2(0, -1) if body.on_vine else Vector2(_face, 0.8) # 少し手前を向かせて、顔を見せる
 	hero.speed = absf(body.vx) / Mover.RUN
 	hero.airborne = not body.on_ground and not body.on_vine
 	hero.rise = -body.vy
@@ -226,8 +227,8 @@ func _update(delta: float) -> void:
 	if _blob:
 		_blob.scale = Vector3(1.0 - sin(_clock * 4.0) * 0.04, 1.0 + sin(_clock * 4.0) * 0.05, 1.0)
 	_seen = _seen.lerp(body.pos, 1.0 - exp(-delta * 7.0))
-	var far := VIEW_TALL / 2.0 / tan(deg_to_rad(FOV / 2.0))
-	var half := Vector2(VIEW_TALL * 0.89, VIEW_TALL * 0.5)
+	var far := view_tall / 2.0 / tan(deg_to_rad(FOV / 2.0))
+	var half := Vector2(view_tall * 0.89, view_tall * 0.5)
 	var aim := Vector3(clampf(_seen.x, half.x - 2.0, maze.width - half.x + 2.0), -clampf(_seen.y - 1.5, half.y - 1.0, maze.height - half.y + 2.0), 0)
 	camera.position = aim + Vector3(0, far * 0.17, far)
 	camera.look_at(aim)

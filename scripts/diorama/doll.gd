@@ -73,6 +73,28 @@ const MOVES := {
 		[0.30, { lean = 14.0, squash = 0.07, ahead = 0.10, right = Vector3(-0.12, 0.74, 0.50), left = Vector3(0.12, 0.74, 0.50) }],
 		[0.60, { lean = 8.0, ahead = 0.08, right = Vector3(-0.13, 0.72, 0.48), left = Vector3(0.13, 0.72, 0.48) }],
 		[0.80, {}]],
+	&"charge": [ # 剣を後ろへ引いて、腰を落としてためる
+		[0.00, {}],
+		[0.35, { lean = 16.0, twist = 30.0, squash = -0.10, nod = -10.0, right = Vector3(-0.40, 0.50, -0.26), left = Vector3(0.24, 0.56, 0.36), tool = -112.0 }],
+		[30.0, { lean = 20.0, twist = 34.0, squash = -0.13, nod = -13.0, right = Vector3(-0.42, 0.48, -0.30), left = Vector3(0.24, 0.56, 0.38), tool = -116.0 }]],
+	&"guard": [ # 重い剣を前に構えて待つ
+		[0.00, {}],
+		[0.40, { lean = 6.0, twist = -10.0, right = Vector3(-0.10, 0.62, 0.42), left = Vector3(0.10, 0.52, 0.40), tool = 34.0 }],
+		[30.0, { lean = 6.0, twist = -10.0, right = Vector3(-0.10, 0.62, 0.42), left = Vector3(0.10, 0.52, 0.40), tool = 34.0 }]],
+	&"kneel": [ # 打たれて、剣を杖にして膝をつく
+		[0.00, { lean = 20.0, twist = 34.0, right = Vector3(-0.42, 0.48, -0.30), tool = -116.0 }],
+		[0.12, { lean = -26.0, lift = 0.14, right = Vector3(-0.46, 0.74, 0.30), left = Vector3(0.46, 0.7, 0.3), tool = 20.0 }],
+		[0.45, { lean = 22.0, squash = -0.26, nod = 26.0, right = Vector3(-0.12, 0.62, 0.46), left = Vector3(0.10, 0.5, 0.44), tool = 176.0 }],
+		[30.0, { lean = 26.0, squash = -0.28, nod = 30.0, right = Vector3(-0.12, 0.60, 0.46), left = Vector3(0.10, 0.48, 0.44), tool = 176.0 }]],
+	&"cutthrough": [ # 駆け抜けて斬り、振り切ったまま止まる
+		[0.00, { lean = 24.0, twist = 34.0, squash = -0.1, right = Vector3(-0.42, 0.48, -0.30), tool = -116.0 }],
+		[0.10, { lean = 34.0, twist = -10.0, squash = 0.06, right = Vector3(-0.10, 0.62, 0.52), left = Vector3(0.36, 0.5, -0.3), tool = 86.0 }],
+		[0.20, { lean = 18.0, twist = -40.0, squash = -0.10, right = Vector3(0.22, 0.66, 0.40), left = Vector3(0.40, 0.46, -0.24), tool = 100.0 }],
+		[30.0, { lean = 14.0, twist = -42.0, squash = -0.10, right = Vector3(0.24, 0.66, 0.38), left = Vector3(0.40, 0.46, -0.24), tool = 100.0 }]],
+	&"raise": [ # 剣を高く掲げる
+		[0.00, { lean = 14.0, twist = -42.0, squash = -0.10, right = Vector3(0.24, 0.66, 0.38), tool = 100.0 }],
+		[0.45, { nod = -14.0, squash = 0.05, right = Vector3(-0.22, 1.42, 0.10), left = Vector3(0.34, 0.5, 0.1), tool = -4.0 }],
+		[30.0, { nod = -12.0, squash = 0.02, right = Vector3(-0.22, 1.40, 0.10), left = Vector3(0.34, 0.48, 0.1), tool = -6.0 }]],
 	&"clap": [ # 拍手。4回たたく
 		[0.00, {}],
 		[0.10, { squash = 0.04, right = Vector3(-0.26, 0.74, 0.30), left = Vector3(0.26, 0.74, 0.30) }],

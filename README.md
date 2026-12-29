@@ -39,6 +39,8 @@
 
 夜の道具屋は `scenes/shop_trial.tscn`（`scripts/diorama/shop_trial.gd`、紙は `shop_card.gd`、品物の形と棚の並びは `shops.gd` の `WARES`・`weapon`・`charm`）。放っておくと決まった順に見て回り、矢印キーを押すと自分で動かせる。決定キーで買う。検査は `tests/test_shop.gd`。
 
+スロットの「とどめの一撃」は `scenes/slot_finish.tscn`（`scripts/diorama/slot_finish.gd`、手前の絵は `slot_face.gd`）。経過秒だけで決まり、音は `python3 tools/make_slot_sound.py 出力.wav` が同じ秒で作る。場面ではまだ音が鳴らない（動画に重ねて確かめている段階）。
+
 ## 見た目の試作: 立体の広場
 `scenes/plaza_trial.tscn` を開いて F6（今のシーンだけ実行）。矢印キーか左スティックで、上下左右に歩ける。X=槌を振る、スペース=跳ぶ、Z=やられる、C=喜ぶ（動きは `scripts/diorama/doll.gd` の `MOVES` の表）。街とダンジョンを作り直す前に、質感を確かめるためのもので、ゲーム本体とはまだつながっていない。
 部品は `scripts/diorama/kit.gd`、塗りは `paint.gdshader`、広場は `plaza_trial.gd`、人形は `doll.gd`（紙人形だった頃の絵は `tools/make_paper_people.py` と `paper_person.gd`）。

@@ -81,6 +81,14 @@ const MOVES := {
 		[0.00, {}],
 		[0.40, { lean = 6.0, twist = -10.0, right = Vector3(-0.10, 0.62, 0.42), left = Vector3(0.10, 0.52, 0.40), tool = 34.0 }],
 		[30.0, { lean = 6.0, twist = -10.0, right = Vector3(-0.10, 0.62, 0.42), left = Vector3(0.10, 0.52, 0.40), tool = 34.0 }]],
+	&"weep": [ # 力がぬけてすわりこみ、両手で顔をおさえる
+		[0.00, {}],
+		[0.70, { lean = 5.0, squash = -0.16, nod = 9.0, right = Vector3(-0.17, 0.78, 0.33), left = Vector3(0.17, 0.78, 0.33) }],
+		[30.0, { lean = 6.0, squash = -0.17, nod = 10.0, right = Vector3(-0.17, 0.78, 0.33), left = Vector3(0.17, 0.78, 0.33) }]],
+	&"tend": [ # そばにしゃがんで、手をさしのべる
+		[0.00, {}],
+		[0.50, { lean = 9.0, squash = -0.17, nod = 9.0, right = Vector3(-0.12, 0.50, 0.52), left = Vector3(0.20, 0.52, 0.48) }],
+		[30.0, { lean = 9.0, squash = -0.17, nod = 10.0, right = Vector3(-0.12, 0.50, 0.52), left = Vector3(0.20, 0.52, 0.48) }]],
 	&"kneel": [ # 打たれて、剣を杖にして膝をつく
 		[0.00, { lean = 20.0, twist = 34.0, right = Vector3(-0.42, 0.48, -0.30), tool = -116.0 }],
 		[0.12, { lean = -26.0, lift = 0.14, right = Vector3(-0.46, 0.74, 0.30), left = Vector3(0.46, 0.7, 0.3), tool = 20.0 }],

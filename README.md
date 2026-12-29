@@ -229,3 +229,5 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 スロットの「進撃」は `scenes/slot_rush.tscn`（`slot_rush.gd`、台は `slot_rush_panel.gd`、光は `slot_rush_lights.gd`、文字は `slot_rush_words.gd`）、「街への帰還」は `scenes/slot_home.tscn`（`slot_home.gd` ほか）。ほかのボス3体の姿は `slot_beasts.gd`。音は `python3 tools/make_slot_end_sound.py 進撃.wav 帰還.wav`。順番は slot_walk → slot_boss → slot_finish → slot_rush → slot_home。
 
 「住民のお願い」の1つ目（橋）は `scenes/favor_trial.tscn`（`scripts/diorama/favor_trial.gd`、紙とボタンは `favor_card.gd`、光は `favor_lights.gd`）。音は `python3 tools/make_favor_sound.py 出力.wav`。
+
+お願いの「灯台」は `scenes/lighthouse_trial.tscn`（`scripts/diorama/lighthouse_trial.gd`、橋の場面を土台にしている）。音は `python3 tools/make_lighthouse_sound.py 出力.wav`。

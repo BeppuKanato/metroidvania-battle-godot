@@ -377,4 +377,7 @@ func _show_guild(t: float) -> void:
 	card.tags.clear()
 	for i in _loot.size():
 		card.tags.append(_camera.unproject_position(shelf(i) + Vector3(0, -0.12, 0.42)))
+	for one in room.get_children():
+		if one is Doll and one.position.z < -2.4 and one.position.x < -4.0:
+			card.clerk_at = _camera.unproject_position(one.position + Vector3(0, 1.75, 0)) + Vector2(70, -14)
 	card.stack_at = _camera.unproject_position(Vector3(-4.45, 1.85, -2.2))

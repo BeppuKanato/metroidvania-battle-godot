@@ -14,9 +14,9 @@ const JOY := 7.7           ## 飛び上がる
 const HUG := 9.0
 const SHOUT := 10.2        ## 友達に知らせる
 const WIPE := 12.0
-const NEXT := 12.9         ## つぎの夜
-const MEET := 14.3         ## 橋の真ん中で会う
-const END := 18.0
+const NEXT := 13.5         ## つぎの夜
+const MEET := 14.9         ## 橋の真ん中で会う
+const END := 18.6
 const PRICE := 800
 const HAVE := 1240
 
@@ -64,7 +64,16 @@ func _ready() -> void:
 	lights.stage = self
 	layer.add_child(lights)
 	card = FavorCard.new()
-	card.stage = self
+	card.ask = ASK
+	card.pick = PICK
+	card.say = SAY
+	card.hide = STUN + 0.25
+	card.wipe = WIPE
+	card.next = NEXT
+	card.price = PRICE
+	card.lines = [
+		[ASK, SAY + 0.3, func() -> Vector2: return on_screen(kid.position + Vector3(0.0, 1.42, 0.2)) + Vector2(150, -34), ["橋をなおして、", "むこうの子と遊びたいんだ"]],
+		[SHOUT + 0.35, WIPE - 0.15, func() -> Vector2: return on_screen(kid.position * Vector3(1, 0, 1) + Vector3(0.1, 1.75, 0.2)) + Vector2(20, -60), ["橋、なおるって！"]]]
 	layer.add_child(card)
 	show_at(0.0, 0.0)
 
@@ -252,7 +261,7 @@ func _process(delta: float) -> void:
 
 func show_at(time: float, delta: float) -> void:
 	clock = time
-	var later := time >= WIPE + 0.45 # 幕がおりている間に、つぎの夜へ
+	var later := time >= WIPE + 0.6 # 幕がおりている間に、つぎの夜へ
 	_broken.visible = not later
 	_built.visible = later
 	if later:
@@ -266,6 +275,7 @@ func show_at(time: float, delta: float) -> void:
 	lights.time = time
 	lights.queue_redraw()
 	card.time = time
+	card.purse = purse(time)
 	card.queue_redraw()
 
 
@@ -421,8 +431,8 @@ func _look(time: float) -> void:
 	# [秒, カメラ, 見る所]
 	var keys := [[0.0, Vector3(-0.8, 2.3, 11.8), Vector3(-0.8, 0.9, 0)], [2.4, Vector3(-0.9, 2.1, 10.4), Vector3(-0.9, 0.95, 0)], [3.4, Vector3(-3.3, 1.7, 7.6), Vector3(-3.35, 0.95, 0)], [6.2, Vector3(-3.3, 1.65, 7.2), Vector3(-3.35, 0.95, 0)],
 		[6.9, Vector3(-3.0, 1.15, 4.3), Vector3(-2.85, 0.82, 0.3)], [7.66, Vector3(-2.95, 1.1, 3.9), Vector3(-2.8, 0.82, 0.3)], [7.95, Vector3(-3.1, 1.6, 7.4), Vector3(-3.0, 1.25, 0)], [9.2, Vector3(-3.9, 1.6, 7.0), Vector3(-3.9, 1.0, 0)],
-		[10.3, Vector3(-3.4, 1.7, 7.8), Vector3(-3.5, 1.0, 0)], [11.2, Vector3(-1.4, 2.2, 11.6), Vector3(-1.4, 1.0, 0)], [12.4, Vector3(-1.4, 2.3, 12.0), Vector3(-1.4, 1.0, 0)],
-		[12.45, Vector3(0.0, 2.5, 13.0), Vector3(0, 1.0, 0)], [14.3, Vector3(0.0, 2.0, 9.0), Vector3(0, 1.15, 0)], [15.6, Vector3(0.0, 1.9, 8.2), Vector3(0, 1.2, 0)], [18.0, Vector3(-0.6, 3.0, 13.6), Vector3(-0.2, 1.1, 0)]]
+		[10.3, Vector3(-3.4, 1.7, 7.8), Vector3(-3.5, 1.0, 0)], [11.2, Vector3(-1.4, 2.2, 11.6), Vector3(-1.4, 1.0, 0)], [12.5, Vector3(-1.4, 2.3, 12.0), Vector3(-1.4, 1.0, 0)],
+		[12.55, Vector3(0.0, 2.5, 13.0), Vector3(0, 1.0, 0)], [14.9, Vector3(0.0, 2.0, 9.0), Vector3(0, 1.15, 0)], [16.2, Vector3(0.0, 1.9, 8.2), Vector3(0, 1.2, 0)], [18.6, Vector3(-0.6, 3.0, 13.6), Vector3(-0.2, 1.1, 0)]]
 	for i in keys.size() - 1:
 		if time <= keys[i + 1][0]:
 			var u := smoothstep(keys[i][0], keys[i + 1][0], time)

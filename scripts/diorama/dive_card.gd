@@ -68,12 +68,11 @@ func _draw_ready(at: Vector2) -> void:
 		_word(bring[i][0], Vector2(x, at.y + 118), 18, INK)
 	# 集まった人数
 	for i in 4:
-		var mid := at + Vector2(20 + i * 34, 47)
+		var mid := at + Vector2(20 + i * 34, 74)
 		var on := i < here
 		draw_circle(mid, 13, Color("e8d9c2") if not on else Color("67a88a"), true, -1, true)
 		if on:
 			draw_polyline(PackedVector2Array([mid + Vector2(-5, 0), mid + Vector2(-1, 5), mid + Vector2(6, -5)]), Color.WHITE, 3.0, true)
-	_word("みんな集まった" if full else "仲間を待っている", at + Vector2(71, 92), 19, INK)
 	var push := 1.0 if time > DiveTrial.PRESS - 0.12 else 0.0
 	_paper(Rect2(at + Vector2(176, 30 + push * 5), Vector2(194, 88)), PICK if full else Color("d8c8b4"), 22, INK if full else Color.TRANSPARENT, 4 if full else 0)
 	_word("飛び込む", at + Vector2(273, 74 + push * 5), 29, Color.WHITE)

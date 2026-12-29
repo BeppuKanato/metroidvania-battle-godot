@@ -1,6 +1,6 @@
 class_name ReturnCard
 extends Control
-## 帰ってきた場面の文字と紙。おかえり、宝の値札、稼ぎの数、今日の結果。
+## 帰ってきた場面の文字と紙。宝の値札、稼ぎの数、今日の結果。
 
 const PAPER := Color("fffaf0")
 const INK := Color("5a4048")
@@ -13,6 +13,7 @@ var time := 0.0
 var veil := 0.0
 var tags: Array[Vector2] = []
 var stack_at := Vector2.ZERO
+var clerk_at := Vector2.ZERO  ## 窓口の人の頭の上
 var _font: Font
 
 
@@ -55,7 +56,6 @@ func _star(at: Vector2, r: float, color: Color, turn := 0.0) -> void:
 func _draw() -> void:
 	const R := preload("res://scripts/diorama/return_trial.gd")
 	Shout.draw(self, "そこまで！", Vector2(640, 190), 118, time - 0.05, 1.45, Color("ff8a5c"))
-	Shout.draw(self, "おかえり！", Vector2(640, 160), 124, time - R.TOWN - 1.45, R.GUILD - R.TOWN - 1.6)
 	if time > R.GUILD and time < R.RESULT - 0.4:
 		_draw_counter(R)
 	if time > R.RESULT:
@@ -85,13 +85,10 @@ func _draw_counter(R: GDScript) -> void:
 	var show: float = smoothstep(R.LINED - 0.1, R.LINED + 0.2, time) * (1.0 - smoothstep(R.SELL + 0.05, R.SELL + 0.25, time))
 	if show > 0.0:
 		var top := 720 - 128 * show
-		_paper(Rect2(290, top + 6, 706, 104), Color(0.3, 0.2, 0.2, 0.25), 24)
-		_paper(Rect2(286, top, 706, 104), PAPER, 24, Color("d9c4a6"), 3)
-		_word("部屋に飾りたい宝があれば、選んでね", Vector2(316, top + 38), 21, INK, false)
-		_word("残りはお金に替わるよ", Vector2(316, top + 70), 17, SOFT, false)
+		_bubble(clerk_at, ["部屋に飾るのは、どれにする？"], show) # 説明の紙ではなく、窓口の人が聞く
 		var push := 4.0 if time > R.SELL - 0.12 else 0.0
-		_paper(Rect2(776, top + 18 + push, 190, 68), PICK, 20, INK, 4 if time > R.PICKED + 0.4 else 0)
-		_word("換金する", Vector2(871, top + 52 + push), 26, Color.WHITE)
+		_paper(Rect2(545, top + 18 + push, 190, 68), PICK, 20, INK, 4 if time > R.PICKED + 0.4 else 0)
+		_word("換金する", Vector2(640, top + 52 + push), 26, Color.WHITE)
 	if time > R.PICKED - 0.45 and time < R.PICKED + 0.35: # 選ぶ印
 		var p := tags[3] + Vector2(0, -158 - 8 * absf(sin(time * 9.0)))
 		draw_colored_polygon(PackedVector2Array([p + Vector2(-13, -20), p + Vector2(13, -20), p]), PICK)
@@ -108,6 +105,22 @@ func _draw_counter(R: GDScript) -> void:
 		_coin(p + Vector2(-34, -big * 0.36), 26)
 		draw_string_outline(_font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 16, Color(INK, fade))
 		draw_string(_font, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(GOLD, fade))
+
+
+## 吹き出し。at は、しっぽの少し上
+func _bubble(at: Vector2, lines: Array, show: float) -> void:
+	var big := 27
+	var wide := 0.0
+	for one: String in lines:
+		wide = maxf(wide, _wide(one, big))
+	var box := Vector2(wide + 56, 34 + 38 * lines.size()) * (0.85 + 0.15 * show)
+	var place := Rect2(at - box / 2.0 - Vector2(0, box.y / 2.0), box)
+	_paper(Rect2(place.position + Vector2(3, 6), box), Color(0.2, 0.1, 0.2, 0.25 * show), 24)
+	_paper(place, Color(PAPER, show), 24)
+	var foot := Vector2(at.x - box.x * 0.22, place.end.y - 2)
+	draw_colored_polygon(PackedVector2Array([foot + Vector2(-13, 0), foot + Vector2(15, 0), foot + Vector2(-16, 24)]), Color(PAPER, show))
+	for i in lines.size():
+		_word(lines[i], Vector2(place.get_center().x, place.position.y + 36 + 38 * i), big, Color(INK, show))
 
 
 func _draw_result(R: GDScript) -> void:

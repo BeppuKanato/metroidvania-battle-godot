@@ -6,7 +6,7 @@ import numpy as np
 
 from slot_sound_kit import SR, Mix, band, bell, brass, noise, note, rng, swell, t_of, thump
 
-ARRIVE, TURN, ASK, PICK, SAY, STUN, JOY, HUG, SHOUT, WIPE, NEXT, MEET, END = 2.7, 2.9, 3.3, 5.3, 6.1, 6.6, 7.7, 9.0, 10.2, 12.0, 12.9, 14.3, 18.0
+ARRIVE, TURN, ASK, PICK, SAY, STUN, JOY, HUG, SHOUT, WIPE, NEXT, MEET, END = 2.7, 2.9, 3.3, 5.3, 6.1, 6.6, 7.7, 9.0, 10.2, 12.0, 13.5, 14.9, 18.6
 mix = Mix(END)
 put = mix.put
 
@@ -97,8 +97,9 @@ voice(SHOUT + 0.4, (88, 91, 0 + 90, 93, 95, 98), 0.15, 0)
 voice(SHOUT + 0.95, (98, 100, 98, 102), 0.10, 0.6)
 voice(SHOUT + 1.35, (95, 98), 0.09, 0.6)
 # ---- つぎの夜 ----
-for i, m in enumerate((69, 74, 78)):
-    put(WIPE + 0.45 + i * 0.12, box(m, 1.4), 0.12, 0, 0.6)
+for i in range(2):  # 夜がめぐる。遠くの鐘
+    s = t_of(2.2)
+    put(WIPE + 0.4 + i * 0.6, sum(np.sin(2 * np.pi * 392 * r * s) * np.exp(-s * (1.6 + k)) / (1 + k) for k, r in enumerate((0.5, 1, 1.19, 2.0, 2.74))), 0.15, 0, 0.8)
 for i, m in enumerate((74, 76, 78, 81)):
     put(NEXT + 0.05 + i * 0.3, box(m, 0.8), 0.16, 0.1, 0.5)
 for k in range(10):  # 木の橋を走る音
@@ -114,5 +115,5 @@ for i in range(4):
 
 mix.echo()
 sec = np.arange(len(mix.out)) / SR
-mix.out *= np.interp(sec, [0, 0.3, SAY, STUN, JOY - 0.03, JOY, WIPE - 0.2, WIPE + 0.4, NEXT, 16.9, END], [0.4, 0.9, 0.9, 0.55, 0.6, 1.25, 1.1, 0.8, 1.0, 1.1, 0.0])[:, None]
-mix.save(sys.argv[1], [("歩く", 0.5, 2.7), ("話す", 3.4, 5), ("止まる", 6.9, 7.5), ("大喜び", 7.7, 9.5), ("知らせる", 10.3, 11.6), ("橋で会う", 14.3, 16.5)])
+mix.out *= np.interp(sec, [0, 0.3, SAY, STUN, JOY - 0.03, JOY, WIPE - 0.2, WIPE + 0.4, NEXT, 17.5, END], [0.4, 0.9, 0.9, 0.55, 0.6, 1.25, 1.1, 0.8, 1.0, 1.1, 0.0])[:, None]
+mix.save(sys.argv[1], [("歩く", 0.5, 2.7), ("話す", 3.4, 5), ("止まる", 6.9, 7.5), ("大喜び", 7.7, 9.5), ("知らせる", 10.3, 11.6), ("橋で会う", 14.9, 17)])

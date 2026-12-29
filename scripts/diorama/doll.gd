@@ -58,6 +58,9 @@ const MOVES := {
 
 var way := Vector2(0, 1)      ## 向き。x=右、y=手前
 var speed := 0.0
+var airborne := false
+var rise := 0.0               ## 空中での縦の速さ。上向きがプラス
+var shine := 0.0              ## 暗い所でも見えるように、体を少し光らせる
 var move := &""               ## 今の動き。空なら、立つか歩く
 var move_time := 0.0
 
@@ -72,6 +75,7 @@ var _eyes: Array[MeshInstance3D] = []
 var _facing := 0.0
 var _step := 0.0
 var _blink := 2.0
+var _landed := 1.0            ## 着地してからの秒
 
 
 func setup(who: String) -> void:
@@ -85,7 +89,7 @@ func setup(who: String) -> void:
 	_head.add_child(_hat)
 	for x: float in [-0.11, 0.11]:
 		_ball(_body, Vector3(x, 0.05, 0.03), Vector3(0.09, 0.055, 0.12), DARK)
-	Kit.put(_body, Kit.lathe([[0.0, 0.07], [0.3, 0.07], [0.35, 0.1], [0.345, 0.15], [0.28, 0.34], [0.2, 0.56], [0.12, 0.74], [0.0, 0.8]], 32), Vector3.ZERO, Kit.paint(cloth))
+	Kit.put(_body, Kit.lathe([[0.0, 0.07], [0.3, 0.07], [0.35, 0.1], [0.345, 0.15], [0.28, 0.34], [0.2, 0.56], [0.12, 0.74], [0.0, 0.8]], 32), Vector3.ZERO, _paint(cloth))
 	_ball(_head, Vector3.ZERO, Vector3(0.3, 0.285, 0.29), SKIN)
 	for hand: Node3D in [_right, _left]:
 		_ball(hand, Vector3.ZERO, Vector3(0.085, 0.085, 0.085), SKIN)
@@ -101,21 +105,21 @@ func setup(who: String) -> void:
 			_ball(_hat, Vector3(0, 0.47, 0), Vector3(0.15, 0.11, 0.15), Color("fffaf0"))
 		"witch":
 			_hat.rotation_degrees.x = -7
-			Kit.put(_hat, Kit.lathe([[0.0, 0.15], [0.41, 0.15], [0.43, 0.175], [0.39, 0.2], [0.24, 0.21], [0.17, 0.4], [0.09, 0.58], [0.0, 0.64]], 36), Vector3.ZERO, Kit.paint(tint))
+			Kit.put(_hat, Kit.lathe([[0.0, 0.15], [0.41, 0.15], [0.43, 0.175], [0.39, 0.2], [0.24, 0.21], [0.17, 0.4], [0.09, 0.58], [0.0, 0.64]], 36), Vector3.ZERO, _paint(tint))
 			Kit.put(_hat, Kit.lathe([[0.248, 0.2], [0.232, 0.26]], 36), Vector3.ZERO, Kit.paint(tint.darkened(0.3)))
-			Kit.put(_hat, Kit.lathe([[0.095, 0.0], [0.06, 0.1], [0.0, 0.17]], 18), Vector3(0, 0.55, 0.0), Kit.paint(tint), Vector3(-55, 0, 0))
+			Kit.put(_hat, Kit.lathe([[0.095, 0.0], [0.06, 0.1], [0.0, 0.17]], 18), Vector3(0, 0.55, 0.0), _paint(tint), Vector3(-55, 0, 0))
 		"hood":
 			_hat.rotation_degrees.x = -24
-			Kit.put(_hat, Kit.lathe([[0.3, -0.06], [0.33, -0.04], [0.335, 0.04], [0.305, 0.16], [0.225, 0.26], [0.11, 0.32], [0.0, 0.33]], 36), Vector3.ZERO, Kit.paint(tint))
-			Kit.put(_hat, Kit.lathe([[0.11, 0.0], [0.06, 0.13], [0.0, 0.22]], 18), Vector3(0, 0.29, -0.02), Kit.paint(tint), Vector3(-22, 0, 0))
+			Kit.put(_hat, Kit.lathe([[0.3, -0.06], [0.33, -0.04], [0.335, 0.04], [0.305, 0.16], [0.225, 0.26], [0.11, 0.32], [0.0, 0.33]], 36), Vector3.ZERO, _paint(tint))
+			Kit.put(_hat, Kit.lathe([[0.11, 0.0], [0.06, 0.13], [0.0, 0.22]], 18), Vector3(0, 0.29, -0.02), _paint(tint), Vector3(-22, 0, 0))
 		"ears":
 			_hat.rotation_degrees.x = -14
-			Kit.put(_hat, Kit.lathe([[0.29, 0.03], [0.322, 0.05], [0.31, 0.14], [0.23, 0.25], [0.11, 0.31], [0.0, 0.32]], 36), Vector3.ZERO, Kit.paint(tint))
+			Kit.put(_hat, Kit.lathe([[0.29, 0.03], [0.322, 0.05], [0.31, 0.14], [0.23, 0.25], [0.11, 0.31], [0.0, 0.32]], 36), Vector3.ZERO, _paint(tint))
 			for x: float in [-1.0, 1.0]:
-				Kit.put(_hat, Kit.lathe([[0.1, 0.0], [0.055, 0.13], [0.0, 0.24]], 18), Vector3(x * 0.17, 0.22, 0.0), Kit.paint(tint), Vector3(0, 0, -x * 16))
+				Kit.put(_hat, Kit.lathe([[0.1, 0.0], [0.055, 0.13], [0.0, 0.24]], 18), Vector3(x * 0.17, 0.22, 0.0), _paint(tint), Vector3(0, 0, -x * 16))
 	match String(l.extra):
 		"scarf":
-			var red := Kit.paint(Color("e0604c"))
+			var red := _paint(Color("e0604c"))
 			var ring := TorusMesh.new()
 			ring.inner_radius = 0.1
 			ring.outer_radius = 0.27
@@ -135,7 +139,11 @@ func setup(who: String) -> void:
 
 
 func _ball(parent: Node3D, at: Vector3, half: Vector3, color: Color) -> MeshInstance3D:
-	return Kit.put(parent, Kit.ball(1.0), at, Kit.paint(color, 0, Color.WHITE, 1.0, 0.04), Vector3.ZERO, half)
+	return Kit.put(parent, Kit.ball(1.0), at, _paint(color, 0.04), Vector3.ZERO, half)
+
+
+func _paint(color: Color, mottle := 0.1) -> ShaderMaterial:
+	return Kit.paint(color, 0, Color.WHITE, 1.0, mottle, shine)
 
 
 ## 右手に持つ物を替える。hammer、cup、空なら何も持たない
@@ -189,6 +197,13 @@ func _process(delta: float) -> void:
 		pose = _between(keys, move_time)
 		if move_time >= keys[-1][0]:
 			move = &""
+	elif airborne: # 上がるときは伸び、落ちるときは手が上がる
+		var up := clampf(rise / 16.0, -1.0, 1.0)
+		pose.squash = absf(up) * 0.12
+		pose.nod = -up * 10.0
+		pose.lean = 8.0 if speed > 0.1 else 0.0
+		pose.right = Vector3(-0.44, 0.78 - up * 0.22, 0.05)
+		pose.left = Vector3(0.44, 0.78 - up * 0.22, 0.05)
 	elif speed > 0.1: # よちよち歩く。手は互い違いに振る
 		var swing := sin(_step)
 		pose.lift = absf(swing) * 0.085
@@ -202,6 +217,12 @@ func _process(delta: float) -> void:
 		pose.squash = sin(_step) * 0.012
 		pose.right += Vector3(0, sin(_step + 0.6) * 0.012, 0)
 		pose.left += Vector3(0, sin(_step + 0.6) * 0.012, 0)
+	if airborne:
+		_landed = 0.0
+	elif _landed < 0.2:
+		_landed += delta
+		if move == &"":
+			pose.squash -= 0.24 * (1.0 - _landed / 0.2)
 	_pose(pose, delta)
 
 
@@ -233,6 +254,8 @@ func _pose(p: Dictionary, delta: float) -> void:
 		eye.scale.y = 0.010 if shut else 0.044
 	if _tail: # マフラーは、動いた分だけ遅れてなびく
 		var goal := 1.0 if speed > 0.1 else 0.12
+		if airborne and rise < 0.0:
+			goal = 2.2
 		if move == &"jump":
 			goal = clampf((0.45 - move_time) * -3.0, 0.0, 1.7)
 		elif move == &"swing" and move_time > 0.42 and move_time < 0.7:

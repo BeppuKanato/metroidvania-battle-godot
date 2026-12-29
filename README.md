@@ -28,6 +28,10 @@
 `scenes/plaza_trial.tscn` を開いて F6（今のシーンだけ実行）。矢印キーか左スティックで、上下左右に歩ける。X=槌を振る、スペース=跳ぶ、Z=やられる、C=喜ぶ（動きは `scripts/diorama/doll.gd` の `MOVES` の表）。街とダンジョンを作り直す前に、質感を確かめるためのもので、ゲーム本体とはまだつながっていない。
 部品は `scripts/diorama/kit.gd`、塗りは `paint.gdshader`、広場は `plaza_trial.gd`、人形は `doll.gd`（紙人形だった頃の絵は `tools/make_paper_people.py` と `paper_person.gd`）。
 
+## 見た目の試作: 立体のダンジョン
+`scenes/dungeon_trial.tscn` を開いて F6。操作はゲーム本体と同じ（矢印、スペース、X）。Tab で、自動生成の迷宮に切り替わる。
+床・壁・柱・つた・ランタン・窓は、`scripts/diorama/maze_stage.gd` が部屋の形を読んで自動で並べる。カメラは遠めで固定（`dungeon_trial.gd` の `VIEW_TALL`）。
+
 ## 夜市（対戦の合間の街）
 最初の画面で「対戦する」を選ぶと、門の前の夜市に出る。
 - **門** … 次の試合の設定へ

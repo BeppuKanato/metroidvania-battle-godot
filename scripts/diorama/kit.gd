@@ -268,3 +268,29 @@ static func lamp(parent: Node3D, at: Vector3) -> void:
 	put(parent, lathe([[0.22, 0.0], [0.2, 0.14], [0.07, 0.22], [0.055, 2.5], [0.12, 2.56], [0.0, 2.6]], 16), at, paint(Color("6f6a78")))
 	put(parent, lathe([[0.0, 2.6], [0.16, 2.62], [0.22, 2.95], [0.0, 2.95]], 16), at, paint(Color("ffe3a0"), 0, Color.WHITE, 1.0, 0.02, 0.8))
 	put(parent, lathe([[0.27, 2.94], [0.16, 3.1], [0.0, 3.2]], 16), at, paint(Color("6f6a78")))
+
+
+## 小さな部品を、同じ塗りごとに1つの形へまとめる。数が多い迷宮でも軽くするため
+static func bake(from: Node3D, to: Node3D) -> int:
+	var tools := {}
+	_gather(from, Transform3D.IDENTITY, tools)
+	for material: Material in tools:
+		var one := MeshInstance3D.new()
+		one.mesh = (tools[material] as SurfaceTool).commit()
+		one.material_override = material
+		to.add_child(one)
+	from.free()
+	return tools.size()
+
+
+static func _gather(node: Node3D, place: Transform3D, tools: Dictionary) -> void:
+	for child in node.get_children():
+		if not child is Node3D:
+			continue
+		var at: Transform3D = place * child.transform
+		if child is MeshInstance3D:
+			if not tools.has(child.material_override):
+				tools[child.material_override] = SurfaceTool.new()
+				tools[child.material_override].begin(Mesh.PRIMITIVE_TRIANGLES)
+			tools[child.material_override].append_from(child.mesh, 0, at)
+		_gather(child, at, tools)

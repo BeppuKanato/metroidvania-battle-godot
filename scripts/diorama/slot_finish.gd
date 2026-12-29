@@ -20,6 +20,8 @@ var clock := 0.0
 var me: Doll
 var foe: Doll
 var face: SlotFace
+var lights: SlotLights
+var _party: Array[OmniLight3D] = []
 var _camera: Camera3D
 var _air: Environment
 var _done := {}
@@ -72,6 +74,8 @@ func _ready() -> void:
 		_sparks.append(_bit(Kit.block(Vector3(0.03, 0.2, 0.03), 0.01), Color("ffd9a0"), 2.4))
 	var layer := CanvasLayer.new()
 	add_child(layer)
+	lights = SlotLights.new() # 光は、リールや文字の後ろに置く
+	layer.add_child(lights)
 	face = SlotFace.new()
 	layer.add_child(face)
 	show_at(0.0, 0.0)
@@ -145,6 +149,9 @@ func _make_air() -> void:
 	_blade = _lamp(Color("8fd0ff"), 4.5)
 	_red = _lamp(Color("ff4a3a"), 4.5)
 	_gold = _lamp(Color("ffcf6a"), 16.0)
+	for i in 4: # 大当たりで、柱を虹色に照らす
+		_party.append(_lamp(Color.WHITE, 9.0))
+		_party[i].position = Vector3(-5.4 + i * 3.6, 2.6, -2.6)
 	_camera = Camera3D.new()
 	add_child(_camera)
 	_camera.make_current()
@@ -218,6 +225,8 @@ func show_at(time: float, delta: float) -> void:
 	_shine(time)
 	_fly(time)
 	_look(time)
+	lights.time = time
+	lights.queue_redraw()
 	face.time = time
 	face.queue_redraw()
 
@@ -269,12 +278,12 @@ func _shine(time: float) -> void:
 	var b := bright(time)
 	var big := time >= BURST
 	var since := time - BURST
-	_key.light_energy = 0.62 * (b if not big else 1.15)
+	_key.light_energy = 0.62 * (b if not big else 0.62) # 大当たりは部屋を暗くして、色の光を濃く見せる
 	_key.light_color = Color("d9d2ff") if not big else Color("ffe6b8")
-	_air.ambient_light_energy = 0.42 * b
-	_air.ambient_light_color = Color("8f88c4") if not big else Color("d8b0a0")
-	_air.fog_light_color = Color("2c2552") if not big else Color("2c2552").lerp(Color("c07a4a"), 0.75)
-	_air.glow_intensity = 0.55 if not big else 0.5 + 0.8 * exp(-since * 3.0)
+	_air.ambient_light_energy = 0.42 * b if not big else 0.30
+	_air.ambient_light_color = Color("8f88c4") if not big else Color("8f78c8")
+	_air.fog_light_color = Color("2c2552") if not big else Color("241a4a")
+	_air.glow_intensity = 0.55 if not big else 0.45 + 0.6 * exp(-since * 3.0)
 	_air.adjustment_saturation = 1.1 - 0.85 * smoothstep(MISS + 0.05, MISS + 0.4, time) * (1.0 - smoothstep(WAKE + 0.2, LOCK, time)) if not big else 1.2
 	var tint := heat(time)
 	var p := power(time) * (1.0 + 0.08 * sin(time * 21.0))
@@ -286,7 +295,10 @@ func _shine(time: float) -> void:
 	_red.position = foe.position + Vector3(-0.3, 1.6, 1.0)
 	_red.light_energy = 1.5 if time < BURST else 0.0
 	_gold.position = Vector3(0.6, 3.4, 2.4)
-	_gold.light_energy = 0.0 if not big else 1.3 + 4.0 * exp(-since * 2.4) + 0.5 * sin(since * 7.0)
+	for i in 4:
+		_party[i].light_color = Color.from_hsv(fposmod(time * 0.55 + i * 0.25, 1.0), 0.75, 1.0)
+		_party[i].light_energy = 0.0 if not big else 2.6 + 1.2 * sin(since * 8.0 + i * 1.6)
+	_gold.light_energy = 0.0 if not big else 0.55 + 3.0 * exp(-since * 3.5) + 0.2 * sin(since * 7.0)
 
 
 func _fly(time: float) -> void:

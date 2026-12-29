@@ -146,12 +146,7 @@ func _draw_cut() -> void:
 
 
 func _draw_burst(t: float) -> void:
-	var c := Vector2(640, 330)
-	var ray := smoothstep(0.0, 0.3, t)
-	for i in 16: # ゆっくり回る光の筋
-		var a := TAU * i / 16.0 + t * 0.22
-		draw_colored_polygon(PackedVector2Array([c, c + Vector2.from_angle(a) * 1100, c + Vector2.from_angle(a + 0.17) * 1100]), Color(Color("ffe08a"), 0.16 * ray))
-	draw_rect(Rect2(Vector2.ZERO, size), Color(Color("fff6d8"), 0.95 * (1.0 - smoothstep(0.05, 0.75, t)))) # 1回だけの、やわらかく引く光
+	draw_rect(Rect2(Vector2.ZERO, size), Color(Color("fff6d8"), 0.95 * (1.0 - smoothstep(0.04, 0.5, t)))) # 1回だけの、やわらかく引く光
 	Shout.draw(self, "撃破！", Vector2(560, 170), 176, t - 0.45, 9.0, Color("ffc02e"))
 	if t > 1.15:
 		var count := int(1280 * (1.0 - pow(1.0 - clampf((t - 1.15) / 1.5, 0.0, 1.0), 2.0)))
@@ -162,4 +157,4 @@ func _draw_burst(t: float) -> void:
 		var p := Vector2(500 - w / 2.0, 640)
 		draw_string_outline(Shout.FONT, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 30, INK)
 		draw_string_outline(Shout.FONT, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 14, Color.WHITE)
-		draw_string(Shout.FONT, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("f08a1e"))
+		draw_string(Shout.FONT, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("f08a1e").lerp(Color("ff4a6a"), 0.5 + 0.5 * sin(t * 6.0)))

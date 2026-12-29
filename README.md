@@ -221,3 +221,5 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 
 ## まだないもの
 モードBの決戦の残り2種（旗取り競走・王冠の取り合い）、遺伝による地図の進化と採点、オンライン対戦、音楽、試し場
+
+スロットの回せる試作は `tools/slot_trial/index.html`（ブラウザで開く）。当たりやすさと戻りは `node tools/slot_trial/odds.js`、賭ける枚数ごとの破産のしやすさは `node tools/slot_trial/bust.js`。

@@ -15,6 +15,7 @@ const WOOD := Color("b07c54")
 const GOLD := Color("f3c757")
 
 var camera: Camera3D
+var me: Doll
 var _bits := Node3D.new()
 
 
@@ -30,7 +31,7 @@ func _ready() -> void:
 	_make_shelf()
 	if lived:
 		_make_memories()
-	var me := Doll.new()
+	me = Doll.new()
 	add_child(me)
 	me.position = Vector3(0.1, 0.06, 0.5)
 	me.way = Vector2(0.25, 1)

@@ -31,6 +31,8 @@
 
 自分の部屋は `scenes/my_room.tscn`（`scripts/diorama/my_room.gd`）。`MyRoom.lived` で、暮らし始めた日としばらく暮らした後、`MyRoom.evening` で朝と夜が切り替わる。
 
+キャラクリは `scenes/mirror_trial.tscn`。鏡の枠の向こうに自分の部屋と人形を置いて「映った姿」に見せる `scripts/diorama/mirror_trial.gd` と、選ぶ紙の `mirror_panel.gd`。体の色・頭の形・目は `doll.gd` の `SKINS`・`HEADS`・`EYES`。声はまだ音がない。
+
 ## 見た目の試作: 立体の広場
 `scenes/plaza_trial.tscn` を開いて F6（今のシーンだけ実行）。矢印キーか左スティックで、上下左右に歩ける。X=槌を振る、スペース=跳ぶ、Z=やられる、C=喜ぶ（動きは `scripts/diorama/doll.gd` の `MOVES` の表）。街とダンジョンを作り直す前に、質感を確かめるためのもので、ゲーム本体とはまだつながっていない。
 部品は `scripts/diorama/kit.gd`、塗りは `paint.gdshader`、広場は `plaza_trial.gd`、人形は `doll.gd`（紙人形だった頃の絵は `tools/make_paper_people.py` と `paper_person.gd`）。

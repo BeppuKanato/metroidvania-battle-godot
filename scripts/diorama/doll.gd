@@ -13,6 +13,11 @@ const LOOKS := {
 	"violet": { cloth = "b797d6", hat = "ears", tint = "8f6fbe", extra = "bow" },
 }
 
+## 鏡の前で選べるもの。体の色は、頭と手の色
+const SKINS := ["f7f3ea", "f6d9c0", "f4b8a8", "f2a0b4", "e8a45c", "f3d274", "b9d98a", "86c9a0", "8fd0dc", "8fb0e6", "b9a0e0", "8d8794"]
+const HEADS := ["round", "cat", "bunny", "bear", "horn", "drop"]
+const EYES := ["tall", "round", "sleepy", "smile", "shiny", "sharp"]
+
 ## 体の状態。lean=前かがみ roll=横の傾き twist=ひねり squash=のびちぢみ lift=高さ ahead=前へ出る nod=頭の前後
 ## right・left=手の位置 tool=持ち物の角度（0で真上、90で前）。角度は度
 const REST := { lean = 0.0, roll = 0.0, twist = 0.0, squash = 0.0, lift = 0.0, ahead = 0.0, nod = 0.0,
@@ -36,6 +41,12 @@ const MOVES := {
 		[0.69, { squash = -0.22, nod = 8.0, right = Vector3(-0.46, 0.34, 0.12), left = Vector3(0.46, 0.34, 0.12) }],
 		[0.83, { squash = 0.05 }],
 		[0.95, {}]],
+	&"hop": [ # 鏡の前で、見た目が変わったときの小さな弾み
+		[0.00, { squash = -0.10 }],
+		[0.12, { squash = 0.07, lift = 0.10, right = Vector3(-0.40, 0.56, 0.12), left = Vector3(0.40, 0.56, 0.12) }],
+		[0.24, { squash = -0.07 }],
+		[0.36, { squash = 0.02 }],
+		[0.46, {}]],
 	&"hurt": [
 		[0.00, {}],
 		[0.05, { lean = -30.0, roll = 9.0, ahead = -0.16, lift = 0.10, squash = -0.10, nod = -14.0, right = Vector3(-0.44, 0.74, 0.36), left = Vector3(0.44, 0.70, 0.36) }],
@@ -72,7 +83,8 @@ var _left := Node3D.new()
 var _tool: Node3D
 var _heavy := false           ## 長い物を持っているか。顔にかぶらないよう、肩にかつぐ
 var _tail: Node3D
-var _eyes: Array[MeshInstance3D] = []
+var _eyes: Array[Node3D] = []
+var _skin := SKIN
 var _facing := 0.0
 var _step := 0.0
 var _blink := 2.0
@@ -83,10 +95,11 @@ func setup(who: String) -> void:
 	dress(LOOKS[who])
 
 
-## l: { cloth=服の色, hat=帽子の形, tint=帽子の色, extra=持ち物 }
+## l: { cloth=服の色, hat=帽子の形, tint=帽子の色, extra=持ち物, skin=体の色, head=頭の形, eyes=目 }
 func dress(l: Dictionary) -> void:
 	var cloth := Color(l.cloth)
 	var tint := Color(l.get("tint", l.cloth))
+	_skin = Color(l.get("skin", SKIN))
 	add_child(_body)
 	_head.position.y = 0.98
 	for part: Node3D in [_head, _right, _left]:
@@ -95,12 +108,12 @@ func dress(l: Dictionary) -> void:
 	for x: float in [-0.11, 0.11]:
 		_ball(_body, Vector3(x, 0.05, 0.03), Vector3(0.09, 0.055, 0.12), DARK)
 	Kit.put(_body, Kit.lathe([[0.0, 0.07], [0.3, 0.07], [0.35, 0.1], [0.345, 0.15], [0.28, 0.34], [0.2, 0.56], [0.12, 0.74], [0.0, 0.8]], 32), Vector3.ZERO, _paint(cloth))
-	_ball(_head, Vector3.ZERO, Vector3(0.3, 0.285, 0.29), SKIN)
+	_make_head(String(l.get("head", "round")))
 	for hand: Node3D in [_right, _left]:
-		_ball(hand, Vector3.ZERO, Vector3(0.085, 0.085, 0.085), SKIN)
+		_ball(hand, Vector3.ZERO, Vector3(0.085, 0.085, 0.085), _skin)
 	for x: float in [-1.0, 1.0]: # 目とほお
-		_eyes.append(_ball(_head, Vector3(x * 0.1, -0.01, 0.268), Vector3(0.026, 0.044, 0.02), DARK))
-		_ball(_head, Vector3(x * 0.158, -0.08, 0.236), Vector3(0.044, 0.026, 0.02), Color("f3bdb0"))
+		_eyes.append(_make_eye(x, String(l.get("eyes", "tall"))))
+		_ball(_head, Vector3(x * 0.158, -0.08, 0.236), Vector3(0.044, 0.026, 0.02), Color("f3bdb0") if _skin == SKIN else _skin.lerp(Color("f0808e"), 0.62))
 	match String(l.hat):
 		"chef":
 			Kit.put(_hat, Kit.lathe([[0.2, 0.16], [0.225, 0.32], [0.0, 0.34]], 28), Vector3.ZERO, Kit.paint(Color("fffaf0")))
@@ -164,6 +177,62 @@ func dress(l: Dictionary) -> void:
 				_ball(_body, Vector3(-0.02, 0.55 + sin(a) * 0.38, -0.2 - cos(a) * 0.17), Vector3(0.025, 0.07, 0.03), Color("a8744a"))
 	_facing = _turn()
 	_pose(REST, 0.0)
+
+
+## 頭の形。輪郭だけで見分けがつくように、上の形を変える
+func _make_head(kind: String) -> void:
+	var skin := _paint(_skin, 0.04)
+	var inner := _paint(_skin.lerp(Color("f7a3ac"), 0.72), 0.04)
+	if kind == "drop":
+		var line := []
+		for i in 41: # 下は丸、上は先へ向かって細くなる
+			var a := -PI / 2.0 + PI * i / 40.0
+			var up := maxf(0.0, sin(a))
+			line.append([cos(a) * 0.3 * (1.0 - 0.38 * up * up) + 0.0, sin(a) * 0.285 + 0.25 * pow(up, 3.0)])
+		Kit.put(_head, Kit.lathe(line, 40), Vector3.ZERO, skin)
+		_ball(_head, Vector3(0, 0.525, 0), Vector3(0.05, 0.05, 0.05), _skin)
+		return
+	_ball(_head, Vector3.ZERO, Vector3(0.3, 0.285, 0.29), _skin)
+	for x: float in [-1.0, 1.0]:
+		match kind:
+			"cat":
+				Kit.put(_head, Kit.lathe([[0.115, 0.0], [0.085, 0.12], [0.03, 0.23], [0.0, 0.25]], 20), Vector3(x * 0.175, 0.17, 0), skin, Vector3(0, 0, -x * 20), Vector3(1, 1, 0.7))
+				Kit.put(_head, Kit.lathe([[0.07, 0.0], [0.045, 0.09], [0.0, 0.17]], 20), Vector3(x * 0.18, 0.2, 0.05), inner, Vector3(0, 0, -x * 20), Vector3(1, 1, 0.6))
+			"bunny":
+				Kit.put(_head, Kit.ball(1.0), Vector3(x * 0.125, 0.45, -0.02), skin, Vector3(0, 0, -x * 10), Vector3(0.078, 0.27, 0.055))
+				Kit.put(_head, Kit.ball(1.0), Vector3(x * 0.127, 0.45, 0.022), inner, Vector3(0, 0, -x * 10), Vector3(0.042, 0.2, 0.03))
+			"bear":
+				_ball(_head, Vector3(x * 0.215, 0.215, 0), Vector3(0.115, 0.115, 0.07), _skin)
+				Kit.put(_head, Kit.ball(1.0), Vector3(x * 0.218, 0.215, 0.045), inner, Vector3.ZERO, Vector3(0.068, 0.068, 0.04))
+			"horn":
+				for i in 18: # 外へ張り出して、上へ曲がる角
+					var t := i / 17.0
+					_ball(_head, Vector3(x * (0.2 + sin(t * 1.6) * 0.13), 0.17 + t * 0.24, 0), Vector3.ONE * lerpf(0.072, 0.026, t), Color("fff0cf").lerp(Color("e8b878"), t))
+
+
+func _make_eye(x: float, kind: String) -> Node3D:
+	var n := Node3D.new()
+	n.position = Vector3(x * 0.1, -0.01, 0.268)
+	_head.add_child(n)
+	match kind:
+		"round": _ball(n, Vector3.ZERO, Vector3(0.04, 0.04, 0.022), DARK)
+		"sleepy":
+			for i in 7: # とろんと下がった、半分の目
+				_ball(n, Vector3((i - 3) * 0.014, -0.004 - absf(i - 3) * 0.001, 0.004), Vector3(0.013, 0.011, 0.012), DARK)
+			_ball(n, Vector3(0, -0.018, -0.002), Vector3(0.032, 0.026, 0.02), DARK)
+		"smile":
+			for i in 11:
+				var a := PI * i / 10.0
+				_ball(n, Vector3(cos(a) * 0.045, sin(a) * 0.04 - 0.015, 0.002), Vector3(0.012, 0.012, 0.012), DARK)
+		"shiny":
+			_ball(n, Vector3.ZERO, Vector3(0.045, 0.058, 0.022), DARK)
+			Kit.put(n, Kit.ball(1.0), Vector3(0.012, 0.022, 0.02), Kit.paint(Color.WHITE, 0, Color.WHITE, 1.0, 0.0, 0.6), Vector3.ZERO, Vector3(0.016, 0.018, 0.008))
+			Kit.put(n, Kit.ball(1.0), Vector3(-0.014, -0.022, 0.018), Kit.paint(Color.WHITE, 0, Color.WHITE, 1.0, 0.0, 0.6), Vector3.ZERO, Vector3(0.009, 0.01, 0.007))
+		"sharp":
+			_ball(n, Vector3(0, -0.006, 0), Vector3(0.03, 0.038, 0.02), DARK)
+			Kit.put(n, Kit.ball(1.0), Vector3(x * 0.004, 0.052, 0.0), _paint(DARK, 0.04), Vector3(0, 0, x * 24), Vector3(0.056, 0.014, 0.018))
+		_: _ball(n, Vector3.ZERO, Vector3(0.026, 0.044, 0.02), DARK)
+	return n
 
 
 func _ball(parent: Node3D, at: Vector3, half: Vector3, color: Color) -> MeshInstance3D:
@@ -283,7 +352,7 @@ func _pose(p: Dictionary, delta: float) -> void:
 		_tool.rotation_degrees.x = p.tool
 	var shut := move == &"hurt" or _blink < 0.0
 	for eye in _eyes:
-		eye.scale.y = 0.010 if shut else 0.044
+		eye.scale.y = 0.22 if shut else 1.0
 	if _tail: # マフラーは、動いた分だけ遅れてなびく
 		var goal := 1.0 if speed > 0.1 else 0.12
 		if airborne and rise < 0.0:

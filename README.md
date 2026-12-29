@@ -233,3 +233,9 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 お願いの「灯台」は `scenes/lighthouse_trial.tscn`（`scripts/diorama/lighthouse_trial.gd`、橋の場面を土台にしている）。音は `python3 tools/make_lighthouse_sound.py 出力.wav`。
 
 「貢献」のEDは `scenes/end_give_trial.tscn`（`scripts/diorama/end_give_trial.gd`、橋の場面を土台にしている）。真っ暗な街に灯りがともり、助けてきた人たちが「出すよ！」と言って、みんなでごはんを食べる。音は `python3 tools/make_end_give_sound.py 出力.wav`。
+
+残りの3つのEDは `scripts/diorama/end_trial.gd` を土台にしている。
+
+- 成長: `scenes/end_grow_trial.tscn`。新人に戦い方を教え、2人の動きがそろう。音は `tools/make_end_grow_sound.py`
+- 資産: `scenes/end_voyage_trial.tscn`。船で街を出て、知らない島に着く。音は `tools/make_end_voyage_sound.py`
+- 破産: `scenes/end_broke_trial.tscn`。部屋の物が運び出され、つぎの朝は食堂で皿洗い。音は `tools/make_end_broke_sound.py`

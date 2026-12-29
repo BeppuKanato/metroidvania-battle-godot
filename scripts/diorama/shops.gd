@@ -318,3 +318,114 @@ static func harbor(parent: Node3D, at: Vector3) -> void:
 	Kit.put(b, Kit.block(Vector3(3.6, 0.1, 1.2), 0.03), Vector3(-0.1, 0.92, 0), Kit.paint(Color("e0b684")))
 	Kit.put(b, Kit.lathe([[0.08, 0.0], [0.06, 3.9]], 10), Vector3(0.2, 0.8, 0), Kit.paint(Color("8a5f42")))
 	Kit.put(b, Kit.extrude(PackedVector2Array([Vector2(0, 0), Vector2(0, 2.9), Vector2(-1.8, 0.2)]), 0.08, 0.03), Vector3(0.1, 1.5, 0), Kit.paint(Color("fff4df")))
+
+
+## ギルドの印。迷宮を照らすランタン
+static func lantern(n: Node3D, at: Vector3, size: float, frame := Color("8a5f42")) -> void:
+	var g := Node3D.new()
+	g.position = at
+	g.scale = Vector3.ONE * size
+	n.add_child(g)
+	var iron := Kit.paint(frame)
+	Kit.put(g, Kit.lathe([[0.0, -0.5], [0.34, -0.5], [0.36, -0.4], [0.28, -0.34], [0.0, -0.34]], 20), Vector3.ZERO, iron)
+	Kit.put(g, Kit.lathe([[0.22, -0.34], [0.3, -0.1], [0.28, 0.12], [0.2, 0.26]], 20), Vector3.ZERO, Kit.paint(Color("ffd98a"), 0, Color.WHITE, 1.0, 0.02, 0.6 + Kit.night * 1.2))
+	Kit.put(g, Kit.lathe([[0.36, 0.24], [0.3, 0.32], [0.1, 0.48], [0.0, 0.5]], 20), Vector3.ZERO, iron)
+	for i in 4:
+		var a := TAU * (i + 0.5) / 4.0
+		Kit.put(g, Kit.block(Vector3(0.05, 0.62, 0.05), 0.02), Vector3(cos(a) * 0.29, -0.05, sin(a) * 0.29), iron)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.09
+	ring.outer_radius = 0.14
+	Kit.put(g, ring, Vector3(0, 0.6, 0), iron, Vector3(90, 0, 0))
+
+
+## お願いの貼り紙が並ぶ板。wide と tall は板の大きさ
+static func board(n: Node3D, at: Vector3, wide: float, tall: float, turn := 0.0) -> void:
+	var b := Node3D.new()
+	b.position = at
+	b.rotation_degrees.y = turn
+	n.add_child(b)
+	Kit.put(b, Kit.block(Vector3(wide + 0.22, tall + 0.22, 0.12), 0.06), Vector3.ZERO, Kit.paint(Color("8a5f42")))
+	Kit.put(b, Kit.block(Vector3(wide, tall, 0.14), 0.03), Vector3(0, 0, 0.02), Kit.paint(Color("d2a878")))
+	var across := maxi(2, int(wide / 0.52))
+	var down := maxi(2, int(tall / 0.58))
+	for i in across * down:
+		if i % 7 == 5: # はがされた跡
+			continue
+		var p := Vector3((i % across - (across - 1) / 2.0) * wide / across, (i / across - (down - 1) / 2.0) * tall / down, 0.11)
+		var tilt := float((i * 37) % 13 - 6)
+		Kit.put(b, Kit.block(Vector3(0.36, 0.44, 0.03), 0.02), p, Kit.paint([Color("fffaf0"), Color("ffedc2"), Color("f7dcd4"), Color("dcebe6")][i * 3 % 4]), Vector3(0, 0, tilt))
+		for k in 3: # 文字の行
+			Kit.put(b, Kit.block(Vector3([0.24, 0.2, 0.13][k], 0.022, 0.02), 0.008), p + Vector3(0, 0.05 - k * 0.075, 0.02), Kit.paint(Color("b7a08e")), Vector3(0, 0, tilt))
+		Kit.put(b, Kit.ball(0.04), p + Vector3(0, 0.17, 0.03), Kit.paint([Color("d9554a"), Color("5f8fc0"), Color("67a066")][i % 3]))
+
+
+## ギルド。冒険者の拠点。2階建てで、扉はいつも開いている
+static func guild(parent: Node3D, at: Vector3, turn: float) -> void:
+	var n := Node3D.new()
+	n.position = at
+	n.rotation_degrees.y = turn
+	parent.add_child(n)
+	var wide := 6.6
+	var deep := 4.4
+	var wood := Kit.paint(Color("94664a"))
+	var stone := Kit.paint(Color("dccbb2"), 1, Color("bba78b"), 1.5, 0.08)
+	var roof := Color("3f8a86")
+	# 1階は石、2階は白い壁に木の骨組み
+	Kit.put(n, Kit.block(Vector3(wide, 2.9, deep), 0.1), Vector3(0, 1.45, -deep / 2.0), stone)
+	Kit.put(n, Kit.extrude(Kit.arch(wide + 0.3, 2.1, 1.9), deep + 0.3, 0.1), Vector3(0, 2.8, -deep / 2.0 + 0.05), Kit.paint(Color("f8ead0"), 0, Color.WHITE, 1.0, 0.1))
+	Kit.put(n, Kit.extrude(Kit.shell(wide + 0.36, 2.0, 1.92, 0.36), deep + 1.0, 0.14), Vector3(0, 2.8, -deep / 2.0 + 0.1), Kit.paint(roof, 3, Color.WHITE, 1.5, 0.12))
+	Kit.put(n, Kit.extrude(Kit.shell(wide + 0.32, 2.04, 1.88, 0.15), 0.16, 0.05), Vector3(0, 2.8, 0.62), Kit.paint(GOLD))
+	Kit.put(n, Kit.block(Vector3(wide + 0.55, 0.3, deep + 0.5), 0.07), Vector3(0, 2.85, -deep / 2.0 + 0.05), wood)
+	for x: float in [-3.3, -1.75, 1.75, 3.3]:
+		Kit.put(n, Kit.block(Vector3(0.22, 2.1, 0.16), 0.05), Vector3(x, 3.95, 0.24), wood)
+	for s: float in [-1.0, 1.0]:
+		Kit.put(n, Kit.block(Vector3(0.17, 1.9, 0.12), 0.04), Vector3(s * 2.52, 3.9, 0.22), wood, Vector3(0, 0, s * 40))
+	Kit.put(n, Kit.block(Vector3(wide + 0.3, 0.18, 0.16), 0.05), Vector3(0, 4.95, 0.24), wood)
+	for x: float in [-0.95, 0.95]:
+		Kit.window(n, Vector3(x, 3.4, 0.22), 0.8, 1.1, true)
+	# 開いた大扉。中の灯りが見える
+	Kit.put(n, Kit.extrude(Kit.arch(2.75, 1.5, 0.95), 0.5, 0.1), Vector3(0, 0, 0.02), Kit.paint(Color("f3e4c8")))
+	Kit.put(n, Kit.extrude(Kit.arch(2.25, 1.45, 0.75), 0.5, 0.03), Vector3(0, 0, 0.05), Kit.paint(Color("e8a45c").lerp(Color("ffb765"), Kit.night), 0, Color.WHITE, 1.0, 0.08, 0.1 + Kit.night * 0.55))
+	Kit.put(n, Kit.block(Vector3(1.5, 0.5, 0.05), 0.04), Vector3(0, 0.45, 0.31), Kit.paint(Color("b87a48"))) # 奥の受付の影
+	Kit.put(n, Kit.ball(0.17), Vector3(0, 0.98, 0.27), Kit.paint(Color("fff4df")), Vector3.ZERO, Vector3(1, 1, 0.4))
+	lantern(n, Vector3(0, 1.75, 0.4), 0.42)
+	for s: float in [-1.0, 1.0]:
+		var leaf := Node3D.new()
+		leaf.position = Vector3(s * 1.2, 0, 0.32)
+		leaf.rotation_degrees.y = s * 118.0 # 手前へ開いた扉
+		leaf.scale.x = -s
+		n.add_child(leaf)
+		Kit.put(leaf, Kit.block(Vector3(1.05, 1.95, 0.12), 0.05), Vector3(0.52, 0.98, 0), Kit.paint(Color("a35d44")))
+		for y: float in [0.45, 1.5]:
+			Kit.put(leaf, Kit.block(Vector3(0.95, 0.1, 0.16), 0.03), Vector3(0.52, y, 0), Kit.paint(Color("6f6a78")))
+	for i in 2: # 上がり段
+		Kit.put(n, Kit.block(Vector3(3.6 - i * 0.5, 0.14, 1.1 - i * 0.4), 0.05), Vector3(0, 0.05 + i * 0.1, 0.75 - i * 0.2), Kit.paint(Color("e6dccd")))
+	# 大きな看板。ギルドの印
+	Kit.put(n, Kit.lathe([[0.0, -0.07], [0.72, -0.07], [0.8, 0.0], [0.72, 0.07], [0.0, 0.07]], 32), Vector3(0, 5.45, 0.4), Kit.paint(Color("2f6d70")), Vector3(90, 0, 0))
+	Kit.put(n, Kit.lathe([[0.7, 0.04], [0.74, 0.1], [0.8, 0.04]], 32), Vector3(0, 5.45, 0.4), Kit.paint(GOLD), Vector3(90, 0, 0))
+	lantern(n, Vector3(0, 5.4, 0.55), 0.95, GOLD)
+	for s: float in [-1.0, 1.0]: # 垂れ幕と、壁の灯り
+		Kit.put(n, Kit.extrude(PackedVector2Array([Vector2(-0.34, 0), Vector2(-0.34, -1.75), Vector2(0, -1.4), Vector2(0.34, -1.75), Vector2(0.34, 0)]), 0.07, 0.02), Vector3(s * 1.78, 2.62, 0.16), Kit.paint(Color("3f8a86")))
+		Kit.put(n, Kit.lathe([[0.0, -0.03], [0.18, -0.03], [0.18, 0.03], [0.0, 0.03]], 18), Vector3(s * 1.78, 2.05, 0.21), Kit.paint(GOLD), Vector3(90, 0, 0))
+	board(n, Vector3(-2.72, 1.3, 0.12), 0.95, 1.2)
+	Kit.window(n, Vector3(2.72, 0.95, 0.04), 0.75, 1.0, true)
+	Kit.barrel(n, Vector3(3.0, 0, 0.75))
+	_sword(n, Vector3(2.95, 0.6, 0.7), Vector3(0, 0, 10))
+	_sword(n, Vector3(3.12, 0.55, 0.78), Vector3(0, 50, -8))
+	# 屋根の鐘。誰かが帰ると鳴る
+	var top := Vector3(0, 6.95, -1.5)
+	Kit.put(n, Kit.block(Vector3(1.7, 0.9, 1.7), 0.08), top + Vector3(0, -0.05, 0), Kit.paint(Color("f8ead0")))
+	Kit.put(n, Kit.block(Vector3(1.9, 0.16, 1.9), 0.05), top + Vector3(0, 0.45, 0), wood)
+	for x: float in [-0.68, 0.68]:
+		for z: float in [-0.68, 0.68]:
+			Kit.put(n, Kit.block(Vector3(0.16, 1.35, 0.16), 0.04), top + Vector3(x, 1.15, z), wood)
+	Kit.put(n, Kit.lathe([[0.0, 0.0], [0.42, 0.0], [0.44, 0.06], [0.33, 0.22], [0.27, 0.5], [0.14, 0.66], [0.0, 0.68]], 24), top + Vector3(0, 0.75, 0), Kit.paint(GOLD, 0, Color.WHITE, 1.0, 0.05, 0.12))
+	Kit.put(n, Kit.ball(0.1), top + Vector3(0, 0.72, 0), wood)
+	var cap := []
+	for i in 9:
+		var a := PI / 2.0 * i / 8.0
+		cap.append([cos(a) * 1.28, 1.8 + sin(a) * 1.05])
+	Kit.put(n, Kit.lathe(cap, 28), top, Kit.paint(roof, 3, Color.WHITE, 1.5, 0.12))
+	Kit.put(n, Kit.lathe([[0.0, 1.8], [1.28, 1.8]], 28), top, wood)
+	Kit.put(n, Kit.ball(0.15), top + Vector3(0, 2.92, 0), Kit.paint(GOLD))

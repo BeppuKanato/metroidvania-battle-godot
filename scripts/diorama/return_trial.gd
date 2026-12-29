@@ -11,6 +11,7 @@ const PICKED := 9.5          ## 飾る宝を選ぶ
 const SELL := 10.7           ## 「換金する」を押す
 const RESULT := 13.9         ## 結果の紙が出る
 const END := 18.5
+const FAST := 3.0            ## 早送りの速さ
 
 ## 持ち帰った宝。[種類, 名前, 値段, 飾るか]
 const LOOT := [["cup", "金の杯", 120, false], ["gem", "赤い宝石", 90, false], ["vase", "古いつぼ", 60, false], ["orb", "青い玉", 160, true], ["crown", "王の冠", 200, false]]
@@ -42,8 +43,15 @@ func _ready() -> void:
 	show_at(0.0)
 
 
+## ボタンを押している間だけ早送り。宝を選んでいる間は、押しまちがえないように等速のまま
 func _process(delta: float) -> void:
+	var choosing := clock > LINED and clock < SELL
+	Engine.time_scale = FAST if Input.is_action_pressed(&"ui_accept") and not choosing else 1.0
 	show_at(clock + delta)
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
 
 
 ## 決まった秒になったら、1回だけする

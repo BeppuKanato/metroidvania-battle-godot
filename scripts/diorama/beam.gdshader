@@ -6,5 +6,5 @@ uniform float power = 0.22;
 void fragment() {
 	float rim = pow(abs(dot(NORMAL, VIEW)), 1.6);
 	ALBEDO = color;
-	ALPHA = power * rim * pow(1.0 - UV.y, 0.8);
+	ALPHA = power * rim * pow(clamp(1.0 - UV.y * 2.0, 0.0, 1.0), 0.8); // 筒の横の面は、UV.y が 0〜0.5;
 }

@@ -41,6 +41,11 @@ const MOVES := {
 		[0.69, { squash = -0.22, nod = 8.0, right = Vector3(-0.46, 0.34, 0.12), left = Vector3(0.46, 0.34, 0.12) }],
 		[0.83, { squash = 0.05 }],
 		[0.95, {}]],
+	&"dive": [ # 穴へ飛び込む。しゃがんで、両手を上げて跳ぶ
+		[0.00, {}],
+		[0.16, { squash = -0.20, lean = 10.0, right = Vector3(-0.38, 0.28, -0.12), left = Vector3(0.38, 0.28, -0.12) }],
+		[0.28, { squash = 0.16, lean = 6.0, right = Vector3(-0.34, 1.20, 0.1), left = Vector3(0.34, 1.20, 0.1) }],
+		[1.60, { squash = 0.10, lean = 4.0, right = Vector3(-0.40, 1.16, 0.05), left = Vector3(0.40, 1.16, 0.05) }]],
 	&"hop": [ # 鏡の前で、見た目が変わったときの小さな弾み
 		[0.00, { squash = -0.10 }],
 		[0.12, { squash = 0.07, lift = 0.10, right = Vector3(-0.40, 0.56, 0.12), left = Vector3(0.40, 0.56, 0.12) }],
@@ -108,7 +113,7 @@ func dress(l: Dictionary) -> void:
 	for x: float in [-0.11, 0.11]:
 		_ball(_body, Vector3(x, 0.05, 0.03), Vector3(0.09, 0.055, 0.12), DARK)
 	Kit.put(_body, Kit.lathe([[0.0, 0.07], [0.3, 0.07], [0.35, 0.1], [0.345, 0.15], [0.28, 0.34], [0.2, 0.56], [0.12, 0.74], [0.0, 0.8]], 32), Vector3.ZERO, _paint(cloth))
-	_make_head(String(l.get("head", "round")))
+	_make_head(String(l.get("head", "round")), String(l.hat))
 	for hand: Node3D in [_right, _left]:
 		_ball(hand, Vector3.ZERO, Vector3(0.085, 0.085, 0.085), _skin)
 	for x: float in [-1.0, 1.0]: # 目とほお
@@ -133,7 +138,7 @@ func dress(l: Dictionary) -> void:
 		"ears":
 			_hat.rotation_degrees.x = -14
 			Kit.put(_hat, Kit.lathe([[0.29, 0.03], [0.322, 0.05], [0.31, 0.14], [0.23, 0.25], [0.11, 0.31], [0.0, 0.32]], 36), Vector3.ZERO, _paint(tint))
-			for x: float in [-1.0, 1.0]:
+			for x: float in ([-1.0, 1.0] if String(l.get("head", "round")) == "round" else []): # 自分の耳や角があれば、帽子の耳は付けない
 				Kit.put(_hat, Kit.lathe([[0.1, 0.0], [0.055, 0.13], [0.0, 0.24]], 18), Vector3(x * 0.17, 0.22, 0.0), _paint(tint), Vector3(0, 0, -x * 16))
 		"cap":
 			_hat.rotation_degrees.x = -8
@@ -151,6 +156,8 @@ func dress(l: Dictionary) -> void:
 		"helm":
 			Kit.put(_hat, Kit.lathe([[0.325, -0.06], [0.33, 0.1], [0.24, 0.27], [0.1, 0.33], [0.0, 0.34]], 32), Vector3(0, 0, -0.04), _paint(Color("a9b3c4")), Vector3(-16, 0, 0))
 			_ball(_hat, Vector3(0, 0.42, -0.06), Vector3(0.06, 0.15, 0.13), tint)
+	if String(l.get("head", "")) == "drop" and l.hat in ["witch", "chef"]:
+		_hat.scale.y = 0.8 # しずくの先が、高い帽子の上に出るように
 	match String(l.get("extra", "")):
 		"scarf":
 			var red := _paint(Color("e0604c"))
@@ -180,7 +187,12 @@ func dress(l: Dictionary) -> void:
 
 
 ## 頭の形。輪郭だけで見分けがつくように、上の形を変える
-func _make_head(kind: String) -> void:
+## 帽子をかぶっていても、耳や角はその上から出す。帽子の形に合わせて [外へ, 上へ] ずらす
+const EAR_OUT := { "cap": [0.03, 0.10], "witch": [0.09, 0.05], "chef": [0.09, 0.05], "crown": [0.09, 0.02], "straw": [0.09, 0.03], "helm": [0.04, 0.12], "hood": [0.05, 0.11], "ears": [0.04, 0.10] }
+
+
+func _make_head(kind: String, hat := "") -> void:
+	var out: Array = EAR_OUT.get(hat, [0.0, 0.0])
 	var skin := _paint(_skin, 0.04)
 	var inner := _paint(_skin.lerp(Color("f7a3ac"), 0.72), 0.04)
 	if kind == "drop":
@@ -194,20 +206,23 @@ func _make_head(kind: String) -> void:
 		return
 	_ball(_head, Vector3.ZERO, Vector3(0.3, 0.285, 0.29), _skin)
 	for x: float in [-1.0, 1.0]:
+		var ear := Node3D.new()
+		ear.position = Vector3(x * out[0], out[1], 0)
+		_head.add_child(ear)
 		match kind:
 			"cat":
-				Kit.put(_head, Kit.lathe([[0.115, 0.0], [0.085, 0.12], [0.03, 0.23], [0.0, 0.25]], 20), Vector3(x * 0.175, 0.17, 0), skin, Vector3(0, 0, -x * 20), Vector3(1, 1, 0.7))
-				Kit.put(_head, Kit.lathe([[0.07, 0.0], [0.045, 0.09], [0.0, 0.17]], 20), Vector3(x * 0.18, 0.2, 0.05), inner, Vector3(0, 0, -x * 20), Vector3(1, 1, 0.6))
+				Kit.put(ear, Kit.lathe([[0.115, 0.0], [0.085, 0.12], [0.03, 0.23], [0.0, 0.25]], 20), Vector3(x * 0.175, 0.17, 0), skin, Vector3(0, 0, -x * 20), Vector3(1, 1, 0.7))
+				Kit.put(ear, Kit.lathe([[0.07, 0.0], [0.045, 0.09], [0.0, 0.17]], 20), Vector3(x * 0.18, 0.2, 0.05), inner, Vector3(0, 0, -x * 20), Vector3(1, 1, 0.6))
 			"bunny":
-				Kit.put(_head, Kit.ball(1.0), Vector3(x * 0.125, 0.45, -0.02), skin, Vector3(0, 0, -x * 10), Vector3(0.078, 0.27, 0.055))
-				Kit.put(_head, Kit.ball(1.0), Vector3(x * 0.127, 0.45, 0.022), inner, Vector3(0, 0, -x * 10), Vector3(0.042, 0.2, 0.03))
+				Kit.put(ear, Kit.ball(1.0), Vector3(x * 0.125, 0.45, -0.02), skin, Vector3(0, 0, -x * 10), Vector3(0.078, 0.27, 0.055))
+				Kit.put(ear, Kit.ball(1.0), Vector3(x * 0.127, 0.45, 0.022), inner, Vector3(0, 0, -x * 10), Vector3(0.042, 0.2, 0.03))
 			"bear":
-				_ball(_head, Vector3(x * 0.215, 0.215, 0), Vector3(0.115, 0.115, 0.07), _skin)
-				Kit.put(_head, Kit.ball(1.0), Vector3(x * 0.218, 0.215, 0.045), inner, Vector3.ZERO, Vector3(0.068, 0.068, 0.04))
+				_ball(ear, Vector3(x * 0.215, 0.215, 0), Vector3(0.115, 0.115, 0.07), _skin)
+				Kit.put(ear, Kit.ball(1.0), Vector3(x * 0.218, 0.215, 0.045), inner, Vector3.ZERO, Vector3(0.068, 0.068, 0.04))
 			"horn":
 				for i in 18: # 外へ張り出して、上へ曲がる角
 					var t := i / 17.0
-					_ball(_head, Vector3(x * (0.2 + sin(t * 1.6) * 0.13), 0.17 + t * 0.24, 0), Vector3.ONE * lerpf(0.072, 0.026, t), Color("fff0cf").lerp(Color("e8b878"), t))
+					_ball(ear, Vector3(x * (0.2 + sin(t * 1.6) * 0.13), 0.17 + t * 0.24, 0), Vector3.ONE * lerpf(0.072, 0.026, t), Color("fff0cf").lerp(Color("e8b878"), t))
 
 
 func _make_eye(x: float, kind: String) -> Node3D:

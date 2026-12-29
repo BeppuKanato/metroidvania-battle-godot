@@ -5,9 +5,9 @@ extends Node3D
 ## 時間（秒）だけで全部の場所が決まる。だから途中で飛ばしても、同じ所に着地する。
 
 const WALK := 1.7            ## ふちに着く
-const PRESS := 5.0           ## 「飛び込む」を押す
-const LEAP := 5.28           ## 足が離れる
-const DARK := 6.25           ## 画面が穴の暗さに包まれ、縦穴の場面に替わる
+const PRESS := 3.0           ## 「飛び込む」を押す
+const LEAP := 3.28           ## 足が離れる
+const DARK := 4.25           ## 画面が穴の暗さに包まれ、縦穴の場面に替わる
 const SPLIT := 46            ## 縦穴の底。ここから4つの入口に分かれる
 const GATES := [15, 19, 23, 27]
 const MINE := 2              ## 自分の入口
@@ -19,8 +19,8 @@ const PARTY := [
 	{ cloth = "eee0c4", hat = "", extra = "scarf", skin = "8fd0dc", head = "cat", eyes = "shiny" },
 	{ cloth = "8cbf7c", hat = "hood", tint = "67a066", extra = "", skin = "f7f3ea", head = "horn", eyes = "round" },
 ]
-## ふちの、立つ所と来る所
-const RIM := [[Vector3(-2.75, 0, 2.75), Vector3(-6.5, 0, 6.6), 2.1], [Vector3(3.0, 0, 2.45), Vector3(7.6, 0, 6.4), 2.5], [Vector3(0.0, 0, 3.95), Vector3(0.7, 0, 8.6), 0.0], [Vector3(3.95, 0, -0.4), Vector3(8.6, 0, -1.4), 2.9]]
+## ふちの、立つ所と来る所と、歩きだす秒。1人で遊ぶときは、ほかの3人は先に来て待っている（だから負の秒）
+const RIM := [[Vector3(-2.75, 0, 2.75), Vector3(-6.5, 0, 6.6), -9.0], [Vector3(3.0, 0, 2.45), Vector3(7.6, 0, 6.4), -9.0], [Vector3(0.0, 0, 3.95), Vector3(0.7, 0, 8.6), 0.0], [Vector3(3.95, 0, -0.4), Vector3(8.6, 0, -1.4), -9.0]]
 const LAMPS := ["ff9a7a", "c79aff", "7fe0f0", "a6e07a"]
 
 var clock := 0.0
@@ -109,7 +109,7 @@ func _show_town(time: float, before: float) -> void:
 			one.rise = 6.2 - 30.0 * leap
 	# カメラ。飛び込むと同時に、穴の真上へ回りこんで、いっしょに落ちる
 	var a := smoothstep(LEAP - 0.12, DARK, time)
-	var near := smoothstep(0.0, 4.6, time)
+	var near := smoothstep(0.0, 2.8, time)
 	var from := Vector3(0.0, 7.4, 16.6).lerp(Vector3(0.0, 6.9, 15.2), near)
 	var eye := from.lerp(Vector3(0, 6.6, 2.4), smoothstep(0.0, 0.62, a)).lerp(Vector3(0, 0.6, 0.35), smoothstep(0.5, 1.0, a))
 	var look := Vector3(0, 0.1, 2.5).lerp(Vector3(0, -7.0, 0.0), smoothstep(0.0, 0.7, a))

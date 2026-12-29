@@ -46,6 +46,17 @@ const MOVES := {
 		[0.16, { squash = -0.20, lean = 10.0, right = Vector3(-0.38, 0.28, -0.12), left = Vector3(0.38, 0.28, -0.12) }],
 		[0.28, { squash = 0.16, lean = 6.0, right = Vector3(-0.34, 1.20, 0.1), left = Vector3(0.34, 1.20, 0.1) }],
 		[1.60, { squash = 0.10, lean = 4.0, right = Vector3(-0.40, 1.16, 0.05), left = Vector3(0.40, 1.16, 0.05) }]],
+	&"clap": [ # 拍手。4回たたく
+		[0.00, {}],
+		[0.10, { squash = 0.04, right = Vector3(-0.26, 0.74, 0.30), left = Vector3(0.26, 0.74, 0.30) }],
+		[0.18, { right = Vector3(-0.07, 0.72, 0.40), left = Vector3(0.07, 0.72, 0.40) }],
+		[0.30, { squash = 0.05, lift = 0.05, right = Vector3(-0.26, 0.76, 0.30), left = Vector3(0.26, 0.76, 0.30) }],
+		[0.38, { right = Vector3(-0.07, 0.72, 0.40), left = Vector3(0.07, 0.72, 0.40) }],
+		[0.50, { squash = 0.05, lift = 0.05, right = Vector3(-0.26, 0.76, 0.30), left = Vector3(0.26, 0.76, 0.30) }],
+		[0.58, { right = Vector3(-0.07, 0.72, 0.40), left = Vector3(0.07, 0.72, 0.40) }],
+		[0.70, { squash = 0.04, right = Vector3(-0.26, 0.74, 0.30), left = Vector3(0.26, 0.74, 0.30) }],
+		[0.78, { right = Vector3(-0.07, 0.72, 0.40), left = Vector3(0.07, 0.72, 0.40) }],
+		[0.92, {}]],
 	&"hop": [ # 鏡の前で、見た目が変わったときの小さな弾み
 		[0.00, { squash = -0.10 }],
 		[0.12, { squash = 0.07, lift = 0.10, right = Vector3(-0.40, 0.56, 0.12), left = Vector3(0.40, 0.56, 0.12) }],
@@ -263,12 +274,16 @@ func hold(what: String) -> void:
 	if _tool:
 		_tool.queue_free()
 		_tool = null
-	_heavy = what == "hammer"
+	_heavy = what in ["hammer", "sack"]
 	if what == "":
 		return
 	_tool = Node3D.new()
 	_right.add_child(_tool)
 	match what:
+		"sack": # 宝でふくらんだ袋
+			Kit.put(_tool, Kit.lathe([[0.0, 0.14], [0.2, 0.16], [0.33, 0.32], [0.34, 0.5], [0.22, 0.68], [0.09, 0.78], [0.14, 0.88], [0.0, 0.86]], 26), Vector3(0, -0.14, 0), _paint(Color("c79a68")))
+			Kit.put(_tool, Kit.lathe([[0.1, 0.0], [0.125, 0.03], [0.1, 0.06]], 20), Vector3(0, 0.61, 0), _paint(Color("e0604c")))
+			_ball(_tool, Vector3(0.16, 0.42, 0.24), Vector3(0.06, 0.06, 0.03), Color("f6c945"))
 		"hammer":
 			Kit.put(_tool, Kit.lathe([[0.0, -0.16], [0.032, -0.15], [0.032, 0.7], [0.0, 0.7]], 12), Vector3.ZERO, Kit.paint(Color("a47a56")))
 			Kit.put(_tool, Kit.block(Vector3(0.24, 0.27, 0.46), 0.07), Vector3(0, 0.7, 0), Kit.paint(Color("a9b0c0")))

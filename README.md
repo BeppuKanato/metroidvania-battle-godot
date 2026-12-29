@@ -35,6 +35,8 @@
 
 穴に飛び込んで着地するまでは `scenes/dive_trial.tscn`（`scripts/diorama/dive_trial.gd`、紙とボタンは `dive_card.gd`）。縦穴と着地する部屋は1枚の迷宮として組んであり、経過秒だけで全員の場所が決まる。検査は `tests/test_dive.gd`。
 
+帰ってきて換金するまでは `scenes/return_trial.tscn`（`scripts/diorama/return_trial.gd`、文字と紙は `return_card.gd`）。宝と値段は `LOOT` の表。選ぶ所も、決まった選び方で自動で進む。検査は `tests/test_return.gd`。
+
 ## 見た目の試作: 立体の広場
 `scenes/plaza_trial.tscn` を開いて F6（今のシーンだけ実行）。矢印キーか左スティックで、上下左右に歩ける。X=槌を振る、スペース=跳ぶ、Z=やられる、C=喜ぶ（動きは `scripts/diorama/doll.gd` の `MOVES` の表）。街とダンジョンを作り直す前に、質感を確かめるためのもので、ゲーム本体とはまだつながっていない。
 部品は `scripts/diorama/kit.gd`、塗りは `paint.gdshader`、広場は `plaza_trial.gd`、人形は `doll.gd`（紙人形だった頃の絵は `tools/make_paper_people.py` と `paper_person.gd`）。

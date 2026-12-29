@@ -12,6 +12,7 @@ const GOLD := Color("f3c757")
 const TEAL := Color("3f8a86")
 
 static var evening := false
+static var counter_free := false   ## 換金の台の上を空けておくか
 
 var camera: Camera3D
 var _bits := Node3D.new()
@@ -176,9 +177,9 @@ func _make_money() -> void:
 	Kit.put(_bits, Kit.block(Vector3(0.95, 0.05, 0.05), 0.02), Vector3(x + 1.15, 1.66, -2.2), Kit.paint(Color("b98a4a")), Vector3(0, 0, -9))
 	for s: float in [-1.0, 1.0]:
 		Kit.put(_bits, Kit.lathe([[0.0, 0.0], [0.1, 0.0], [0.2, 0.08], [0.0, 0.05]], 16), Vector3(x + 1.15 + s * 0.44, 1.35 - s * 0.07, -2.2), Kit.paint(GOLD))
-	for i in 14:
+	for i in (0 if counter_free else 14):
 		Kit.put(_bits, Kit.lathe([[0.0, 0.0], [0.14, 0.0], [0.14, 0.055], [0.0, 0.055]], 16), Vector3(x - 0.1 + i / 5 * 0.32, 0.99 + i % 5 * 0.06, -2.1), Kit.paint(GOLD, 0, Color.WHITE, 1.0, 0.04, 0.15))
-	for i in 3: # 台に載せた宝石
+	for i in (0 if counter_free else 3): # 台に載せた宝石
 		Kit.put(_bits, Kit.lathe([[0.0, 0.0], [0.19, 0.16], [0.14, 0.27], [0.0, 0.27]], 6), Vector3(x - 1.35 + i * 0.36, 0.99, -2.0), Kit.paint([Color("ff7f8f"), Color("7fd0ff"), Color("9fe08c")][i], 0, Color.WHITE, 1.0, 0.02, 0.35))
 	# 奥の金庫と棚
 	Kit.put(_bits, Kit.block(Vector3(1.35, 1.6, 0.8), 0.1), Vector3(x - 1.2, 0.8, BACK + 0.5), Kit.paint(Color("8f97a6")))

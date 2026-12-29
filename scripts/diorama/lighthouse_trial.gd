@@ -348,10 +348,9 @@ func _after(time: float) -> void:
 	gran.way = Vector2(0.5, -1.0) if time < DOCK - 0.6 else Vector2(1, 0.35)
 	if time > EMBRACE: # 寄りそって、静かにゆれる
 		var sway := 0.05 * sin((time - EMBRACE) * 2.4)
-		gran.rotation.z = -0.13 + sway * 0.6
-		gramp.rotation.z = 0.13 + sway * 0.6
-		_cue(EMBRACE, "hold1", func() -> void: gran.play(&"cast"))
-		_cue(EMBRACE, "hold2", func() -> void: gramp.play(&"cast"))
+		var close := go(time, EMBRACE, EMBRACE + 0.6)
+		gran.rotation.z = (-0.13 + sway * 0.6) * close
+		gramp.rotation.z = (0.13 + sway * 0.6) * close
 	_hand.position = gran.position + Vector3(-0.34, 0.72, 0.2)
 	_hand.rotation.z = 0.08 * sin(time * 2.3)
 	_hand_light.light_energy = 1.5

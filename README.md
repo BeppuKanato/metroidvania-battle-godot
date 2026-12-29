@@ -231,3 +231,5 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 「住民のお願い」の1つ目（橋）は `scenes/favor_trial.tscn`（`scripts/diorama/favor_trial.gd`、紙とボタンは `favor_card.gd`、光は `favor_lights.gd`）。音は `python3 tools/make_favor_sound.py 出力.wav`。
 
 お願いの「灯台」は `scenes/lighthouse_trial.tscn`（`scripts/diorama/lighthouse_trial.gd`、橋の場面を土台にしている）。音は `python3 tools/make_lighthouse_sound.py 出力.wav`。
+
+「貢献」のEDは `scenes/end_give_trial.tscn`（`scripts/diorama/end_give_trial.gd`、橋の場面を土台にしている）。真っ暗な街に灯りがともり、助けてきた人たちが「出すよ！」と言って、みんなでごはんを食べる。音は `python3 tools/make_end_give_sound.py 出力.wav`。

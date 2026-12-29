@@ -36,6 +36,7 @@ var _shine: Array[MeshInstance3D] = []
 var _warm: OmniLight3D
 var _camera: Camera3D
 var _done := {}
+var _into: Node3D = self      ## 街を組み付ける所
 
 
 func _ready() -> void:
@@ -135,14 +136,14 @@ func _make_place() -> void:
 		Kit.lamp(bits, Vector3(x, 0, -1.5))
 	for x: float in [-7.8, -3.4, 4.9, 7.6]:
 		Kit.pot(bits, Vector3(x, 0, -2.6), 0.9, [Color("f0a0a8"), Color("ffd26a")][int(absf(x)) % 2])
-	Kit.bake(bits, self)
+	Kit.bake(bits, _into)
 	for x: float in [-6.4, 6.0]:
 		var lamp := OmniLight3D.new()
 		lamp.position = Vector3(x, 2.5, -0.9)
 		lamp.light_color = Color("ffc070")
 		lamp.light_energy = 2.0
 		lamp.omni_range = 6.5
-		add_child(lamp)
+		_into.add_child(lamp)
 
 
 static func arch_at(x: float) -> float:

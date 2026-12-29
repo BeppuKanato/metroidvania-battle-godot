@@ -1,6 +1,6 @@
 class_name TownBack
 extends Node2D
-## 夜市と、地下の賭場の景色。動かないものは1回だけ描き、壁画・王様・井戸の光は別の部品にする。
+## 夜市の景色。動かないものは1回だけ描き、壁画は別の部品にする。
 
 const SIZE := Maze.PIXELS
 const STONE := Color("5b6472")
@@ -12,21 +12,15 @@ const MURAL_SIZE := 56.0
 var town: Town
 
 var _mural := Node2D.new()
-var _king := Node2D.new()
 var _clock := 0.0
 
 
 func _ready() -> void:
 	_mural.draw.connect(_draw_mural)
-	_king.draw.connect(_draw_king)
 	add_child(_mural)
-	add_child(_king)
 	for one: Array in [[20.0, 9.0], [26.0, 6.4], [33.0, 9.0], [41.0, 9.0], [48.5, 9.0], [58.5, 9.0], [14.0, 9.5], [4.5, 9.5]]: # 提灯
 		_light(Color("ffb25e"), 7.5, 0.85, Vector2(one[0], one[1] + 0.6))
 	_light(Color("8fb4ff"), 14.0, 0.5, Vector2(12.0, 5.0))      # 月
-	_light(Color("ff9a4a"), 5.0, 1.5, Vector2(10.0, 15.2))      # 井戸から漏れる明かり
-	for x: float in [7.0, 14.5, 20.5, 26.0]:
-		_light(Color("ff9d52"), 7.5, 1.0, Vector2(x, 30.0))
 
 
 ## まだ壁画の前で見ていないかけらは、はまる前の姿で描く
@@ -50,10 +44,7 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_clock += delta
-	if town.is_under():
-		_king.queue_redraw()
-	else:
-		_mural.queue_redraw()
+	_mural.queue_redraw()
 
 
 func _draw() -> void:
@@ -63,7 +54,6 @@ func _draw() -> void:
 	_draw_tailor()
 	_draw_props()
 	_draw_soil()
-	_draw_den()
 
 
 func _draw_sky() -> void:
@@ -161,14 +151,6 @@ func _draw_tailor() -> void:
 
 
 func _draw_props() -> void:
-	# 井戸。看板はないが、底が明るい
-	for x: float in [8.0, 11.0]:
-		draw_rect(Rect2(x * SIZE, 15 * SIZE, SIZE, SIZE), STONE.lightened(0.05))
-		draw_rect(Rect2(x * SIZE - 2, 15 * SIZE, SIZE + 4, 7), STONE.lightened(0.22))
-	draw_rect(Rect2(8 * SIZE + 4, 12 * SIZE, 6, 3 * SIZE), WOOD)
-	draw_rect(Rect2(12 * SIZE - 10, 12 * SIZE, 6, 3 * SIZE), WOOD)
-	draw_colored_polygon(PackedVector2Array([Vector2(7.6, 12) * SIZE, Vector2(10, 10.7) * SIZE, Vector2(12.4, 12) * SIZE]), Color("6b3b45"))
-	draw_colored_polygon(PackedVector2Array([Vector2(9, 15.9) * SIZE, Vector2(11, 15.9) * SIZE, Vector2(11.7, 12.2) * SIZE, Vector2(8.3, 12.2) * SIZE]), Color(1.3, 0.7, 0.3, 0.16))
 	# 幌の荷車
 	draw_rect(Rect2(15 * SIZE, 12 * SIZE, 4 * SIZE, 8), Color("d8c79a"))
 	draw_rect(Rect2(15 * SIZE + 6, 12 * SIZE + 8, 4 * SIZE - 12, 56), Color("b7a478").darkened(0.35))
@@ -189,61 +171,9 @@ func _draw_props() -> void:
 func _draw_soil() -> void:
 	draw_rect(Rect2(0, Town.GROUND * SIZE, Town.WIDTH * SIZE, (Town.HEIGHT - Town.GROUND) * SIZE + 200), SOIL.darkened(0.35))
 	for x in Town.WIDTH: # 石畳
-		if x in [9, 10]:
-			continue
 		var tone := STONE.lightened(0.10 + 0.05 * (x * 7 % 3))
 		draw_rect(Rect2(x * SIZE + 1, Town.GROUND * SIZE, SIZE - 2, 14), tone)
 		draw_rect(Rect2(x * SIZE + 1, Town.GROUND * SIZE + 14, SIZE - 2, 12), STONE.darkened(0.25 + 0.06 * (x * 5 % 3)))
 	for i in 60: # 土の中の石と骨
 		var at := Vector2(fposmod(i * 283.0, Town.WIDTH * SIZE), Town.GROUND * SIZE + 50 + fposmod(i * 97.0, 280.0))
-		if absf(at.x - 320) > 60:
-			draw_circle(at, 4.0 + i % 4 * 2.0, SOIL.lightened(0.02 + 0.02 * (i % 3)))
-
-
-## 井戸の底の賭場。上の静かな夜とは反対に、赤くて明るい
-func _draw_den() -> void:
-	draw_rect(Rect2(9 * SIZE, 15 * SIZE, 2 * SIZE, 13 * SIZE + 2), Color("2c1c2c"))
-	for y in range(17, 28):
-		draw_line(Vector2(9 * SIZE, y * SIZE), Vector2(11 * SIZE, y * SIZE), Color("3d2a3a"), 2.0)
-	var top := Town.DEN_TOP * SIZE
-	var floor_y := Town.DEN_FLOOR * SIZE
-	draw_rect(Rect2(4 * SIZE, top, 24 * SIZE, floor_y - top), Color("5e2233"))
-	for i in 24: # 垂れ幕のひだ
-		draw_rect(Rect2((4 + i) * SIZE, top, SIZE * 0.5, floor_y - top), Color("742b3e"))
-	for i in 12: # 金の房
-		draw_circle(Vector2(5 + i * 2, Town.DEN_TOP) * SIZE, SIZE, Color("c99a3f"))
-		draw_circle(Vector2(5 + i * 2, Town.DEN_TOP) * SIZE + Vector2(0, -5), SIZE - 4, Color("8f3346"))
-	draw_rect(Rect2(9 * SIZE, top - 4, 2 * SIZE, 40), Color("2c1c2c"))
-	draw_rect(Rect2(4 * SIZE, floor_y, 24 * SIZE, 12), Color("c08b4f"))
-	for i in 12:
-		draw_rect(Rect2((4 + i * 2) * SIZE, floor_y, SIZE, 12), Color("9a6a3a"))
-	# 帰りの縄
-	draw_line(Vector2(10.5, 15.0) * SIZE, Vector2(10.5, 33.0) * SIZE, Color("c9a86a"), 4.0)
-	for y in range(16, 33):
-		draw_circle(Vector2(10.5, y) * SIZE, 5.0, Color("b08c50"))
-	# 見物のお化けと、積まれた金貨
-	for one: Array in [[6.2, 0.0], [13.6, 1.0], [25.4, 2.0]]:
-		var at := Vector2(one[0], Town.DEN_FLOOR) * SIZE
-		var pale := Color("cfd9ea").darkened(0.1 * one[1])
-		draw_circle(at + Vector2(0, -34), 17, pale)
-		draw_rect(Rect2(at.x - 17, at.y - 34, 34, 34), pale)
-		for x: float in [-4.0, 6.0]:
-			draw_line(at + Vector2(x, -39), at + Vector2(x, -31), Costume.DARK, 3.5)
-		draw_circle(at + Vector2(1, -23), 4.0, Costume.DARK)
-	for i in 9:
-		draw_circle(Vector2(16.0 + i % 5 * 0.4, Town.DEN_FLOOR - 0.15 - i / 5 * 0.28) * SIZE, 6.5, Costume.GOLD.darkened(0.08 * (i % 3)))
-	for x: float in [7.0, 14.5, 26.0]:
-		var at := Vector2(x, 30.2) * SIZE
-		draw_rect(Rect2(at.x - 4, at.y, 8, 20), Color("e9e2cf"))
-		Costume._oval(self, Color(2.2, 1.4, 0.5), at + Vector2(0, -7), Vector2(4, 8))
-
-
-func _draw_king() -> void:
-	var floor_y := Town.DEN_FLOOR * SIZE
-	var bored: StringName = &"laugh" if fposmod(_clock, 7.0) < 1.4 else &"calm"
-	KingArt.draw(_king, Vector2(20.5 * SIZE, floor_y), 1.0, 0, bored, _clock)
-	_king.draw_rect(Rect2(21.7 * SIZE, floor_y - 34, 78, 8), WOOD.lightened(0.15))
-	_king.draw_rect(Rect2(21.7 * SIZE + 8, floor_y - 26, 8, 26), WOOD)
-	_king.draw_rect(Rect2(21.7 * SIZE + 62, floor_y - 26, 8, 26), WOOD)
-	KingArt.die(_king, Vector2(22.4 * SIZE, floor_y - 44), 19.0, 6, 0.1)
-	KingArt.die(_king, Vector2(23.4 * SIZE, floor_y - 43), 19.0, 1, -0.15)
+		draw_circle(at, 4.0 + i % 4 * 2.0, SOIL.lightened(0.02 + 0.02 * (i % 3)))

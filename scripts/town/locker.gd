@@ -22,7 +22,10 @@ static func read() -> Locker:
 		return locker
 	for field: String in ["gems", "worn", "last_arm", "matches", "seen"]:
 		locker.set(field, file.get_value("town", field, locker.get(field)))
-	locker.owned.assign(file.get_value("town", "owned", []))
+	locker.owned.assign(file.get_value("town", "owned", []).filter(func(item: StringName) -> bool: return Wardrobe.TABLE.has(item))) # なくした品は忘れる
+	for place: StringName in locker.worn.keys():
+		if not Wardrobe.TABLE.has(locker.worn[place]):
+			locker.worn.erase(place)
 	locker.pieces.assign(file.get_value("town", "pieces", []))
 	locker.fresh.assign(file.get_value("town", "fresh", []))
 	return locker

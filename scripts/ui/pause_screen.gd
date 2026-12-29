@@ -43,8 +43,9 @@ func _add_volume(bus: StringName, title: String) -> void:
 			row.add_child(bars)
 
 
-func open_pause(in_match := true) -> void:
-	_quit_button.visible = in_match
+## leave: やめるボタンの文字
+func open_pause(leave := "やめて街へ戻る（報酬はもらえない）") -> void:
+	_quit_button.text = leave
 	open(_first)
 
 

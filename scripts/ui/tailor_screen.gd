@@ -1,7 +1,6 @@
 class_name TailorScreen
 extends TownScreen
 ## 仕立て屋。見た目を買って、その場で着替える。選んでいる物は、買う前でも左の自分が試着する。
-## 王様からしか手に入らない物は、棚に影だけ見える。
 
 signal dressed
 
@@ -56,12 +55,11 @@ func _build(keep: StringName) -> void:
 
 func _item_button(item: StringName) -> Button:
 	var info: Dictionary = Wardrobe.TABLE[item]
-	var secret: bool = info.price == 0 and not locker.has(item)
 	var button := Button.new()
 	button.custom_minimum_size = Vector2(160, 125)
 	button.focus_entered.connect(func() -> void:
-		_trying = &"" if secret else item
-		_note.text = _about(item, secret))
+		_trying = item
+		_note.text = _about(item))
 	button.pressed.connect(_press.bind(item))
 	button.draw.connect(func() -> void:
 		var font := ThemeDB.fallback_font
@@ -72,10 +70,6 @@ func _item_button(item: StringName) -> Button:
 		button.draw_set_transform(middle, 0.0, Vector2.ONE * (1.05 if info.place != &"face" else 1.7))
 		Costume.paint(button, item)
 		button.draw_set_transform(Vector2.ZERO)
-		if secret: # 影だけ
-			button.draw_rect(Rect2(4, 4, 152, 117), Color(0.045, 0.12, 0.13, 0.94))
-			button.draw_string(font, Vector2(0, 74), "？", HORIZONTAL_ALIGNMENT_CENTER, 160, 40, Color("4d7072"))
-			return
 		if locker.has(item):
 			button.draw_string(font, Vector2(0, 116), info.name, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, Color.WHITE)
 		else:
@@ -85,10 +79,8 @@ func _item_button(item: StringName) -> Button:
 	return button
 
 
-func _about(item: StringName, secret: bool) -> String:
+func _about(item: StringName) -> String:
 	var info: Dictionary = Wardrobe.TABLE[item]
-	if secret:
-		return "ここでは売っていない。どこかの誰かが、着ているらしい"
 	if locker.has(item):
 		return "%s（%s）　押すと%s" % [info.name, Wardrobe.PLACES[info.place], "脱ぐ" if locker.is_wearing(item) else "着る"]
 	return "%s（%s）　宝石 %d%s" % [info.name, Wardrobe.PLACES[info.place], info.price, "" if locker.gems >= info.price else "　あと%d足りない" % (info.price - locker.gems)]

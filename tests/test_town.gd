@@ -1,5 +1,5 @@
 extends "res://tests/test_play.gd"
-## 夜市の検査。お題の判定、報酬、賭けのルール、着替え、街を歩いて全部の場所へ行けるか。
+## 夜市の検査。お題の判定、報酬、着替え、街を歩いて全部の場所へ行けるか。
 ## 使い方: godot --headless --path . --script tests/test_town.gd
 ## 画面のある環境で「-- 4 保存先」とすると、画像を残す。
 
@@ -10,11 +10,10 @@ var _reached_end := false
 func _run() -> void:
 	_check_deeds()
 	_check_settle()
-	_check_gamble()
 	_check_wardrobe()
 	await _check_street()
 	check(_reached_end, "途中のエラーで、街の検査が止まった")
-	print("夜市 ", "失敗あり" if failed else "お題・報酬・賭け・着替え・街 すべてOK")
+	print("夜市 ", "失敗あり" if failed else "お題・報酬・着替え・街 すべてOK")
 	quit(1 if failed else 0)
 
 
@@ -54,7 +53,7 @@ func _check_deeds() -> void:
 			5: d.kept = 3
 			6: d.best_flags = 3
 			7: d.held_brawl = true
-			8: d.skull_boss = true
+			8: d.bunny_boss = true
 			9: d.special_beat = true
 			10: d.downs = 0
 			11: d.place = 0; d.people = 4; d.kept = 6
@@ -114,46 +113,16 @@ func _check_settle() -> void:
 	check(d3.count.mobs == 1 and d3.count.beats == 1 and d3.downs == 1 and d3.special_beat and d3.snatched, "出来事の数え方が違う: %s" % d3.count)
 
 
-func _check_gamble() -> void:
-	var locker := _fresh()
-	var g := Gamble.new()
-	check(not g.start(locker), "宝石がないのに勝負できる")
-	locker.gems = 100000
-	g.random.seed = 5
-	var wins := 0
-	var rolls := 0
-	var skulls := 0
-	for i in 4000:
-		g.start(locker)
-		while g.playing and not g.is_bare():
-			rolls += 1
-			wins += 1 if g.roll() else 0
-		if g.is_bare():
-			skulls += 1
-			g.leave(locker)
-	var rate := float(wins) / rolls
-	print("賭け 1回の勝率 %.1f%%  頭まで届く割合 %.1f%%" % [rate * 100, skulls / 40.0])
-	check(rate > 0.56 and rate < 0.61 and skulls > 200 and skulls < 340, "勝ちやすさが想定と違う")
-	check(Gamble.PRIZES.all(func(item: StringName) -> bool: return locker.has(item)), "王様の物がもらえない")
-	check(locker.gems < 100000, "賭けるほど宝石が増える")
-	var poor := _fresh()
-	poor.gems = Gamble.COST
-	g.start(poor)
-	g.won = 2
-	var got := g.leave(poor)
-	check(got.items == [&"cape", &"crown"] and poor.gems == 0 and not g.playing, "途中でやめたときの中身が違う")
-
-
 func _check_wardrobe() -> void:
 	var locker := _fresh()
 	locker.gems = 100
-	check(not locker.buy(&"crown") and not locker.buy(&"fish") and locker.buy(&"straw") and not locker.buy(&"straw"), "買える物の判定が違う")
+	check(not locker.buy(&"bunny") and not locker.buy(&"fish") and locker.buy(&"straw") and not locker.buy(&"straw"), "買える物の判定が違う")
 	check(locker.gems == 40, "値段が違う")
 	locker.wear(&"straw")
 	check(locker.is_wearing(&"straw"), "着られない")
 	locker.wear(&"straw")
 	check(locker.worn.is_empty(), "脱げない")
-	locker.wear(&"crown")
+	locker.wear(&"bunny")
 	check(locker.worn.is_empty(), "持っていない物が着られる")
 
 
@@ -215,76 +184,10 @@ func _check_street() -> void:
 	await tap(JOY_BUTTON_B)
 	check(game._is_strolling(), "壁画から戻れない")
 
-	# 井戸へ飛び込む
-	await _walk_to(12.4)
-	await shot("8_井戸")
-	game.record = { dir = -1, jump = true, pressed = true }
-	await frames(16)
-	game.record = { dir = 0 }
-	await frames(90)
-	check(game.town.is_under() and game.town.me.on_ground, "井戸の底に着かない（%.1f, %.1f）" % [game.town.me.x, game.town.me.y])
-	await _walk_to(19.0)
-	await shot("9_賭場")
-	await _use()
-	check(game.dice.visible, "王様と勝負できない")
-	var dice: DiceScreen = game.dice
-	await shot("10_王様")
-	dice.game.random.seed = _lucky_seed(5)
-	for i in 5:
-		await tap(JOY_BUTTON_A)
-		await frames(30)
-		if i == 0:
-			await shot("11_振る")
-			await tap(JOY_BUTTON_B)
-			check(dice.visible, "勝負の途中で閉じてしまう")
-		await frames(50)
-		await shot("12_%d勝" % (i + 1))
-		await frames(70)
-	check(dice.game.is_bare(), "5回勝てない: %d" % dice.game.won)
-	await tap(JOY_BUTTON_A)
-	await frames(10)
-	await shot("13_もらう")
-	check(game.locker.has(&"skull") and not dice.game.playing, "王様の頭がもらえない")
-	dice.game.random.seed = _lucky_seed(0)
-	await tap(JOY_BUTTON_A)
-	await frames(100)
-	await shot("14_負け")
-	check(not dice.game.playing, "負けても終わらない")
-	await frames(60)
-	await tap(JOY_BUTTON_B)
-	check(game._is_strolling(), "賭場から戻れない")
-
-	# 縄を登って帰る
-	await _walk_to(10.5)
-	game.record = { dir = 0, jump = true, pressed = true }
-	await frames(200)
-	game.record = { dir = 1, jump = true }
-	await frames(60)
-	game.record = { dir = 0 }
-	await frames(40)
-	check(not game.town.is_under() and game.town.me.on_ground, "井戸から出られない（%.1f, %.1f）" % [game.town.me.x, game.town.me.y])
-	for item: StringName in Gamble.PRIZES:
-		game.locker.worn[Wardrobe.TABLE[item].place] = item
 	game.locker.pieces.assign(range(12))
-	game._back_to_street()
-	await _walk_to(24.0)
-	await shot("15_王様の格好")
 	await _use()
 	await frames(5)
-	await shot("16_壁画_完成")
+	await shot("8_壁画_完成")
 	await tap(JOY_BUTTON_B)
 	game.record = {}
 	_reached_end = true
-
-
-## 続けて wins 回勝つ（0なら、すぐ負ける）乱数の種を探す
-func _lucky_seed(wins: int) -> int:
-	for s in 3000:
-		var g := Gamble.new()
-		g.random.seed = s
-		g.playing = true
-		while g.won < maxi(wins, 1) and g.playing:
-			g.roll()
-		if g.won == wins:
-			return s
-	return 0

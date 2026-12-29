@@ -1,53 +1,59 @@
 class_name Town
 extends Node2D
 ## 宝物庫の門の前の夜市。試合の合間に歩く、小さな街。毎回同じ形で、動きは試合と同じ計算（Mover）を使う。
-## 門=次の試合、壁画=お題、仕立て屋=着る物。看板のない井戸の底に、骸骨の王様の賭場がある。
+## 門=次の試合、壁画=お題、仕立て屋=着る物。ストーリーの街（life/village.gd）は、これを土台にしている。
 
 signal chosen(place: StringName)  ## 近くで決定を押した
 
 const WIDTH := 66
-const HEIGHT := 40
+const HEIGHT := 28
 const GROUND := 16    ## 地面の、一番上の岩の行
-const DEN_TOP := 28   ## 地下の賭場の、天井の下の行
-const DEN_FLOOR := 35
 const START := Vector2(32.5, 15.5)
 const DARK := Color(0.66, 0.66, 0.82)
 
 ## 近づくと、できることが出る場所。at は印を出す所（マス）
 const PLACES := [
-	{ key = &"mural", from = 22.5, to = 30.5, under = false, at = Vector2(27, 7.2), text = "壁画" },
-	{ key = &"gate", from = 34.5, to = 39.5, under = false, at = Vector2(37, 9.6), text = "次の試合へ" },
-	{ key = &"tailor", from = 50.0, to = 57.0, under = false, at = Vector2(53.5, 10.2), text = "仕立て屋" },
-	{ key = &"king", from = 16.5, to = 25.0, under = true, at = Vector2(20.5, 29.6), text = "王様と勝負" },
+	{ key = &"mural", from = 22.5, to = 30.5, at = Vector2(27, 7.2), text = "壁画" },
+	{ key = &"gate", from = 34.5, to = 39.5, at = Vector2(37, 9.6), text = "次の試合へ" },
+	{ key = &"tailor", from = 50.0, to = 57.0, at = Vector2(53.5, 10.2), text = "仕立て屋" },
 ]
 
 var maze: Maze
 var me: Fighter
 var locker: Locker
 
+var glow := 0.7         ## 自分の周りの明かり。昼の街では消す
 var _view: FighterView
 var _camera: FollowCamera
 var _effects: Effects
-var _back: TownBack
+var _back: Node2D
 var _front: Node2D
 var _board: Control
 var _clock := 0
 
 
-static func make_map() -> Maze:
+func make_map() -> Maze:
 	var m := Maze.blank(WIDTH, HEIGHT)
 	m.rooms.append({ type = "街", x = 2, y = 2, w = WIDTH - 4, h = GROUND - 2 })
-	m.rooms.append({ type = "賭場", x = 4, y = DEN_TOP, w = 24, h = DEN_FLOOR - DEN_TOP })
 	m.box(2, 2, WIDTH - 3, GROUND - 1, Maze.Tile.EMPTY, 0)
-	m.box(4, DEN_TOP, 27, DEN_FLOOR - 1, Maze.Tile.EMPTY, 1)
-	m.box(9, GROUND, 10, DEN_TOP - 1, Maze.Tile.EMPTY, 1)          # 井戸の中
-	m.box(8, GROUND - 1, 8, GROUND - 1, Maze.Tile.ROCK, 0)         # 井戸のふち
-	m.box(11, GROUND - 1, 11, GROUND - 1, Maze.Tile.ROCK, 0)
-	m.box(10, GROUND - 1, 10, DEN_FLOOR - 3, Maze.Tile.VINE, 1)    # 帰りの縄
 	m.box(50, 11, 56, 11, Maze.Tile.PLANK, 0)                      # 仕立て屋の屋根
 	m.box(43, 13, 45, 13, Maze.Tile.PLANK, 0)                      # 積んだ木箱
 	m.box(15, 12, 18, 12, Maze.Tile.PLANK, 0)                      # 荷車の幌
 	return m
+
+
+func places() -> Array:
+	return PLACES
+
+
+func start_at() -> Vector2:
+	return START
+
+
+func make_back() -> Node2D:
+	var back := TownBack.new()
+	back.town = self
+	return back
 
 
 func setup(profile: Locker, look: int, effects: Effects, camera: FollowCamera) -> void:
@@ -55,13 +61,12 @@ func setup(profile: Locker, look: int, effects: Effects, camera: FollowCamera) -
 	_effects = effects
 	_camera = camera
 	maze = make_map()
-	_back = TownBack.new()
-	_back.town = self
+	_back = make_back()
 	add_child(_back)
 	me = Fighter.new()
 	me.maze = maze
 	me.look = look
-	me.place(START.x, START.y)
+	me.place(start_at().x, start_at().y)
 	_front = Node2D.new()
 	_front.z_index = 4
 	_front.draw.connect(_draw_front)
@@ -87,7 +92,8 @@ func dress() -> void:
 	add_child(_view)
 	move_child(_view, _back.get_index() + 1)
 	_view.setup(me, true)
-	_view.add_child(Lights.make(Color("ffe6c4"), 6.0, 0.7))
+	if glow > 0.0:
+		_view.add_child(Lights.make(Color("ffe6c4"), 6.0, glow))
 	refresh()
 
 
@@ -96,14 +102,10 @@ func refresh() -> void:
 	_board.queue_redraw()
 
 
-func is_under() -> bool:
-	return me.y > GROUND + 1.0
-
-
 ## 今いる所でできること。なければ空
 func near() -> Dictionary:
-	for place: Dictionary in PLACES:
-		if me.x > place.from and me.x < place.to and place.under == is_under() and (place.under == false or me.y > DEN_TOP):
+	for place: Dictionary in places():
+		if me.x > place.from and me.x < place.to:
 			return place
 	return {}
 
@@ -127,18 +129,14 @@ func tick(keys: Mover.Keys) -> void:
 		_effects.puff(_view.position + Vector2(0, 14))
 		if sound == &"land":
 			_effects.landing(_view.position + Vector2(0, 14), _view.landing_speed)
-	if _clock % 260 == 40: # 井戸の底から、笑い声が漏れてくる
-		var far := absf(me.x - 10.0) if not is_under() else 0.0
-		_effects.play([&"laugh", &"rattle"][_clock / 260 % 2], clampf(1.0 - far / 16.0, 0.0, 1.0) * 0.55)
 	_effects.tick()
 	_camera.tick(_camera_spot(), me.face, _effects.shaking)
 	_front.queue_redraw()
 
 
-## 地上では地面の高さをそろえて映し、井戸を落ちると下へついて行く
+## 地面の高さをそろえて映す
 func _camera_spot() -> Vector2:
-	var deep := smoothstep(GROUND + 0.5, DEN_TOP + 2.0, me.y)
-	return Vector2(me.x, lerpf(GROUND - 3.6, DEN_FLOOR - 3.6, deep)) * Maze.PIXELS
+	return Vector2(me.x, GROUND - 3.6) * Maze.PIXELS
 
 
 # ---- 印と、持っている宝石 ----

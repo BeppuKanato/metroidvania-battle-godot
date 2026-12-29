@@ -51,7 +51,7 @@ var _strong := false                   ## 今当てているのは、強い一�
 func _setup(map: Maze, options: Dictionary) -> void:
 	_choice = options
 	stats.merge({ perks = 0, specials = 0, events = 0 })
-	super(map, options.merged({ rounds = 3 }, true))
+	super(map, options.merged({ rounds = 1 if options.has("bring") else 3 }, true)) # ストーリーの大会は1ラウンド
 	_opening = true
 	_open_shop()
 
@@ -125,6 +125,12 @@ func _choose_people() -> void:
 		var type: StringName = types[random.randi() % types.size()] if b.id > 0 else StringName(_choice.get("arm", "sword"))
 		b.gear = Arms.make(type, &"arm_std", 0)
 		b.hands.assign([&"arm_std", &"", &"", &"", &""])
+		if _choice.has("bring"): # ストーリーの大会では、全員がスキルを2つ持って始める
+			var bring: Array = _choice.bring if b.id == 0 else Skills.HUNT.keys()
+			if b.id > 0:
+				shuffle(bring)
+			for i in SKILL_SLOTS:
+				b.hands[i + 1] = bring[i]
 
 
 ## かけらの種類と、1つで上がる割合（体力だけは量）

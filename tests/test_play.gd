@@ -17,6 +17,8 @@ func _init() -> void:
 	seed(people * 7)
 	Locker.path = "user://test_town.cfg"
 	DirAccess.remove_absolute(Locker.path)
+	Life.path = "user://test_life.cfg"
+	DirAccess.remove_absolute(Life.path)
 	game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	root.add_child(game)
 	_run.call_deferred()

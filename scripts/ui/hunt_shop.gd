@@ -41,8 +41,8 @@ func _build(keep: int) -> void:
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(words)
-	_label(words, "ラウンド%dの最後は「%s」" % [number, rule.name], 26, rule.color.lightened(0.3))
-	_label(words, "%s。%s%s" % [rule.text, rule.tip, "。最後なので点が2倍" if number == _game.rounds else ""], 17, Color.WHITE)
+	_label(words, ("ラウンド%dの最後は「%s」" % [number, rule.name]) if _game.rounds > 1 else "今日の大会の種目は「%s」" % rule.name, 26, rule.color.lightened(0.3))
+	_label(words, "%s。%s%s" % [rule.text, rule.tip, "。最後なので点が2倍" if number == _game.rounds and _game.rounds > 1 else ""], 17, Color.WHITE)
 	_clock = _label(top, "", 40, Color.WHITE)
 	_clock.custom_minimum_size.x = 60
 

@@ -24,7 +24,7 @@ var snatched := false     ## 倒した相手の宝を、すぐに拾った
 var best_flags := 0       ## 1回の旗取りで取った数
 var held_brawl := false   ## 宝を3個以上持って、乱闘で最後まで残った
 var special_beat := false ## スペシャルの後すぐに倒した
-var skull_boss := false   ## 王様の頭をかぶって中ボスを倒した
+var bunny_boss := false   ## うさぎの耳を付けて中ボスを倒した
 var was_last := false     ## 1回目の試合が終わったとき、1人だけ最下位だった
 var place := -1           ## 最終順位。0が1位
 var kept := 0             ## 最後に持っていた宝
@@ -70,7 +70,7 @@ func _read(game: Match, e: Dictionary) -> void:
 		&"boss_down":
 			if e.from == me:
 				count.bosses += 1
-				skull_boss = skull_boss or me.worn.get(&"head", &"") == &"skull"
+				bunny_boss = bunny_boss or me.worn.get(&"head", &"") == &"bunny"
 		&"chest":
 			if e.body == me:
 				count.chests += 1

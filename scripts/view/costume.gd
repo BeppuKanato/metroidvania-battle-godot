@@ -91,39 +91,6 @@ static func paint(on: CanvasItem, item: StringName, time := 0.0) -> void:
 			on.draw_circle(Vector2(-22, 6), 3.6, Color.WHITE)
 			on.draw_circle(Vector2(-22, 6), 1.9, DARK)
 			on.draw_line(Vector2(-14, 12), Vector2(6, 20), Color("8a6a45"), 3.0)
-		&"cape":
-			var out := sway * 2.0
-			_poly(on, WINE, [-10, 12, 9, 12, 17, 46, -8, 49, -30 + out, 47, -21, 26])
-			_poly(on, Color("f4f1e4"), [17, 46, -8, 49, -30 + out, 47, -31 + out, 43, -8, 45, 16, 42])
-			for x: float in [-22.0, -10.0, 4.0]:
-				on.draw_circle(Vector2(x + out * 0.6, 46), 1.4, DARK)
-		&"crown":
-			_poly(on, GOLD, [-13, -9, -16, -26, -7, -18, 0, -29, 7, -18, 16, -26, 13, -9])
-			_poly(on, Color("d9a544"), [-13.5, -12, 13.5, -12, 13, -8, -13, -8])
-			on.draw_circle(Vector2(0, -15), 2.6, RED)
-		&"armor":
-			_poly(on, STEEL, [-11, 12, 11, 12, 14, 30, 0, 34, -14, 30])
-			_poly(on, STEEL.darkened(0.25), [-14, 28, 0, 32, 14, 28, 16, 33, 0, 37, -16, 33])
-			_poly(on, STEEL.lightened(0.25), [-2, 13, 2, 13, 1.5, 32, -1.5, 32])
-			on.draw_circle(Vector2(-13, 14), 5.0, STEEL.lightened(0.12))
-			on.draw_circle(Vector2(12, 14), 5.0, STEEL.lightened(0.12))
-		&"arm": # 背中から生えて、勝手に手を振る
-			var elbow := Vector2(-25, 6)
-			var hand := Vector2(-29 + sway * 7.0, -17)
-			_bone(on, Vector2(-9, 20), elbow, 3.4)
-			_bone(on, elbow, hand, 3.0)
-			for i in 4:
-				var finger := Vector2.from_angle(-PI / 2.0 + (i - 1.5) * 0.45 + sway * 0.2) * 9.0
-				on.draw_line(hand, hand + finger, BONE, 2.4)
-		&"skull":
-			on.draw_circle(Vector2(0, -1), 19.5, BONE)
-			_poly(on, BONE, [-6, 12, 13, 12, 12, 22, -4, 22])
-			for x: float in [2.8, 12.0]:
-				_oval(on, DARK, Vector2(x, 0), Vector2(4.4, 5.8))
-				on.draw_circle(Vector2(x + 0.6, 0.5), 1.6, Color("ffcf6a"))
-			_poly(on, DARK, [7.4, 7, 9.4, 11, 5.6, 11])
-			for x: float in [-1.0, 3.0, 7.0]:
-				on.draw_line(Vector2(x, 16), Vector2(x, 22), Color("b9b09a"), 1.4)
 
 
 static func _poly(on: CanvasItem, color: Color, xy: Array) -> void:
@@ -138,11 +105,3 @@ static func _oval(on: CanvasItem, color: Color, at: Vector2, half: Vector2) -> v
 	for i in 24:
 		points.append(at + Vector2.from_angle(TAU * i / 24.0) * half)
 	on.draw_colored_polygon(points, color)
-
-
-static func _bone(on: CanvasItem, from: Vector2, to: Vector2, wide: float) -> void:
-	on.draw_line(from, to, BONE, wide)
-	var side := (to - from).normalized().orthogonal() * wide * 0.55
-	for end: Vector2 in [from, to]:
-		on.draw_circle(end + side, wide * 0.7, BONE)
-		on.draw_circle(end - side, wide * 0.7, BONE)

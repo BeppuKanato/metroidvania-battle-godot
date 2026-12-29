@@ -21,7 +21,7 @@ func _check_files() -> void:
 	var find := RegEx.create_from_string("(?:\\bplay\\(|say\\(|say\\.bind\\(|sounded\\.emit\\()([^\\n]*)")
 	var word := RegEx.create_from_string("&\"([a-z_0-9]+)\"")
 	var missing := {}
-	for folder: String in ["battle", "ui", "view", "town", "."]:
+	for folder: String in ["battle", "ui", "view", "town", "life", "."]:
 		for file in DirAccess.get_files_at("res://scripts/" + folder):
 			if not file.ends_with(".gd") or file == "main.gd" or file == "music.gd":
 				continue
@@ -42,10 +42,21 @@ func _expect(song: StringName, where: String) -> void:
 
 
 func _check_songs() -> void:
-	await _expect(&"market", "街")
-	game.town.me.place(15.0, Town.DEN_FLOOR - 0.45)
+	game._on_title(&"fresh")
 	await frames(3)
-	await _expect(&"den", "賭場")
+	await _expect(&"market", "ストーリーの街")
+	check(game.music._soft, "楽隊を助ける前から、曲が大きい")
+	game.poker.open_table(game.life)
+	await frames(3)
+	await _expect(&"den", "カジノ")
+	game.poker.close()
+	game.life.helped.append(&"band")
+	await frames(3)
+	check(not game.music._soft, "楽隊を助けても、曲が大きくならない")
+	game.open_title()
+	game.open_town()
+	await frames(3)
+	await _expect(&"market", "夜市")
 	game.start({ mode = "B", people = 2, minutes = 2, level = 0, look = 0, arm = "sword", rules = [&"brawl", &"crown", &"flags"] })
 	await frames(5)
 	await _expect(&"explore", "店")

@@ -327,8 +327,7 @@ func _show_guild(t: float) -> void:
 			one.position.y += gone * 0.35
 			one.scale *= 1.0 - gone * 0.99
 			one.visible = gone < 1.0
-	if time > LINED and me.move == &"" and time < SELL:
-		me.hold("")
+	_cue(LINED, "empty", func() -> void: me.hold("")) # 袋は空になったので、しまう
 	# 金貨が、山なりに飛んで積み上がる
 	var many := 0
 	for k in line.size():

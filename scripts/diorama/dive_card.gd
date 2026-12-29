@@ -45,14 +45,7 @@ func _draw() -> void:
 		_word("とばす", Vector2(1168, 676), 19, INK)
 		for i in 2:
 			draw_colored_polygon(PackedVector2Array([Vector2(1206 + i * 12, 667), Vector2(1218 + i * 12, 676), Vector2(1206 + i * 12, 685)]), INK)
-	if landed > 0.12 and landed < 1.2:
-		var pop := 1.0 + 0.5 * exp(-(landed - 0.12) * 14.0)
-		var fade := 1.0 - smoothstep(0.95, 1.2, landed)
-		var big := int(76 * pop)
-		var wide := _font.get_string_size("はじめ！", HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
-		var at := Vector2(640 - wide / 2.0, 250)
-		draw_string_outline(_font, at, "はじめ！", HORIZONTAL_ALIGNMENT_LEFT, -1, big, 22, Color(INK, fade))
-		draw_string(_font, at, "はじめ！", HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(Color("ffd970"), fade))
+	Shout.draw(self, "はじめ！", Vector2(640, 220), 128, landed - 0.12 if landed > 0.0 else -1.0, 1.15)
 
 
 ## at は紙の上の真ん中

@@ -39,17 +39,6 @@ func _word(what: String, at: Vector2, big: int, color: Color, middle := true) ->
 	draw_string(_font, at + Vector2(-_wide(what, big) / 2.0 if middle else 0.0, big * 0.36), what, HORIZONTAL_ALIGNMENT_LEFT, -1, big, color)
 
 
-## 弾んで出る、縁どりの大きな文字
-func _shout(what: String, at: Vector2, big: int, from: float, to: float, color := GOLD) -> void:
-	if time < from or time > to:
-		return
-	var s := int(big * (1.0 + 0.55 * exp(-(time - from) * 12.0) * cos((time - from) * 16.0)))
-	var fade := 1.0 - smoothstep(to - 0.25, to, time)
-	var p := at + Vector2(-_wide(what, s) / 2.0, s * 0.36)
-	draw_string_outline(_font, p, what, HORIZONTAL_ALIGNMENT_LEFT, -1, s, maxi(8, big / 4), Color(INK, fade))
-	draw_string(_font, p, what, HORIZONTAL_ALIGNMENT_LEFT, -1, s, Color(color, fade))
-
-
 func _coin(at: Vector2, r: float) -> void:
 	draw_circle(at, r, Color("d99a3e"), true, -1, true)
 	draw_circle(at, r * 0.82, Color("f6c945"), true, -1, true)
@@ -65,9 +54,8 @@ func _star(at: Vector2, r: float, color: Color, turn := 0.0) -> void:
 
 func _draw() -> void:
 	const R := preload("res://scripts/diorama/return_trial.gd")
-	_shout("そこまで！", Vector2(640, 190), 78, 0.05, 1.5)
-	_shout("カラン カラン", Vector2(925, 70), 40, R.TOWN + 0.35, R.TOWN + 2.2, Color("fff3c8"))
-	_shout("おかえり！", Vector2(640, 170), 92, R.TOWN + 1.45, R.GUILD - 0.15)
+	Shout.draw(self, "そこまで！", Vector2(640, 190), 118, time - 0.05, 1.45, Color("ff8a5c"))
+	Shout.draw(self, "おかえり！", Vector2(640, 160), 124, time - R.TOWN - 1.45, R.GUILD - R.TOWN - 1.6)
 	if time > R.GUILD and time < R.RESULT - 0.4:
 		_draw_counter(R)
 	if time > R.RESULT:
@@ -107,11 +95,6 @@ func _draw_counter(R: GDScript) -> void:
 	if time > R.PICKED - 0.45 and time < R.PICKED + 0.35: # 選ぶ印
 		var p := tags[3] + Vector2(0, -158 - 8 * absf(sin(time * 9.0)))
 		draw_colored_polygon(PackedVector2Array([p + Vector2(-13, -20), p + Vector2(13, -20), p]), PICK)
-	for k in R.sold().size(): # 1つ売れるたびに、窓口の人がひとこと褒める
-		var i: int = R.sold()[k]
-		var last: bool = k == R.sold().size() - 1
-		var from: float = R.SELL + 0.32 + k * 0.58
-		_shout(["ぴかぴか！", "いい色！", "渋いね！", "", "すごい冠！"][i], tags[i] + Vector2(-40 if last else 0, -185 if last else -150), 54 if last else 36, from, from + (1.1 if last else 0.62), Color("fff3c8"))
 	if time > R.SELL + 0.3 and fade > 0.0: # 積み上がる稼ぎ
 		var sum: int = R.paid(time)
 		var beat := 0.0

@@ -24,6 +24,9 @@
 
 記録は `user://life.cfg`。検査は `godot --headless --fixed-fps 60 --path . --script tests/test_life.gd`。
 
+## 見た目の試作: 街の全体
+`scenes/town_trial.tscn`。手前の海から、広場・高台・王城へと奥に向かって高くなる街。店や王城は `scripts/diorama/shops.gd`、置き場所と住民・明かりは `town_trial.gd`。`TownTrial.evening` を `true` にして組むと夜になる。眺めるためのもので、まだ歩けない。
+
 ## 見た目の試作: 立体の広場
 `scenes/plaza_trial.tscn` を開いて F6（今のシーンだけ実行）。矢印キーか左スティックで、上下左右に歩ける。X=槌を振る、スペース=跳ぶ、Z=やられる、C=喜ぶ（動きは `scripts/diorama/doll.gd` の `MOVES` の表）。街とダンジョンを作り直す前に、質感を確かめるためのもので、ゲーム本体とはまだつながっていない。
 部品は `scripts/diorama/kit.gd`、塗りは `paint.gdshader`、広場は `plaza_trial.gd`、人形は `doll.gd`（紙人形だった頃の絵は `tools/make_paper_people.py` と `paper_person.gd`）。

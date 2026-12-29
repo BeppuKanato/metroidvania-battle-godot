@@ -80,7 +80,11 @@ var _landed := 1.0            ## 着地してからの秒
 
 
 func setup(who: String) -> void:
-	var l: Dictionary = LOOKS[who]
+	dress(LOOKS[who])
+
+
+## l: { cloth=服の色, hat=帽子の形, tint=帽子の色, extra=持ち物 }
+func dress(l: Dictionary) -> void:
 	var cloth := Color(l.cloth)
 	var tint := Color(l.get("tint", l.cloth))
 	add_child(_body)
@@ -118,7 +122,23 @@ func setup(who: String) -> void:
 			Kit.put(_hat, Kit.lathe([[0.29, 0.03], [0.322, 0.05], [0.31, 0.14], [0.23, 0.25], [0.11, 0.31], [0.0, 0.32]], 36), Vector3.ZERO, _paint(tint))
 			for x: float in [-1.0, 1.0]:
 				Kit.put(_hat, Kit.lathe([[0.1, 0.0], [0.055, 0.13], [0.0, 0.24]], 18), Vector3(x * 0.17, 0.22, 0.0), _paint(tint), Vector3(0, 0, -x * 16))
-	match String(l.extra):
+		"cap":
+			_hat.rotation_degrees.x = -8
+			Kit.put(_hat, Kit.lathe([[0.315, 0.06], [0.31, 0.14], [0.23, 0.25], [0.11, 0.31], [0.0, 0.32]], 32), Vector3.ZERO, _paint(tint))
+			_ball(_hat, Vector3(0, 0.08, 0.27), Vector3(0.2, 0.035, 0.14), tint.darkened(0.15))
+		"straw":
+			_hat.rotation_degrees.x = -10
+			Kit.put(_hat, Kit.lathe([[0.0, 0.13], [0.46, 0.1], [0.48, 0.13], [0.24, 0.18], [0.21, 0.32], [0.0, 0.35]], 32), Vector3.ZERO, _paint(Color("ecc877")))
+			Kit.put(_hat, Kit.lathe([[0.245, 0.18], [0.232, 0.24]], 32), Vector3.ZERO, _paint(tint))
+		"crown":
+			var gold := Kit.paint(Color("f6c945"), 0, Color.WHITE, 1.0, 0.05, 0.12)
+			Kit.put(_hat, Kit.lathe([[0.2, 0.2], [0.23, 0.34], [0.21, 0.34], [0.18, 0.2]], 24), Vector3.ZERO, gold)
+			for i in 6:
+				_ball(_hat, Vector3(cos(i * TAU / 6.0) * 0.22, 0.37, sin(i * TAU / 6.0) * 0.22), Vector3(0.04, 0.06, 0.04), Color("f6c945"))
+		"helm":
+			Kit.put(_hat, Kit.lathe([[0.325, -0.06], [0.33, 0.1], [0.24, 0.27], [0.1, 0.33], [0.0, 0.34]], 32), Vector3(0, 0, -0.04), _paint(Color("a9b3c4")), Vector3(-16, 0, 0))
+			_ball(_hat, Vector3(0, 0.42, -0.06), Vector3(0.06, 0.15, 0.13), tint)
+	match String(l.get("extra", "")):
 		"scarf":
 			var red := _paint(Color("e0604c"))
 			var ring := TorusMesh.new()
@@ -129,6 +149,13 @@ func setup(who: String) -> void:
 			_tail.position = Vector3(-0.1, 0.72, -0.2)
 			_body.add_child(_tail)
 			Kit.put(_tail, Kit.block(Vector3(0.17, 0.42, 0.06), 0.05), Vector3(0, -0.2, -0.02), red)
+		"spear":
+			Kit.put(_right, Kit.lathe([[0.025, -0.45], [0.025, 1.35]], 10), Vector3.ZERO, Kit.paint(Color("a47a56")))
+			Kit.put(_right, Kit.lathe([[0.0, 1.3], [0.07, 1.38], [0.0, 1.66]], 10), Vector3.ZERO, Kit.paint(Color("c3cad6")))
+		"basket":
+			Kit.put(_left, Kit.lathe([[0.0, 0.0], [0.13, 0.0], [0.19, 0.2], [0.0, 0.18]], 18), Vector3(0.02, -0.12, 0.08), Kit.paint(Color("c79a68")))
+			for i in 3:
+				_ball(_left, Vector3(0.02 + (i - 1) * 0.09, 0.1, 0.08), Vector3(0.07, 0.06, 0.08), Color("e0a35c"))
 		"apron": Kit.put(_body, Kit.lathe([[0.362, 0.17], [0.3, 0.34], [0.22, 0.56], [0.17, 0.66]], 14, 0.14, 0.36), Vector3.ZERO, Kit.paint(Color("fff8ea")))
 		"shield": Kit.put(_left, Kit.lathe([[0.0, 0.05], [0.07, 0.045], [0.08, 0.02], [0.19, 0.0], [0.21, -0.03], [0.0, -0.04]], 28), Vector3(0.03, 0, 0.1), Kit.paint(Color("c08b5c")), Vector3(90, 30, 0))
 		"bow":

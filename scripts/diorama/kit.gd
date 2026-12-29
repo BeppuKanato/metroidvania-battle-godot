@@ -4,6 +4,8 @@ extends RefCounted
 
 const PAINT := preload("res://scripts/diorama/paint.gdshader")
 
+static var night := 0.0       ## 0=昼 1=夜。窓や電飾の光り方に使う。組む前に決める
+static var lamps: Array[Vector3] = []  ## 立てた街灯の場所（夜に明かりを置く）
 static var _paints := {}
 
 
@@ -117,6 +119,7 @@ static func extrude(shape: PackedVector2Array, depth: float, bevel := 0.05) -> A
 			for p: Vector2 in pts:
 				st.set_normal(Vector3(0, 0, face))
 				st.add_vertex(Vector3(p.x, p.y, face * depth / 2.0))
+	st.index() # 丸い部品と混ぜてまとめるとき、番号のない形は消えてしまう
 	return st.commit()
 
 
@@ -150,6 +153,7 @@ static func lathe(line: Array, steps := 36, from := 0.0, to := 1.0) -> ArrayMesh
 			for q: int in [0, 1, 2, 0, 2, 3]:
 				st.set_normal(quad[q][1])
 				st.add_vertex(quad[q][0])
+	st.index() # 丸い部品と混ぜてまとめるとき、番号のない形は消えてしまう
 	return st.commit()
 
 
@@ -172,7 +176,7 @@ static func window(parent: Node3D, at: Vector3, wide := 0.7, tall := 0.8, flower
 	parent.add_child(n)
 	var wood := paint(Color("9c6b48"))
 	put(n, extrude(arch(wide + 0.22, tall * 0.62, tall * 0.42 + 0.1), 0.14, 0.04), Vector3(0, -0.08, 0), wood)
-	put(n, extrude(arch(wide, tall * 0.62, tall * 0.42), 0.14, 0.02), Vector3(0, 0, 0.03), paint(Color("ffdf9a"), 0, Color.WHITE, 1.0, 0.06, 0.25))
+	put(n, extrude(arch(wide, tall * 0.62, tall * 0.42), 0.14, 0.02), Vector3(0, 0, 0.03), paint(Color("ffdf9a").lerp(Color("ffc36a"), night), 0, Color.WHITE, 1.0, 0.06, 0.25 + night * 0.95))
 	put(n, block(Vector3(0.06, tall, 0.08), 0.02), Vector3(0, tall * 0.5, 0.09), wood)
 	put(n, block(Vector3(wide, 0.06, 0.08), 0.02), Vector3(0, tall * 0.45, 0.09), wood)
 	put(n, block(Vector3(wide + 0.4, 0.12, 0.3), 0.04), Vector3(0, -0.12, 0.1), wood)
@@ -265,8 +269,9 @@ static func crate(parent: Node3D, at: Vector3, turn: float, fruit: Color) -> voi
 
 
 static func lamp(parent: Node3D, at: Vector3) -> void:
+	lamps.append(at)
 	put(parent, lathe([[0.22, 0.0], [0.2, 0.14], [0.07, 0.22], [0.055, 2.5], [0.12, 2.56], [0.0, 2.6]], 16), at, paint(Color("6f6a78")))
-	put(parent, lathe([[0.0, 2.6], [0.16, 2.62], [0.22, 2.95], [0.0, 2.95]], 16), at, paint(Color("ffe3a0"), 0, Color.WHITE, 1.0, 0.02, 0.8))
+	put(parent, lathe([[0.0, 2.6], [0.16, 2.62], [0.22, 2.95], [0.0, 2.95]], 16), at, paint(Color("ffe3a0"), 0, Color.WHITE, 1.0, 0.02, 0.8 + night * 1.6))
 	put(parent, lathe([[0.27, 2.94], [0.16, 3.1], [0.0, 3.2]], 16), at, paint(Color("6f6a78")))
 
 

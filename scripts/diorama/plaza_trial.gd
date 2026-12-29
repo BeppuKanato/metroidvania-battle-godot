@@ -178,45 +178,7 @@ func _make_stairs() -> void:
 
 
 func _make_bakery() -> void:
-	var n := Kit.house(self, Vector3(-5.2, 0, 0.1), 26, 4.3, 2.75, 3.6, Color("f7e3bd"), Color("e07a5a"), 1.55)
-	Kit.door(n, Vector3(-1.35, 0, 0.02), Color("a8714a"))
-	Kit.window(n, Vector3(0, 3.0, 0.03), 0.72, 0.85, true)
-	Kit.window(n, Vector3(2.16, 1.35, -1.8), 0.7, 0.85, true, 90)
-	# 売り場。くぼんだ窓に台とひさし
-	Kit.put(n, Kit.block(Vector3(2.4, 1.35, 0.2), 0.06), Vector3(0.72, 1.55, 0.02), Kit.paint(Color("a8714a")))
-	Kit.put(n, Kit.block(Vector3(2.16, 1.12, 0.2), 0.04), Vector3(0.72, 1.55, 0.05), Kit.paint(Color("7b5240")))
-	Kit.awning(n, Vector3(0.72, 2.5, 0.05), 2.75, Color("fff4df"), Color("f0a24e"))
-	for i in 3:
-		Kit.put(n, Kit.ball(0.17), Vector3(0.1 + i * 0.62, 1.62, 0.17), Kit.paint(Color("e0a35c")), Vector3.ZERO, Vector3(1.35, 0.8, 0.8))
-	Kit.put(n, Kit.block(Vector3(1.9, 0.07, 0.24), 0.03), Vector3(0.72, 1.47, 0.18), Kit.paint(Color("c79a68")))
-	Kit.put(n, Kit.block(Vector3(2.7, 0.78, 0.95), 0.08), Vector3(0.72, 0.39, 0.62), Kit.paint(Color("c08b5c")))
-	Kit.put(n, Kit.block(Vector3(2.9, 0.13, 1.15), 0.05), Vector3(0.72, 0.82, 0.62), Kit.paint(Color("dcae78")))
-	for i in 4:
-		Kit.put(n, Kit.block(Vector3(0.05, 0.6, 0.05), 0.02), Vector3(-0.3 + i * 0.68, 0.36, 1.1), Kit.paint(Color("9c6b48")))
-	for i in 10: # 焼きたてのパン
-		var p := Vector3(-0.42 + i % 5 * 0.56, 0.98, 0.42 + i / 5 * 0.44)
-		var crust := Color("dc9a52") if i % 3 else Color("edbd78")
-		Kit.put(n, Kit.ball(0.2), p, Kit.paint(crust, 0, Color.WHITE, 1.0, 0.16), Vector3(0, i * 37, 0), Vector3(1.25, 0.72, 0.9))
-		for k in 2:
-			Kit.put(n, Kit.ball(0.05), p + Vector3(-0.07 + k * 0.14, 0.125, 0), Kit.paint(Color("f8dfa8")), Vector3(0, 30, 0), Vector3(0.5, 0.5, 1.7))
-	Kit.put(n, Kit.lathe([[0.0, 0.0], [0.28, 0.0], [0.38, 0.62], [0.42, 0.66], [0.36, 0.7], [0.0, 0.6]], 22), Vector3(2.45, 0, 0.75), Kit.paint(Color("c79a68"), 3, Color.WHITE, 7.0))
-	for i in 6: # 棒パン
-		Kit.put(n, Kit.lathe([[0.0, 0.0], [0.07, 0.04], [0.085, 0.5], [0.06, 0.95], [0.0, 1.0]], 12), Vector3(2.45 + cos(i * 1.05) * 0.14, 0.32, 0.75 + sin(i * 1.05) * 0.14), Kit.paint(Color("e0a35c")), Vector3(sin(i * 1.05) * 14, 0, -cos(i * 1.05) * 14))
-	# 丸い看板
-	Kit.put(n, Kit.block(Vector3(0.07, 0.07, 0.9), 0.02), Vector3(-2.0, 2.72, 0.5), Kit.paint(Color("8a5f42")))
-	Kit.put(n, Kit.lathe([[0.0, -0.05], [0.4, -0.05], [0.44, 0.0], [0.4, 0.05], [0.0, 0.05]], 28), Vector3(-2.0, 2.2, 0.75), Kit.paint(Color("fff4df")), Vector3(90, 20, 0))
-	Kit.put(n, Kit.ball(0.2), Vector3(-1.98, 2.2, 0.8), Kit.paint(Color("dc9a52")), Vector3(0, 20, 20), Vector3(1.35, 0.85, 0.3))
-	# 煙突と煙
-	Kit.put(n, Kit.block(Vector3(0.62, 1.7, 0.62), 0.08), Vector3(1.15, 4.4, -1.7), Kit.paint(Color("d8b896"), 1, Color("b58f70"), 3.0))
-	Kit.put(n, Kit.block(Vector3(0.8, 0.2, 0.8), 0.07), Vector3(1.15, 5.22, -1.7), Kit.paint(Color("c99f7e")))
-	var puff := StandardMaterial3D.new()
-	puff.albedo_color = Color(1, 0.99, 0.96, 0.5)
-	puff.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	puff.rim_enabled = true
-	for i in 6:
-		var one := Kit.put(n, Kit.ball(0.34), Vector3(1.15, 5.4, -1.7), puff)
-		one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_smoke.append(one)
+	_smoke = Shops.bakery(self, Vector3(-5.2, 0, 0.1), 26)
 
 
 ## 階段の上に続く、奥の街並み

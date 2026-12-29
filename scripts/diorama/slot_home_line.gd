@@ -7,9 +7,9 @@ const H := preload("res://scripts/diorama/slot_home.gd")
 var kind := 0
 
 
-## 10連勝で最後の階まで着く。そこまで行った時だけ「制覇」と呼ぶ
+## 主人公がやったことを、そのまま題にする。10連勝で最後まで着く。そこまで行った時だけ「制覇」と呼ぶ
 static func title() -> String:
-	return "ダンジョン制覇！" if H.streak >= H.WHOLE else "凱旋！"
+	return "ダンジョン制覇！" if H.streak >= H.WHOLE else "ボス%d体撃破！" % H.streak
 
 
 func _ready() -> void:
@@ -28,10 +28,11 @@ func show_at(now: float) -> void:
 func _draw() -> void:
 	match kind:
 		0:
-			Shout.draw(self, title(), Vector2(640, 72), 104 if H.streak >= H.WHOLE else 124, time - H.TITLE, 20.0, FILL, EDGE, INK, LINE)
+			Shout.draw(self, title(), Vector2(640, 72), 104, time - H.TITLE, 20.0, FILL, EDGE, INK, LINE)
 			_sparks(time - H.TITLE - 0.5, Rect2(330, 15, 620, 110), 6, 0)
 		1:
-			Shout.draw(self, "%d連勝" % H.streak, Vector2(640, 550), 74, time - H.TALLY, 20.0, FILL, EDGE, INK, LINE)
+			if H.streak >= H.WHOLE: # 題に数が入らない時だけ、下に添える
+				Shout.draw(self, "ボス%d体撃破" % H.streak, Vector2(640, 550), 66, time - H.TALLY, 20.0, FILL, EDGE, INK, LINE)
 		2:
 			var t := time - H.TALLY - 0.35
 			if t < 0.0:

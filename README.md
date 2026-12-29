@@ -24,6 +24,10 @@
 
 記録は `user://life.cfg`。検査は `godot --headless --fixed-fps 60 --path . --script tests/test_life.gd`。
 
+## 見た目の試作: 立体の広場
+`scenes/plaza_trial.tscn` を開いて F6（今のシーンだけ実行）。矢印キーか左スティックで、上下左右に歩ける。街とダンジョンを作り直す前に、質感を確かめるためのもので、ゲーム本体とはまだつながっていない。
+部品は `scripts/diorama/kit.gd`、塗りは `paint.gdshader`、広場は `plaza_trial.gd`、紙人形の絵は `tools/make_paper_people.py`。
+
 ## 夜市（対戦の合間の街）
 最初の画面で「対戦する」を選ぶと、門の前の夜市に出る。
 - **門** … 次の試合の設定へ

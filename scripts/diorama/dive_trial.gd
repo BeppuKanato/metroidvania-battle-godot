@@ -59,8 +59,8 @@ func _doll(to: Node3D, i: int) -> Doll:
 
 ## 落ちている間にボタンを押すと、着地の所まで飛ばす
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_accept") and clock > DARK and _cards.landed == 0.0:
-		clock = DARK + landing() - 0.05
+	if event.is_action_pressed("ui_accept") and clock > DARK:
+		clock = maxf(clock, DARK + landing() - 0.05) # 連打しても、時間は戻らない
 
 
 func _process(delta: float) -> void:

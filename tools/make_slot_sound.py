@@ -1,78 +1,14 @@
 """スロットの「とどめの一撃」の音を作る。秒は scripts/diorama/slot_finish.gd と同じ。
 使い方: python3 tools/make_slot_sound.py 出力.wav"""
 import sys
-import wave
 
 import numpy as np
 
-SR = 44100
+from slot_sound_kit import SR, Mix, bell, brass, metal, noise, rng, swell, t_of, thump
+
 APART, REEL, MISS, WAKE, LOCK, DASH, CUT, BURST, END = 1.5, 2.0, 5.6, 7.3, 8.2, 8.62, 8.80, 9.6, 14.0
-rng = np.random.default_rng(3)
-out = np.zeros((int(SR * (END + 0.1)), 2))
-wet = np.zeros_like(out)  # 広間の響きに回す分
-
-
-def t_of(sec):
-    return np.arange(int(SR * sec)) / SR
-
-
-def put(at, sig, vol=1.0, pan=0.0, room=0.25):
-    i = int(at * SR)
-    sig = sig[: max(0, len(out) - i)]
-    lr = np.stack([sig * np.cos((pan + 1) * np.pi / 4), sig * np.sin((pan + 1) * np.pi / 4)], 1) * vol * 1.2
-    out[i : i + len(sig)] += lr
-    wet[i : i + len(sig)] += lr * room
-
-
-def band(sig, low, high):
-    f = np.fft.rfft(sig)
-    hz = np.fft.rfftfreq(len(sig), 1 / SR)
-    f *= 1 / (1 + (low / np.maximum(hz, 1)) ** 4) / (1 + (hz / high) ** 4)
-    return np.fft.irfft(f, len(sig))
-
-
-def noise(sec, low, high):
-    n = band(rng.standard_normal(int(SR * sec)), low, high)
-    return n / np.abs(n).max()
-
-
-def note(m):
-    return 440 * 2 ** ((m - 69) / 12)
-
-
-def thump(sec=0.5, top=120, low=46, fast=22):
-    t = t_of(sec)
-    turn = 2 * np.pi * (low * t + (top - low) / fast * (1 - np.exp(-t * fast)))
-    body = np.sin(turn) + 0.45 * np.sin(turn * 4) * np.exp(-t * 16) + 0.3 * np.sin(turn * 7) * np.exp(-t * 26)  # 上の2つは、スマホでも聞こえるように
-    return body * np.exp(-t * 7) * np.minimum(t / 0.003, 1)
-
-
-def metal(sec=0.7, base=1700):
-    t = t_of(sec)
-    s = sum(np.sin(2 * np.pi * base * r * t + r) * np.exp(-t * (6 + 3 * i)) / (1 + i * 0.4) for i, r in enumerate([1, 1.47, 2.09, 2.56, 3.41]))
-    return s / 3 + noise(sec, 3000, 12000) * np.exp(-t * 45) * 0.8
-
-
-def bell(m, sec=1.6, soft=1.0):
-    t = t_of(sec)
-    f = note(m)
-    return (np.sin(2 * np.pi * f * t) * np.exp(-t * 3) + 0.45 * soft * np.sin(2 * np.pi * f * 2.76 * t) * np.exp(-t * 7) + 0.25 * soft * np.sin(2 * np.pi * f * 5.4 * t) * np.exp(-t * 14)) * np.minimum(t / 0.002, 1)
-
-
-def brass(m, sec, bright=1.0):
-    t = t_of(sec)
-    s = np.zeros_like(t)
-    for cents in (-7, 0, 6):
-        f = note(m) * 2 ** (cents / 1200)
-        for k in range(1, 13):
-            s += np.sin(2 * np.pi * f * k * t + cents) / k * np.exp(-k * 0.16 / bright) * np.minimum(t / (0.015 + 0.004 * k), 1)
-    return s / 3 * np.minimum(1, (sec - t) / 0.09).clip(0) * (0.75 + 0.25 * np.exp(-t * 6))
-
-
-def swell(sec, low, high, up=2.0):
-    t = t_of(sec)
-    return noise(sec, low, high) * (t / sec) ** up
-
+mix = Mix(END + 0.1)
+put = mix.put
 
 # ---- 斬り結ぶ ----
 for i in range(6):
@@ -188,13 +124,8 @@ for i, (at, pan) in enumerate(((0.35, -0.7), (0.75, 0.7), (1.5, 0.8), (2.3, -0.8
         tt = t_of(0.06)
         put(BURST + at + 0.15 + k * 0.035 + rng.uniform(0, 0.02), noise(0.06, 4000, 14000) * np.exp(-tt * 70), 0.10 * (1 - k / 14), pan + rng.uniform(-0.3, 0.3), 0.3)
 
-# 広間の響き
-t = t_of(1.5)
-echo = np.stack([band(rng.standard_normal(len(t)), 200, 6000) * np.exp(-t * 4.2) for _ in range(2)], 1)
-echo /= np.sqrt((echo**2).sum(0))
-size = len(out) + len(t)
-for c in range(2):
-    out[:, c] += 0.55 * np.fft.irfft(np.fft.rfft(wet[:, c], size) * np.fft.rfft(echo[:, c], size), size)[: len(out)]
+mix.echo()
+out = mix.out
 hush = int((BURST - 0.01) * SR)  # 斬った後の静けさ
 fade = np.linspace(1, 0.05, hush - quiet)[:, None]
 out[quiet:hush] *= fade
@@ -202,14 +133,4 @@ tail = int(0.5 * SR)
 out[-tail:] *= np.linspace(1, 0, tail)[:, None]
 sec = np.arange(len(out)) / SR  # 前半は抑えて、大当たりとの差を作る
 out *= np.interp(sec, [0, APART, REEL, 3.6, MISS, WAKE, LOCK - 0.02, LOCK, CUT + 0.4, BURST - 0.01, BURST], [0.7, 0.6, 0.42, 0.5, 0.72, 0.5, 0.62, 1.0, 1.0, 1.0, 1.5])[:, None]
-out = np.tanh(out / 1.05) * 0.94
-data = (out * 32767).astype(np.int16)
-with wave.open(sys.argv[1], "wb") as f:
-    f.setnchannels(2)
-    f.setsampwidth(2)
-    f.setframerate(SR)
-    f.writeframes(data.tobytes())
-names = [("斬り結ぶ", 0, APART), ("回る前半", 2, 3.8), ("回る後半", 3.8, MISS), ("はずれた後", 6.3, 6.8), ("灯る", WAKE, LOCK), ("そろう", LOCK, DASH), ("斬った後の静けさ", 9.25, BURST - 0.02), ("大当たり", BURST, 12)]
-for n, a, b in names:
-    part = out[int(a * SR) : int(b * SR)]
-    print(f"{n}: {20*np.log10(np.sqrt((part**2).mean())+1e-6):.0f}dB 最大 {np.abs(part).max():.2f}")
+mix.save(sys.argv[1], [("斬り結ぶ", 0, APART), ("回る前半", 2, 3.8), ("回る後半", 3.8, MISS), ("はずれた後", 6.3, 6.8), ("灯る", WAKE, LOCK), ("そろう", LOCK, DASH), ("斬った後の静けさ", 9.25, BURST - 0.02), ("大当たり", BURST, 12)])

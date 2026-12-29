@@ -31,7 +31,7 @@ var _red: OmniLight3D
 var _key: DirectionalLight3D
 var _gold: OmniLight3D
 var _glow: MeshInstance3D
-var _cape := Node3D.new()
+var _cape: Node3D
 var _motes: Array[MeshInstance3D] = []
 var _shards: Array[MeshInstance3D] = []
 var _coins: Array[MeshInstance3D] = []
@@ -43,25 +43,12 @@ func _ready() -> void:
 	Kit.night = 0.0
 	_make_hall()
 	_make_air()
-	me = Doll.new()
-	add_child(me)
-	me.dress({ cloth = "e9e2d0", hat = "", extra = "scarf", skin = "f7f3ea", head = "round", eyes = "sharp" })
-	me.hold("sword", "long")
-	me.scale = Vector3.ONE * 1.25
-	_make_cape()
+	me = make_me(self)
+	_cape = me.get_meta("cape")
 	_glow = Kit.put(me._tool, Kit.block(Vector3(0.10, 0.62, 0.10), 0.045), Vector3(0, 0.55, 0), _light_paint(Color("8fd0ff")))
-	foe = Doll.new()
-	add_child(foe)
-	foe.shine = 0.05
-	foe.dress({ cloth = "3a3350", hat = "", extra = "", skin = "2c2740", head = "horn", eyes = "round" })
-	foe.hold("sword", "heavy")
-	foe.scale = Vector3.ONE * 1.75
+	foe = make_foe(self)
 	foe.position = BOSS
 	foe.way = Vector2(-1, 0.45)
-	for s: float in [-1.0, 1.0]: # 赤い目と、肩当て
-		Kit.put(foe._head, Kit.ball(1.0), Vector3(s * 0.1, 0.0, 0.275), _light_paint(Color("ff4a3a"), 2.2), Vector3(0, 0, s * 20), Vector3(0.05, 0.026, 0.02))
-		Kit.put(foe._body, Kit.lathe([[0.17, 0.0], [0.15, 0.08], [0.0, 0.15]], 20), Vector3(s * 0.23, 0.62, 0), Kit.paint(Color("6a607e")), Vector3(0, 0, -s * 30))
-	Kit.put(foe._body, Kit.lathe([[0.36, 0.1], [0.35, 0.2], [0.33, 0.24]], 32), Vector3.ZERO, Kit.paint(Color("8c2f3c")))
 	for one in [me, foe]:
 		(one as Doll).set_process(false) # 時間をゆっくりにするため、こちらで進める
 	for i in 26:
@@ -86,7 +73,7 @@ func _ready() -> void:
 	show_at(0.0, 0.0)
 
 
-func _light_paint(color: Color, power := 1.6) -> ShaderMaterial:
+static func _light_paint(color: Color, power := 1.6) -> ShaderMaterial:
 	return Kit.paint(color, 0, Color.WHITE, 1.0, 0.0, power)
 
 
@@ -96,10 +83,34 @@ func _bit(mesh: Mesh, color: Color, power: float) -> MeshInstance3D:
 	return one
 
 
-func _make_cape() -> void:
-	me._body.add_child(_cape)
-	_cape.position = Vector3(0, 0.74, -0.16)
-	Kit.put(_cape, Kit.extrude(PackedVector2Array([Vector2(-0.16, 0), Vector2(0.16, 0), Vector2(0.34, -0.62), Vector2(0.12, -0.56), Vector2(-0.10, -0.66), Vector2(-0.34, -0.58)]), 0.04, 0.012), Vector3(0, 0, -0.06), Kit.paint(Color("c8404a")))
+## 台の主人公。外套は別に動かすので、"cape" の名で覚えておく
+static func make_me(parent: Node3D) -> Doll:
+	var one := Doll.new()
+	parent.add_child(one)
+	one.dress({ cloth = "e9e2d0", hat = "", extra = "scarf", skin = "f7f3ea", head = "round", eyes = "sharp" })
+	one.hold("sword", "long")
+	one.scale = Vector3.ONE * 1.25
+	var cape := Node3D.new()
+	one._body.add_child(cape)
+	one.set_meta("cape", cape)
+	cape.position = Vector3(0, 0.74, -0.16)
+	Kit.put(cape, Kit.extrude(PackedVector2Array([Vector2(-0.16, 0), Vector2(0.16, 0), Vector2(0.34, -0.62), Vector2(0.12, -0.56), Vector2(-0.10, -0.66), Vector2(-0.34, -0.58)]), 0.04, 0.012), Vector3(0, 0, -0.06), Kit.paint(Color("c8404a")))
+	return one
+
+
+## 黒い騎士
+static func make_foe(parent: Node3D) -> Doll:
+	var one := Doll.new()
+	parent.add_child(one)
+	one.shine = 0.05
+	one.dress({ cloth = "3a3350", hat = "", extra = "", skin = "2c2740", head = "horn", eyes = "round" })
+	one.hold("sword", "heavy")
+	one.scale = Vector3.ONE * 1.75
+	for s: float in [-1.0, 1.0]: # 赤い目と、肩当て
+		Kit.put(one._head, Kit.ball(1.0), Vector3(s * 0.1, 0.0, 0.275), _light_paint(Color("ff4a3a"), 2.2), Vector3(0, 0, s * 20), Vector3(0.05, 0.026, 0.02))
+		Kit.put(one._body, Kit.lathe([[0.17, 0.0], [0.15, 0.08], [0.0, 0.15]], 20), Vector3(s * 0.23, 0.62, 0), Kit.paint(Color("6a607e")), Vector3(0, 0, -s * 30))
+	Kit.put(one._body, Kit.lathe([[0.36, 0.1], [0.35, 0.2], [0.33, 0.24]], 32), Vector3.ZERO, Kit.paint(Color("8c2f3c")))
+	return one
 
 
 ## 最下層の広間

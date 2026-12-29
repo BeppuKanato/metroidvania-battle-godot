@@ -33,7 +33,7 @@ func _poly(at: Vector2, s: float, flat: float, points: Array, color: Color) -> v
 	draw_colored_polygon(out, color)
 
 
-## 絵柄。0=剣 1=薬 2=冠 3=骨 4=盾。s は半分の大きさ、flat は縦のつぶれ
+## 絵柄。0=剣 1=薬 2=冠 3=骨 4=盾 5=灯り。s は半分の大きさ、flat は縦のつぶれ
 func _mark(which: int, at: Vector2, s: float, flat := 1.0, fade := 1.0, lit := 0.0) -> void:
 	var c := func(color: String) -> Color: return Color(Color(color).lerp(Color("fff3b0"), lit), fade)
 	match which:
@@ -63,6 +63,12 @@ func _mark(which: int, at: Vector2, s: float, flat := 1.0, fade := 1.0, lit := 0
 			_poly(at, s, flat, [Vector2(-0.72, -0.76), Vector2(0, -0.92), Vector2(0.72, -0.76), Vector2(0.68, 0.14), Vector2(0, 0.94), Vector2(-0.68, 0.14)], c.call("5f86c8"))
 			_poly(at, s, flat, [Vector2(0, -0.92), Vector2(0.72, -0.76), Vector2(0.68, 0.14), Vector2(0, 0.94)], c.call("4568a8"))
 			_poly(at, s, flat, [Vector2(-0.12, -0.6), Vector2(0.12, -0.6), Vector2(0.12, 0.5), Vector2(-0.12, 0.5)], c.call("f0d48a"))
+		5:
+			for y: float in [-0.86, 0.72]:
+				_poly(at, s, flat, [Vector2(-0.4, y), Vector2(0.4, y), Vector2(0.4, y + 0.16), Vector2(-0.4, y + 0.16)], c.call("8a5a34"))
+			_poly(at, s, flat, [Vector2(-0.4, -0.7), Vector2(0.4, -0.7), Vector2(0.72, -0.34), Vector2(0.72, 0.36), Vector2(0.4, 0.72), Vector2(-0.4, 0.72), Vector2(-0.72, 0.36), Vector2(-0.72, -0.34)], c.call("f08a2e"))
+			_poly(at, s, flat, [Vector2(-0.28, -0.6), Vector2(0.28, -0.6), Vector2(0.5, -0.28), Vector2(0.5, 0.3), Vector2(0.28, 0.6), Vector2(-0.28, 0.6), Vector2(-0.5, 0.3), Vector2(-0.5, -0.28)], c.call("ffd45a"))
+			_poly(at, s, flat, [Vector2(0, -0.42), Vector2(0.22, 0.06), Vector2(0.14, 0.36), Vector2(-0.14, 0.36), Vector2(-0.22, 0.06)], c.call("fffbe0"))
 
 
 func _draw() -> void:

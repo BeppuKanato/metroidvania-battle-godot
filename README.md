@@ -41,6 +41,8 @@
 
 スロットの「とどめの一撃」は `scenes/slot_finish.tscn`（`scripts/diorama/slot_finish.gd`、手前の絵は `slot_face.gd`、ランプ・稲妻・虹・花火などの光は `slot_lights.gd`、光る文字は `slot_words.gd` と `shine.gdshader`）。経過秒だけで決まり、音は `python3 tools/make_slot_sound.py 出力.wav` が同じ秒で作る。場面ではまだ音が鳴らない（動画に重ねて確かめている段階）。
 
+スロットの「ふだん」と「扉の前」は `scenes/slot_walk.tscn`（`scripts/diorama/slot_walk.gd`、台は `slot_panel.gd`、光は `slot_door_lights.gd`）。1回まわすごとに1階おり、灯り10個で扉へ。終わりが `slot_finish.tscn` の始まりにつながる。音は `python3 tools/make_slot_walk_sound.py 出力.wav`、2つの音の部品は `tools/slot_sound_kit.py`。
+
 ## 見た目の試作: 立体の広場
 `scenes/plaza_trial.tscn` を開いて F6（今のシーンだけ実行）。矢印キーか左スティックで、上下左右に歩ける。X=槌を振る、スペース=跳ぶ、Z=やられる、C=喜ぶ（動きは `scripts/diorama/doll.gd` の `MOVES` の表）。街とダンジョンを作り直す前に、質感を確かめるためのもので、ゲーム本体とはまだつながっていない。
 部品は `scripts/diorama/kit.gd`、塗りは `paint.gdshader`、広場は `plaza_trial.gd`、人形は `doll.gd`（紙人形だった頃の絵は `tools/make_paper_people.py` と `paper_person.gd`）。

@@ -46,6 +46,16 @@ func _draw() -> void:
 			for j in 22:
 				_star(Vector2(640, 440) + Vector2.from_angle(-PI * fposmod(j * 0.618, 1.0)) * (90.0 + 760.0 * t * (0.4 + fposmod(j * 0.37, 1.0))), 36.0 * fade, Color(_hue(j * 0.08, 0.3), fade), j + t * 3.0)
 			_send(t - 0.1, Vector2(640, 470), 20)
+	var whole: float = time - R.WHOLE # ダンジョン制覇。一番大きな光と花火
+	if whole > 0.0 and whole < 2.2:
+		var fade := 1.0 - smoothstep(1.2, 2.2, whole)
+		_rays(Vector2(640, 225), time * 0.6, 22, 0.40 * fade, time * 0.5)
+		for i in 3:
+			var late := whole - 0.14 * i
+			if late > 0.0 and late < 0.9:
+				_ring(Vector2(640, 225), 1300.0 * late, 32.0 * (1.0 - late / 0.9), Color(_hue(i * 0.3, 0.45), 0.8 * (1.0 - late / 0.9)))
+		for one: Array in [[0.1, Vector2(170, 130), 0.12], [0.3, Vector2(1110, 120), 0.92], [0.65, Vector2(110, 300), 0.55], [0.85, Vector2(1180, 300), 0.33], [1.15, Vector2(300, 90), 0.8]]:
+			_firework(whole - one[0], one[1], one[2], 1.15)
 	for i in 3: # 場面が変わる瞬間
 		var t: float = time - R.STAGES[i + 1][0]
 		if absf(t) < 0.4:

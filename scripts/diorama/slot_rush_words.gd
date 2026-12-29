@@ -24,7 +24,10 @@ func _draw() -> void:
 		return
 	Shout.draw(self, "進撃！", Vector2(640, 215), 210, time - 0.12, 1.15, FILL, EDGE, INK, LINE)
 	_sparks(time - 0.4 if time < 1.2 else -1.0, Rect2(330, 100, 620, 220), 7, 0)
-	for i in 3:
+	Shout.draw(self, "ダンジョン制覇！", Vector2(640, 225), 142, time - R.WHOLE, 1.6, FILL, EDGE, INK, LINE)
+	if time > R.WHOLE + 0.3 and time < R.WHOLE + 1.5:
+		_sparks(time - R.WHOLE, Rect2(120, 130, 1040, 190), 14, 2)
+	for i in 2:
 		var t: float = time - R.STAGES[i + 1][0] - 0.02
 		Shout.draw(self, "%d連勝！" % R.STAGES[i + 1][1], Vector2(640, 215), 176 + 14 * i, t, 0.95, FILL, EDGE, INK, LINE)
 		if t > 0.2 and t < 0.9:

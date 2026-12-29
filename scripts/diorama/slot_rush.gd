@@ -1,21 +1,22 @@
 class_name SlotRush
 extends Node3D
 ## 見た目の確認用。スロットの「進撃」。勝った後、走り続けてメダルが増える。
-## 始めは1連勝の20回転のうち4回、そのあと 3連勝・5連勝・8連勝 と、姿と景色が変わる所をつないで見せる。
+## 始めは1連勝の20回転のうち4回、そのあと 3連勝・5連勝・10連勝（ダンジョン制覇）と、姿と景色が変わる所をつないで見せる。
 ## 経過秒だけで決まる。音は tools/make_slot_end_sound.py が同じ秒で作る。
 
-const SPINS := [1.3, 2.8, 4.3, 5.8, 9.0, 11.4, 13.8]
+const SPINS := [1.3, 2.8, 4.3, 5.8, 9.0, 11.4, 14.3]
 const STOPS := [0.40, 0.65, 0.92]
 const RESULTS := [[0, 0, 0], [0, 0, 1], [1, 0, 0], [0, 1, 0], [2, 2, 2], [2, 2, 2], [2, 2, 2], [2, 2, 2]]
 ## 連勝の区切り。[秒, 連勝, その時までの枚数]。枚数は tools/slot_trial/odds.js と同じ決まりの平均
-const STAGES := [[0.0, 1, 200], [8.0, 3, 1700], [10.4, 5, 3900], [12.8, 8, 8100]]
-const BONUS := [75, 113, 150, 150]  ## 冠1回の枚数。連勝で増える
+const STAGES := [[0.0, 1, 200], [8.0, 3, 1700], [10.4, 5, 3900], [12.8, 10, 11100]]
+const WHOLE := 13.4          ## 10体目を倒して、ダンジョン制覇。その後も負けるまで続く
+const BONUS := [75, 113, 150, 225]  ## 冠1回の枚数。連勝で増える
 const GAINS := [[2.22, 14], [3.72, 14], [5.22, 14], [6.72, 75]]
-const LAST := 9100
-const END := 16.2
+const LAST := 12600
+const END := 17.0
 const RUN := 8.0             ## 1秒に走る長さ
-const BEASTS := [9.2, 11.6, 14.0]  ## 出てきたボスを斬る
-const LEAPS := [[0.0, 0.55, 1.2, 1.0], [1.75, 2.10, 0.9, 0.0], [3.35, 3.72, 1.0, 1.0], [4.75, 5.10, 0.9, 0.0], [6.50, 7.25, 1.6, 1.0], [8.05, 8.50, 1.0, 1.0], [8.90, 9.26, 1.0, 0.0], [9.80, 10.25, 1.0, 1.0], [10.45, 10.90, 1.0, 1.0], [11.30, 11.66, 1.0, 0.0], [12.20, 12.65, 1.0, 1.0], [12.85, 13.30, 1.0, 1.0], [13.70, 14.06, 1.0, 0.0], [14.75, 15.55, 2.0, 2.0]]
+const BEASTS := [9.2, 11.6, 13.25]  ## 出てきたボスを斬る
+const LEAPS := [[0.0, 0.55, 1.2, 1.0], [1.75, 2.10, 0.9, 0.0], [3.35, 3.72, 1.0, 1.0], [4.75, 5.10, 0.9, 0.0], [6.50, 7.25, 1.6, 1.0], [8.05, 8.50, 1.0, 1.0], [8.90, 9.26, 1.0, 0.0], [9.80, 10.25, 1.0, 1.0], [10.45, 10.90, 1.0, 1.0], [11.30, 11.66, 1.0, 0.0], [12.20, 12.65, 1.0, 1.0], [12.95, 13.31, 1.0, 0.0], [13.60, 14.25, 1.6, 2.0], [15.25, 16.05, 2.0, 2.0]]
 const HUES := [Color("8a6ad8"), Color("4a86e0"), Color("2fae9a"), Color("f0b040")]
 
 var clock := 0.0
@@ -173,9 +174,9 @@ static func got(time: float) -> int:
 			out += one[1] * clampf((time - one[0]) / 0.3, 0.0, 1.0)
 		return int(out)
 	var before := 317.0 if k == 1 else float(STAGES[k - 1][2])
-	out = lerpf(before, out, smoothstep(0.0, 0.9, time - STAGES[k][0]))
+	out = lerpf(before, out, smoothstep(0.0, 0.9, time - STAGES[k][0] - (0.45 if k == 3 else 0.0)))
 	if k == 3:
-		out = lerpf(out, LAST, smoothstep(14.6, 15.8, time))
+		out = lerpf(out, LAST, smoothstep(15.1, 16.6, time))
 	return int(out)
 
 
@@ -291,7 +292,7 @@ func _fly(time: float) -> void:
 		_coins[i].position = Vector3(x, 0.75 + 0.55 * sin(i * 0.55) + 0.4, 0.55)
 		_coins[i].rotation = Vector3(PI / 2.0, time * 6.0 + i * 0.4, 0)
 	var from := -9.0 # 冠と、ボスを斬った時の、金貨の噴水
-	for at: float in [6.75, BEASTS[0], 9.92, BEASTS[1], 12.32, BEASTS[2], 14.72]:
+	for at: float in [6.75, BEASTS[0], 9.92, BEASTS[1], 12.32, BEASTS[2], 15.22]:
 		if time >= at:
 			from = at
 	var t := time - from
@@ -311,7 +312,7 @@ func _look(time: float) -> void:
 	var to := Vector3(x + 1.3 + sway * 0.4, 1.0, 0)
 	var shake := 0.02
 	var punch := 0.0
-	for at: float in hits() + BEASTS + [6.75, 9.92, 12.32, 14.72]:
+	for at: float in hits() + BEASTS + [6.75, 9.92, 12.32, 15.22]:
 		if time >= at:
 			var big := 0.16 if at in BEASTS else 0.05
 			shake += big * exp(-(time - at) * 7.0)

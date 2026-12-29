@@ -1,18 +1,18 @@
 class_name SlotHome
 extends Node3D
-## 見た目の確認用。スロットの「英雄の帰還」。負けた所で連勝が終わり、夕焼けの城下を、歓声の中で帰る。
+## 見た目の確認用。スロットの、街への帰還。負けた所で連勝が終わり、夕焼けの城下を、歓声の中で帰る。
 ## 経過秒だけで決まる。音は tools/make_slot_end_sound.py が同じ秒で作る。
 
 const WALK := 0.0           ## 歩きだす
 const STAND := 4.6          ## 立ち止まる
-const TITLE := 4.9          ## 「英雄の帰還」
+const TITLE := 4.9          ## 「帰還の題」
 const RAISE := 5.1          ## 剣を掲げる
 const TALLY := 6.3          ## 何連勝、何枚
 const DONE := 7.7           ## 数え終わる
 const END := 10.5
 const WHOLE := 10         ## 最後の階。ここまで勝つとダンジョン制覇
-static var streak := 8
-static var total := 9100
+static var streak := 10
+static var total := 12600
 
 var clock := 0.0
 var me: Doll

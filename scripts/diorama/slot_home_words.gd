@@ -1,6 +1,6 @@
 class_name SlotHomeWords
 extends Control
-## 「英雄の帰還」の文字と、何連勝で何枚取ったか。
+## 「街への帰還」の文字と、何連勝で何枚取ったか。
 
 const H := preload("res://scripts/diorama/slot_home.gd")
 

@@ -1,4 +1,4 @@
-"""スロットの「進撃」と「英雄の帰還」の音を作る。秒は scripts/diorama/slot_rush.gd と slot_home.gd と同じ。
+"""スロットの「進撃」と「街への帰還」の音を作る。秒は scripts/diorama/slot_rush.gd と slot_home.gd と同じ。
 使い方: python3 tools/make_slot_end_sound.py 進撃.wav 帰還.wav"""
 import sys
 
@@ -32,8 +32,8 @@ def pop(put, at, big=1.0, pan=0.0):  # 花火
 
 
 # ======== 進撃。速さ168。区切りごとに、1音ずつ高くなる ========
-SPINS, STOPS = (1.3, 2.8, 4.3, 5.8, 9.0, 11.4, 13.8), (0.40, 0.65, 0.92)
-STAGES, BEASTS, END = (0.0, 8.0, 10.4, 12.8), (9.2, 11.6, 14.0), 16.2
+SPINS, STOPS = (1.3, 2.8, 4.3, 5.8, 9.0, 11.4, 14.3), (0.40, 0.65, 0.92)
+STAGES, BEASTS, END = (0.0, 8.0, 10.4, 12.8), (9.2, 11.6, 13.25), 17.0
 mix = Mix(END)
 put = mix.put
 put(0, noise(1.0, 60, 3000) * np.exp(-t_of(1.0) * 5), 0.45, 0, 0.5)
@@ -60,7 +60,7 @@ while 0.36 + b * q < END - 0.1:
         for i, m in enumerate(chords[(b // 4) % 4][1:]):
             put(at, brass(m + up, q * 0.8, 0.7), 0.07, (i - 1) * 0.5, 0.3)
     b += 1
-crowns = [6.72, 9.92, 12.32, 14.72]
+crowns = [6.72, 9.92, 12.32, 15.22]
 for i, s in enumerate(SPINS):
     for r, e in enumerate(STOPS):
         at = s + e
@@ -86,11 +86,19 @@ for at in BEASTS:
     put(at, noise(0.9, 50, 2600) * np.exp(-t * 6), 0.55, 0.2, 0.5)
     put(at, thump(0.7, 180, 38, 12), 0.9, 0.1, 0.4)
     put(at, metal(0.8, 1400), 0.38, 0.1, 0.5)
+# ダンジョン制覇
+for x, notes, long in ((0, (62, 69, 74, 78, 86), 0.34), (0.36, (62, 69, 74, 78, 86), 0.16), (0.54, (67, 71, 79, 83, 88), 0.34), (0.9, (69, 73, 81, 85, 93), 1.0)):
+    for i, m in enumerate(notes):
+        put(13.4 + x, brass(m + 6, long, 1.4), 0.19, (i - 2) * 0.3, 0.45)
+put(13.4, noise(1.8, 4000, 15000) * np.exp(-t_of(1.8) * 2.4), 0.30, 0, 0.7)
+put(13.4, thump(1.0, 170, 36, 10), 0.9, 0, 0.5)
+for at, pan in ((0.1, -.7), (0.3, .7), (0.65, -.8), (0.85, .8), (1.15, -.5)):
+    pop(put, 13.4 + at, 1.0, pan)
 mix.echo()
 mix.out *= 0.86
-mix.save(sys.argv[1], [("始まり", 0, 1), ("1連勝", 2, 6), ("3連勝", 8.2, 10.2), ("5連勝", 10.6, 12.6), ("8連勝", 13, 15.8)])
+mix.save(sys.argv[1], [("始まり", 0, 1), ("1連勝", 2, 6), ("3連勝", 8.2, 10.2), ("5連勝", 10.6, 12.6), ("制覇", 13.4, 14.8)])
 
-# ======== 英雄の帰還。ゆったりした行進と、歓声 ========
+# ======== 街への帰還。ゆったりした行進と、歓声 ========
 WALK, TITLE, RAISE, TALLY, DONE, END = 0.0, 4.9, 5.1, 6.3, 7.7, 10.5
 mix = Mix(END)
 put = mix.put

@@ -1,6 +1,6 @@
 class_name SlotHomeLights
 extends SlotLights
-## 「英雄の帰還」の光。城の上の花火と、剣を掲げた瞬間の光。
+## 街への帰還の光。城の上の花火と、剣を掲げた瞬間の光。
 
 const H := preload("res://scripts/diorama/slot_home.gd")
 const SHOTS := [[0.5, Vector2(330, 190), 0.95, 0.9], [1.2, Vector2(930, 150), 0.55, 1.0], [1.9, Vector2(560, 130), 0.12, 0.9], [2.8, Vector2(240, 160), 0.33, 0.9], [3.6, Vector2(1040, 170), 0.8, 1.0],

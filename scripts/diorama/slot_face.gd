@@ -1,6 +1,6 @@
 class_name SlotFace
 extends Control
-## とどめの一撃の、手前の絵。最後のリール、斬った線、大当たりの光と文字。
+## とどめの一撃の、手前の絵。最後のリール、斬った線、大当たりの一瞬の光。文字は slot_words.gd。
 
 const F := preload("res://scripts/diorama/slot_finish.gd")
 const INK := Color("5a4048")
@@ -147,14 +147,3 @@ func _draw_cut() -> void:
 
 func _draw_burst(t: float) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(Color("fff6d8"), 0.95 * (1.0 - smoothstep(0.04, 0.5, t)))) # 1回だけの、やわらかく引く光
-	Shout.draw(self, "撃破！", Vector2(560, 170), 176, t - 0.45, 9.0, Color("ffc02e"))
-	if t > 1.15:
-		var count := int(1280 * (1.0 - pow(1.0 - clampf((t - 1.15) / 1.5, 0.0, 1.0), 2.0)))
-		var beat := 1.0 + 0.35 * exp(-maxf(0.0, t - 2.65) * 7.0) * float(t > 2.65)
-		var big := int(76 * beat)
-		var text := "＋%d枚" % count
-		var w := Shout.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
-		var p := Vector2(500 - w / 2.0, 640)
-		draw_string_outline(Shout.FONT, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 30, INK)
-		draw_string_outline(Shout.FONT, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, 14, Color.WHITE)
-		draw_string(Shout.FONT, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color("f08a1e").lerp(Color("ff4a6a"), 0.5 + 0.5 * sin(t * 6.0)))

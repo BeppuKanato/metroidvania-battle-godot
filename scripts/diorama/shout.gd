@@ -8,8 +8,9 @@ const INK := Color("5a4048")
 const STEP := 0.055  ## 次の文字が出るまでの秒
 
 
+## line を渡すと、線のきわをその色にして、画数の多い字の線を見分けやすくする。
 ## at は真ん中。since は出てからの秒、long は出ている秒
-static func draw(on: CanvasItem, what: String, at: Vector2, big: int, since: float, long: float, color := Color("ffd23f")) -> void:
+static func draw(on: CanvasItem, what: String, at: Vector2, big: int, since: float, long: float, color := Color("ffd23f"), edge := Color.WHITE, ink := INK, line := Color.TRANSPARENT) -> void:
 	if since < 0.0 or since > long:
 		return
 	var fade := 1.0 - smoothstep(long - 0.2, long, since)
@@ -31,10 +32,10 @@ static func draw(on: CanvasItem, what: String, at: Vector2, big: int, since: flo
 			var w := FONT.get_string_size(what[i], HORIZONTAL_ALIGNMENT_LEFT, -1, big).x
 			var p := Vector2(-w / 2.0, (FONT.get_ascent(big) - FONT.get_descent(big)) / 2.0)
 			if layer == 0:
-				on.draw_string_outline(FONT, p + Vector2(0, 5), what[i], HORIZONTAL_ALIGNMENT_LEFT, -1, big, int(big * 0.42), Color(INK, fade))
+				on.draw_string_outline(FONT, p + Vector2(0, 5), what[i], HORIZONTAL_ALIGNMENT_LEFT, -1, big, int(big * 0.42), Color(ink, fade))
 			elif layer == 1:
-				on.draw_string_outline(FONT, p, what[i], HORIZONTAL_ALIGNMENT_LEFT, -1, big, int(big * 0.22), Color(Color.WHITE, fade))
+				on.draw_string_outline(FONT, p, what[i], HORIZONTAL_ALIGNMENT_LEFT, -1, big, int(big * 0.22), Color(edge, fade))
 			else:
-				on.draw_string_outline(FONT, p, what[i], HORIZONTAL_ALIGNMENT_LEFT, -1, big, int(big * 0.05), Color(color, fade))
+				on.draw_string_outline(FONT, p, what[i], HORIZONTAL_ALIGNMENT_LEFT, -1, big, int(big * 0.05), Color(color if line.a == 0.0 else line, fade))
 				on.draw_string(FONT, p, what[i], HORIZONTAL_ALIGNMENT_LEFT, -1, big, Color(color, fade))
 	on.draw_set_transform(Vector2.ZERO)

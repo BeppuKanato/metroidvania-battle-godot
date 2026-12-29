@@ -181,7 +181,7 @@ for at, n in ((4.28, 14), (7.82, 5)):
         zap = noise(0.09, 1200, 9000) * np.exp(-tt * 40) * np.sign(np.sin(2 * np.pi * rng.uniform(70, 140) * tt))
         put(at + i * 0.085 + rng.uniform(0, 0.03), zap, 0.10 + 0.008 * i, rng.uniform(-0.6, 0.6), 0.3)
 # 花火。scripts/diorama/slot_lights.gd の FIREWORKS と同じ秒
-for i, (at, pan) in enumerate(((0.35, -0.7), (0.75, 0.7), (1.15, -0.5), (1.5, 0.8), (1.9, -0.8), (2.3, 0.6), (2.75, -0.5), (3.15, 0.8), (3.55, -0.7))):
+for i, (at, pan) in enumerate(((0.35, -0.7), (0.75, 0.7), (1.5, 0.8), (2.3, -0.8), (3.15, 0.7))):
     tt = t_of(0.7)
     put(BURST + at, noise(0.7, 90, 2200) * np.exp(-tt * 9), 0.34, pan, 0.6)
     for k in range(12):

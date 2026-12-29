@@ -9,7 +9,7 @@ const MID := Vector2(640, 338)
 const BULBS := 76
 
 ## 花火。[秒, 場所, 色相, 大きさ]
-const FIREWORKS := [[0.35, Vector2(210, 190), 0.12, 1.2], [0.75, Vector2(1090, 170), 0.92, 1.25], [1.15, Vector2(330, 420), 0.52, 0.9], [1.5, Vector2(1130, 420), 0.33, 1.0], [1.9, Vector2(150, 250), 0.80, 1.15], [2.3, Vector2(1010, 130), 0.14, 1.35], [2.75, Vector2(300, 160), 0.58, 1.1], [3.15, Vector2(1150, 300), 0.02, 1.2], [3.55, Vector2(200, 380), 0.38, 1.1]]
+const FIREWORKS := [[0.35, Vector2(170, 200), 0.12, 1.1], [0.75, Vector2(1110, 170), 0.92, 1.15], [1.5, Vector2(1140, 420), 0.33, 0.9], [2.3, Vector2(150, 400), 0.80, 1.0], [3.15, Vector2(1120, 200), 0.55, 1.1]]
 
 var time := 0.0
 var _dot: GradientTexture2D
@@ -114,7 +114,7 @@ func _draw_bulbs() -> void:
 		elif time > F.BURST:
 			var t: float = time - F.BURST
 			tint = _hue(u * 2.0 + t * 0.7, 0.72)
-			power = 0.55 + 0.45 * sin(u * TAU * 19.0 - t * 13.0)
+			power = 0.42 + 0.33 * sin(u * TAU * 19.0 - t * 9.0)
 		_glow(at, 40, tint, power * 0.75)
 		_glow(at, 13, tint.lerp(Color.WHITE, 0.65), power)
 
@@ -159,9 +159,9 @@ func _draw_wait() -> void:
 		var a := i * 2.4 + 0.2
 		var far := lerpf(820.0, 250.0, u)
 		var dir := Vector2.from_angle(a)
-		draw_line(MID + dir * far, MID + dir * (far + 70.0 + 120.0 * go), Color(tint, 0.42 * go * sin(u * PI) * on), 3.0, true)
+		draw_line(MID + dir * far, MID + dir * (far + 70.0 + 120.0 * go), Color(tint, 0.26 * go * sin(u * PI) * on), 3.0, true)
 	if time > 4.25:
-		_draw_bolts(tint, smoothstep(4.25, 4.6, time), 5)
+		_draw_bolts(tint, smoothstep(4.25, 4.6, time), 3)
 
 
 func _draw_bolts(tint: Color, power: float, count: int) -> void:
@@ -195,7 +195,7 @@ func _draw_wake() -> void:
 		return
 	var t: float = time - F.LOCK
 	var fade := 1.0 - smoothstep(0.35, 0.58, t)
-	_rays(MID, t * 1.4, 24, 0.34 * fade, 0.0)
+	_rays(MID, t * 1.4, 24, 0.24 * fade, 0.0)
 	for i in 4:
 		var late := t - i * 0.07
 		if late > 0.0:
@@ -218,25 +218,24 @@ func _rays(at: Vector2, turn: float, count: int, power: float, shift: float) -> 
 func _draw_win(t: float) -> void:
 	var on := smoothstep(0.1, 0.5, t)
 	var c := Vector2(640, 330)
-	_rays(c, t * 0.45, 18, 0.30 * on, t * 0.35)
-	_rays(c, -t * 0.3, 11, 0.14 * on, 0.5 - t * 0.25)
+	_rays(c, t * 0.25, 14, 0.15 * on, t * 0.35)
 	for i in 3: # 爆発の輪
 		var late := t - i * 0.12
 		if late > 0.0 and late < 0.9:
 			_ring(c + Vector2(30, 40), 1300.0 * late, 34.0 * (1.0 - late / 0.9), Color(_hue(0.1 + i * 0.3, 0.45), 0.8 * (1.0 - late / 0.9)))
-	for i in 7: # 下から振れる照明
-		var x := 100.0 + i * 180.0
+	for i in 4: # 下から振れる照明
+		var x := 130.0 + i * 340.0
 		var a := -PI / 2.0 + 0.5 * sin(t * 1.9 + i * 1.3)
 		var tint := _hue(i * 0.15 + t * 0.4, 0.65)
 		var from := Vector2(x, 735)
-		draw_polygon(PackedVector2Array([from, from + Vector2.from_angle(a - 0.09) * 900, from + Vector2.from_angle(a + 0.09) * 900]), PackedColorArray([Color(tint, 0.5 * on), Color(tint, 0.0), Color(tint, 0.0)]))
-		_glow(from, 90, tint, 0.8 * on)
+		draw_polygon(PackedVector2Array([from, from + Vector2.from_angle(a - 0.09) * 900, from + Vector2.from_angle(a + 0.09) * 900]), PackedColorArray([Color(tint, 0.26 * on), Color(tint, 0.0), Color(tint, 0.0)]))
+		_glow(from, 90, tint, 0.5 * on)
 	# 音楽の拍に合わせて、真ん中がふくらむ（0.4秒に1回）
 	var beat := exp(-fposmod(t - 0.12, 0.4) * 7.0) * float(t > 0.12) * (1.0 - smoothstep(3.6, 4.2, t))
-	_glow(c, 620, Color("ff9a3a"), 0.24 * beat)
+	_glow(c, 620, Color("ff9a3a"), 0.14 * beat)
 	for one: Array in FIREWORKS:
 		_firework(t - one[0], one[1], one[2], one[3])
-	for i in 34: # またたく星
+	for i in 12: # またたく星
 		var phase := fposmod(t * (0.9 + 0.5 * fposmod(i * 0.37, 1.0)) + i * 0.618, 1.0)
 		var spot := int(t * (0.9 + 0.5 * fposmod(i * 0.37, 1.0)) + i * 0.618)
 		var at := Vector2(fposmod((i * 7 + spot * 13) * 0.618, 1.0) * 1200 + 40, fposmod((i * 3 + spot * 5) * 0.379, 1.0) * 640 + 40)

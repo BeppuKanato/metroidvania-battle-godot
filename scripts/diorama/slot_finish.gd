@@ -21,6 +21,7 @@ var me: Doll
 var foe: Doll
 var face: SlotFace
 var lights: SlotLights
+var words: Array[SlotWords] = []
 var _party: Array[OmniLight3D] = []
 var _camera: Camera3D
 var _air: Environment
@@ -78,6 +79,10 @@ func _ready() -> void:
 	layer.add_child(lights)
 	face = SlotFace.new()
 	layer.add_child(face)
+	for i in 2: # 「撃破！」と枚数
+		words.append(SlotWords.new())
+		words[i].count = i == 1
+		layer.add_child(words[i])
 	show_at(0.0, 0.0)
 
 
@@ -227,6 +232,8 @@ func show_at(time: float, delta: float) -> void:
 	_look(time)
 	lights.time = time
 	lights.queue_redraw()
+	for one in words:
+		one.show_at(time)
 	face.time = time
 	face.queue_redraw()
 
@@ -297,7 +304,7 @@ func _shine(time: float) -> void:
 	_gold.position = Vector3(0.6, 3.4, 2.4)
 	for i in 4:
 		_party[i].light_color = Color.from_hsv(fposmod(time * 0.55 + i * 0.25, 1.0), 0.75, 1.0)
-		_party[i].light_energy = 0.0 if not big else 2.6 + 1.2 * sin(since * 8.0 + i * 1.6)
+		_party[i].light_energy = 0.0 if not big else 1.5 + 0.5 * sin(since * 4.0 + i * 1.6)
 	_gold.light_energy = 0.0 if not big else 0.55 + 3.0 * exp(-since * 3.5) + 0.2 * sin(since * 7.0)
 
 

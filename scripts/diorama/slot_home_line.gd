@@ -7,6 +7,11 @@ const H := preload("res://scripts/diorama/slot_home.gd")
 var kind := 0
 
 
+## 10連勝で最後の階まで着く。そこまで行った時だけ「制覇」と呼ぶ
+static func title() -> String:
+	return "ダンジョン制覇！" if H.streak >= H.WHOLE else "凱旋！"
+
+
 func _ready() -> void:
 	super._ready()
 	_shine.set_shader_parameter("top", [14.0, 520.0, 595.0][kind])
@@ -23,16 +28,16 @@ func show_at(now: float) -> void:
 func _draw() -> void:
 	match kind:
 		0:
-			Shout.draw(self, "英雄の帰還", Vector2(640, 72), 104, time - H.TITLE, 20.0, FILL, EDGE, INK, LINE)
+			Shout.draw(self, title(), Vector2(640, 72), 104 if H.streak >= H.WHOLE else 124, time - H.TITLE, 20.0, FILL, EDGE, INK, LINE)
 			_sparks(time - H.TITLE - 0.5, Rect2(330, 15, 620, 110), 6, 0)
 		1:
-			Shout.draw(self, "%d連勝" % H.STREAK, Vector2(640, 550), 74, time - H.TALLY, 20.0, FILL, EDGE, INK, LINE)
+			Shout.draw(self, "%d連勝" % H.streak, Vector2(640, 550), 74, time - H.TALLY, 20.0, FILL, EDGE, INK, LINE)
 		2:
 			var t := time - H.TALLY - 0.35
 			if t < 0.0:
 				return
 			var u := clampf(t / (H.DONE - H.TALLY - 0.35), 0.0, 1.0)
-			var now := int(H.TOTAL * (1.0 - pow(1.0 - u, 2.0)))
+			var now := int(H.total * (1.0 - pow(1.0 - u, 2.0)))
 			var pop := 1.0 + 0.45 * exp(-maxf(0.0, time - H.DONE) * 7.0) * float(time > H.DONE)
 			var text := "＋%s枚" % SlotRushWords.comma(now)
 			var big := 100

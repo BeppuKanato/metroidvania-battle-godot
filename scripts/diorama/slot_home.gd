@@ -10,8 +10,9 @@ const RAISE := 5.1          ## 剣を掲げる
 const TALLY := 6.3          ## 何連勝、何枚
 const DONE := 7.7           ## 数え終わる
 const END := 10.5
-const STREAK := 8
-const TOTAL := 9100
+const WHOLE := 10         ## 最後の階。ここまで勝つとダンジョン制覇
+static var streak := 8
+static var total := 9100
 
 var clock := 0.0
 var me: Doll

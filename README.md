@@ -37,6 +37,8 @@
 
 帰ってきて換金するまでは `scenes/return_trial.tscn`（`scripts/diorama/return_trial.gd`、文字と紙は `return_card.gd`）。宝と値段は `LOOT` の表。選ぶ所も、決まった選び方で自動で進む。検査は `tests/test_return.gd`。
 
+夜の道具屋は `scenes/shop_trial.tscn`（`scripts/diorama/shop_trial.gd`、紙は `shop_card.gd`、品物の形と棚の並びは `shops.gd` の `WARES`・`weapon`・`charm`）。放っておくと決まった順に見て回り、矢印キーを押すと自分で動かせる。決定キーで買う。検査は `tests/test_shop.gd`。
+
 ## 見た目の試作: 立体の広場
 `scenes/plaza_trial.tscn` を開いて F6（今のシーンだけ実行）。矢印キーか左スティックで、上下左右に歩ける。X=槌を振る、スペース=跳ぶ、Z=やられる、C=喜ぶ（動きは `scripts/diorama/doll.gd` の `MOVES` の表）。街とダンジョンを作り直す前に、質感を確かめるためのもので、ゲーム本体とはまだつながっていない。
 部品は `scripts/diorama/kit.gd`、塗りは `paint.gdshader`、広場は `plaza_trial.gd`、人形は `doll.gd`（紙人形だった頃の絵は `tools/make_paper_people.py` と `paper_person.gd`）。

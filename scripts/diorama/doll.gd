@@ -46,6 +46,33 @@ const MOVES := {
 		[0.16, { squash = -0.20, lean = 10.0, right = Vector3(-0.38, 0.28, -0.12), left = Vector3(0.38, 0.28, -0.12) }],
 		[0.28, { squash = 0.16, lean = 6.0, right = Vector3(-0.34, 1.20, 0.1), left = Vector3(0.34, 1.20, 0.1) }],
 		[1.60, { squash = 0.10, lean = 4.0, right = Vector3(-0.40, 1.16, 0.05), left = Vector3(0.40, 1.16, 0.05) }]],
+	&"slash_a": [ # 剣の1回目。右上から左下へ
+		[0.00, { twist = 26.0, right = Vector3(-0.34, 0.86, -0.12), tool = -40.0 }],
+		[0.09, { lean = 14.0, twist = -28.0, ahead = 0.14, right = Vector3(0.10, 0.52, 0.42), left = Vector3(0.36, 0.5, -0.2), tool = 95.0 }],
+		[0.24, { lean = 10.0, twist = -24.0, ahead = 0.14, right = Vector3(0.12, 0.50, 0.40), left = Vector3(0.36, 0.5, -0.2), tool = 100.0 }]],
+	&"slash_b": [ # 2回目。返す刀で、下から上へ
+		[0.00, { lean = 10.0, twist = -24.0, ahead = 0.14, right = Vector3(0.12, 0.50, 0.40), tool = 100.0 }],
+		[0.10, { lean = -2.0, twist = 22.0, ahead = 0.22, squash = 0.06, right = Vector3(-0.30, 0.98, 0.36), left = Vector3(0.3, 0.42, 0.1), tool = 30.0 }],
+		[0.26, { twist = 26.0, ahead = 0.22, right = Vector3(-0.33, 1.02, 0.18), tool = -10.0 }]],
+	&"slash_c": [ # 3回目。大きく振りかぶって、強く
+		[0.00, { twist = 26.0, ahead = 0.2, right = Vector3(-0.33, 1.02, 0.18), tool = -10.0 }],
+		[0.18, { lean = -16.0, twist = 34.0, squash = 0.10, lift = 0.14, right = Vector3(-0.28, 1.18, -0.24), left = Vector3(0.26, 0.7, 0.34), tool = -70.0 }],
+		[0.27, { lean = 26.0, twist = -22.0, squash = -0.12, ahead = 0.36, right = Vector3(-0.06, 0.46, 0.48), left = Vector3(0.36, 0.5, -0.26), tool = 98.0 }],
+		[0.70, { lean = 22.0, twist = -18.0, squash = -0.05, ahead = 0.34, nod = 8.0, right = Vector3(-0.06, 0.44, 0.48), left = Vector3(0.36, 0.48, -0.2), tool = 102.0 }],
+		[0.95, {}]],
+	&"shoot": [ # 弓。引きしぼって放す
+		[0.00, {}],
+		[0.16, { twist = -14.0, right = Vector3(-0.12, 0.72, 0.52), left = Vector3(0.12, 0.72, 0.36), tool = 0.0 }],
+		[0.40, { lean = -6.0, twist = -20.0, right = Vector3(-0.12, 0.74, 0.54), left = Vector3(0.20, 0.74, -0.04), tool = 0.0 }],
+		[0.45, { lean = -10.0, twist = -14.0, ahead = -0.05, right = Vector3(-0.12, 0.76, 0.50), left = Vector3(0.36, 0.80, -0.20), tool = -8.0 }],
+		[0.62, { right = Vector3(-0.14, 0.72, 0.48), left = Vector3(0.32, 0.6, 0.0), tool = 0.0 }],
+		[0.75, {}]],
+	&"cast": [ # スキル。両手を引いて、前へ押し出す
+		[0.00, {}],
+		[0.20, { lean = -10.0, squash = -0.06, right = Vector3(-0.22, 0.60, -0.10), left = Vector3(0.22, 0.60, -0.10) }],
+		[0.30, { lean = 14.0, squash = 0.07, ahead = 0.10, right = Vector3(-0.12, 0.74, 0.50), left = Vector3(0.12, 0.74, 0.50) }],
+		[0.60, { lean = 8.0, ahead = 0.08, right = Vector3(-0.13, 0.72, 0.48), left = Vector3(0.13, 0.72, 0.48) }],
+		[0.80, {}]],
 	&"clap": [ # 拍手。4回たたく
 		[0.00, {}],
 		[0.10, { squash = 0.04, right = Vector3(-0.26, 0.74, 0.30), left = Vector3(0.26, 0.74, 0.30) }],
@@ -270,15 +297,18 @@ func _paint(color: Color, mottle := 0.1) -> ShaderMaterial:
 
 
 ## 右手に持つ物を替える。hammer、cup、空なら何も持たない
-func hold(what: String) -> void:
+func hold(what: String, variant := "") -> void:
 	if _tool:
 		_tool.queue_free()
 		_tool = null
-	_heavy = what in ["hammer", "sack"]
+	_heavy = what in ["hammer", "sack", "mallet"]
 	if what == "":
 		return
 	_tool = Node3D.new()
 	_right.add_child(_tool)
+	if what in ["sword", "mallet", "bow"]: # 道具屋に並ぶ武器
+		Shops.weapon(_tool, what, variant).scale = Vector3.ONE * (1.35 if what != "bow" else 1.25)
+		return
 	match what:
 		"sack": # 宝でふくらんだ袋
 			Kit.put(_tool, Kit.lathe([[0.0, 0.14], [0.2, 0.16], [0.33, 0.32], [0.34, 0.5], [0.22, 0.68], [0.09, 0.78], [0.14, 0.88], [0.0, 0.86]], 26), Vector3(0, -0.14, 0), _paint(Color("c79a68")))

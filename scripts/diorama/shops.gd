@@ -69,22 +69,137 @@ static func _sword(n: Node3D, at: Vector3, turn: Vector3, size := 1.0) -> void:
 
 ## 道具屋。屋根の下に大きな槌の看板、店先に武器の棚
 static func tools(parent: Node3D, at: Vector3, turn: float) -> void:
-	var n := Kit.house(parent, at, turn, 4.4, 2.7, 3.6, Color("efe0cb"), Color("6d97bd"), 1.55)
-	Kit.door(n, Vector3(1.35, 0, 0.02), Color("5f7fa3"))
-	Kit.put(n, Kit.lathe([[0.06, 0.0], [0.06, 1.9]], 12), Vector3(0.62, 2.62, 0.22), Kit.paint(Color("a8744a")), Vector3(0, 0, 42))
-	Kit.put(n, Kit.block(Vector3(0.95, 0.52, 0.4), 0.09), Vector3(-0.66, 4.0, 0.22), Kit.paint(Color("a9b0c0")), Vector3(0, 0, 42))
-	Kit.awning(n, Vector3(-0.72, 2.5, 0.05), 2.7, Color("fff4df"), Color("6d97bd"))
-	Kit.put(n, Kit.block(Vector3(2.5, 1.7, 0.16), 0.05), Vector3(-0.72, 1.15, 0.05), Kit.paint(Color("9c6b48")))
-	for i in 4:
-		_sword(n, Vector3(-1.62 + i * 0.36, 0.72, 0.2), Vector3.ZERO, 0.95)
-	for i in 2:
-		Kit.put(n, Kit.lathe([[0.0, 0.05], [0.09, 0.045], [0.1, 0.02], [0.26, 0.0], [0.29, -0.03], [0.0, -0.04]], 24), Vector3(0.12, 1.55 - i * 0.68, 0.2), Kit.paint([Color("c4657a"), Color("7fb09a")][i]), Vector3(90, 0, 0))
-	Kit.put(n, Kit.block(Vector3(2.6, 0.62, 0.8), 0.07), Vector3(-0.72, 0.31, 0.72), Kit.paint(Color("b98a5c")))
-	for i in 3:
-		Kit.put(n, Kit.ball(0.17), Vector3(-1.5 + i * 0.75, 0.76, 0.72), Kit.paint([Color("ff8a6a"), Color("7fc8ff"), Color("c08cf0")][i], 0, Color.WHITE, 1.0, 0.03, 0.4))
-	Kit.barrel(n, Vector3(2.5, 0, 0.6))
-	_sword(n, Vector3(2.42, 0.6, 0.6), Vector3(0, 0, 8))
-	_sword(n, Vector3(2.62, 0.55, 0.55), Vector3(0, 40, -10))
+	var n := Kit.house(parent, at, turn, 4.7, 3.35, 3.6, Color("efe0cb"), Color("6d97bd"), 1.55)
+	# 屋根の下の印。槌と剣
+	Kit.put(n, Kit.lathe([[0.06, 0.0], [0.06, 1.5]], 12), Vector3(0.5, 3.6, 0.22), Kit.paint(Color("a8744a")), Vector3(0, 0, 42))
+	Kit.put(n, Kit.block(Vector3(0.8, 0.44, 0.36), 0.09), Vector3(-0.42, 4.62, 0.22), Kit.paint(Color("a9b0c0")), Vector3(0, 0, 42))
+	Kit.awning(n, Vector3(0, 3.62, 0.05), 4.7, Color("fff4df"), Color("6d97bd"), 0.8)
+	# 前の壁いっぱいの棚。武器12と、スキル10が、全部見える
+	Kit.put(n, Kit.block(Vector3(4.5, 2.72, 0.16), 0.05), Vector3(0, 1.5, 0.05), Kit.paint(Color("8d6146")))
+	for k in 4:
+		Kit.put(n, Kit.block(Vector3(4.6, 0.09, 0.5), 0.03), Vector3(0, 0.2 + k * SHELF_TALL, 0.26), Kit.paint(Color("c08b5c")))
+	for x: float in [-2.26, 0.0, 2.26]:
+		Kit.put(n, Kit.block(Vector3(0.1, 2.75, 0.5), 0.03), Vector3(x, 1.5, 0.26), Kit.paint(Color("a8744f")))
+	Kit.put(n, Kit.block(Vector3(4.6, 0.2, 0.62), 0.05), Vector3(0, 0.09, 0.26), Kit.paint(Color("a8744f")))
+	if not shelf_empty:
+		for i in WARES.size():
+			ware(n, WARES[i]).position = slot(i)
+
+
+# ---- 道具屋の品物 ----
+
+const SHELF_TALL := 0.84
+static var shelf_empty := false  ## 品物を別に置くとき（道具屋の場面）は、棚だけにする
+
+## 棚の並び。左の4列が武器（段ごとに剣・槌・弓、列ごとに標準・軽い・長い・重い）、右の4列がスキル
+const WARES := ["sword_std", "sword_light", "sword_long", "sword_heavy", "thunder", "fire", "ice", "bomb",
+	"mallet_std", "mallet_light", "mallet_long", "mallet_heavy", "gravity", "trap", "wall", "shield",
+	"bow_std", "bow_light", "bow_long", "bow_heavy", "wind", "decoy"]
+## 変種ごとの [長さ, 太さ]
+const SHAPES := { "std": [1.0, 1.0], "light": [0.72, 0.85], "long": [1.28, 0.85], "heavy": [1.12, 1.6] }
+
+
+## i 番の品物の、棚の上の場所。店の前の面の、足元の真ん中が原点
+static func slot(i: int) -> Vector3:
+	var column := i % 8
+	return Vector3(-1.93 + column * 0.52 + (0.22 if column > 3 else 0.0), 0.25 + (2 - i / 8) * SHELF_TALL, 0.3)
+
+
+## 武器の形。持ち手が原点で、上へ伸びる
+static func weapon(parent: Node3D, kind: String, variant: String) -> Node3D:
+	var n := Node3D.new()
+	parent.add_child(n)
+	var long: float = SHAPES[variant][0]
+	var fat: float = SHAPES[variant][1]
+	var steel := Kit.paint({ "std": Color("c3cad6"), "light": Color("bfe0d8"), "long": Color("c9c6ea"), "heavy": Color("b3a9b4") }[variant])
+	var wood := Kit.paint(Color("a47a56"))
+	match kind:
+		"sword":
+			var w := 0.055 * fat
+			Kit.put(n, Kit.extrude(PackedVector2Array([Vector2(-w, 0), Vector2(w, 0), Vector2(w, 0.44 * long), Vector2(0, 0.56 * long), Vector2(-w, 0.44 * long)]), 0.045, 0.015), Vector3(0, 0.12, 0), steel)
+			Kit.put(n, Kit.block(Vector3(0.18 + 0.05 * fat, 0.055, 0.08), 0.02), Vector3(0, 0.11, 0), Kit.paint(GOLD))
+			Kit.put(n, Kit.block(Vector3(0.055, 0.18, 0.055), 0.02), Vector3(0, 0.02, 0), Kit.paint(Color("8a5f42")))
+		"mallet":
+			Kit.put(n, Kit.lathe([[0.0, -0.08], [0.028, -0.08], [0.028, 0.5 * long], [0.0, 0.5 * long]], 12), Vector3.ZERO, wood)
+			Kit.put(n, Kit.block(Vector3(0.17 * fat, 0.2 * minf(fat, 1.35), 0.32 * minf(fat, 1.2)), 0.05), Vector3(0, 0.5 * long, 0), steel)
+			for z: float in [-1.0, 1.0]:
+				Kit.put(n, Kit.block(Vector3(0.17 * fat + 0.02, 0.2 * minf(fat, 1.35) + 0.02, 0.05), 0.03), Vector3(0, 0.5 * long, z * 0.14 * minf(fat, 1.2)), Kit.paint(Color("e3b35c")))
+		"bow": # 弦を後ろ（-z）、矢の向きを前（+z）に
+			for i in 27:
+				var a := -1.15 + i * 2.3 / 26.0
+				Kit.put(n, Kit.ball(0.03 * fat), Vector3(0, sin(a) * 0.34 * long, cos(a) * 0.2 * long - 0.2 * long), Kit.paint({ "std": Color("a8744a"), "light": Color("7fae8a"), "long": Color("8f86c0"), "heavy": Color("8a4f4a") }[variant]), Vector3.ZERO, Vector3(1, 1.4, 1))
+			Kit.put(n, Kit.block(Vector3(0.012, 0.62 * long, 0.012), 0.004), Vector3(0, 0, -0.12 * long), Kit.paint(Color("fff4df")))
+	return n
+
+
+## スキルの形。足元が原点で、高さはだいたい0.45
+static func charm(parent: Node3D, kind: String) -> Node3D:
+	var n := Node3D.new()
+	parent.add_child(n)
+	var lit := func(color: String, power := 0.45) -> ShaderMaterial: return Kit.paint(Color(color), 0, Color.WHITE, 1.0, 0.03, power)
+	match kind:
+		"thunder": Kit.put(n, Kit.extrude(PackedVector2Array([Vector2(-0.02, 0.0), Vector2(0.15, 0.27), Vector2(0.04, 0.27), Vector2(0.11, 0.48), Vector2(-0.13, 0.18), Vector2(-0.02, 0.2)]), 0.09, 0.02), Vector3.ZERO, lit.call("ffd84a"))
+		"fire":
+			Kit.put(n, Kit.lathe([[0.0, 0.0], [0.13, 0.04], [0.17, 0.14], [0.12, 0.27], [0.05, 0.38], [0.0, 0.48]], 20), Vector3.ZERO, lit.call("ff7a45"))
+			Kit.put(n, Kit.lathe([[0.0, 0.0], [0.09, 0.04], [0.06, 0.15], [0.0, 0.24]], 16), Vector3(0, 0.03, 0.1), lit.call("ffd466", 0.8))
+		"ice":
+			for one: Array in [[0.0, 0.46, 0.0, 0.09], [-0.11, 0.3, 16.0, 0.07], [0.11, 0.33, -16.0, 0.07]]:
+				Kit.put(n, Kit.lathe([[0.0, 0.0], [one[3], 0.03], [one[3], float(one[1]) * 0.66], [0.0, one[1]]], 6), Vector3(one[0], 0, 0), lit.call("9fdcff"), Vector3(0, 0, one[2]))
+		"bomb":
+			Kit.put(n, Kit.ball(0.17), Vector3(0, 0.17, 0), Kit.paint(Color("4a4458")))
+			Kit.put(n, Kit.lathe([[0.06, 0.0], [0.06, 0.06], [0.0, 0.06]], 14), Vector3(0, 0.32, 0), Kit.paint(Color("8f97a6")))
+			Kit.put(n, Kit.ball(0.045), Vector3(0.05, 0.44, 0), lit.call("ffb04a", 1.0))
+		"gravity":
+			Kit.put(n, Kit.ball(0.14), Vector3(0, 0.23, 0), lit.call("7a4fc0"))
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.18
+			ring.outer_radius = 0.22
+			Kit.put(n, ring, Vector3(0, 0.23, 0), lit.call("d6a8ff", 0.6), Vector3(24, 0, 18))
+		"trap":
+			Kit.put(n, Kit.lathe([[0.0, 0.0], [0.2, 0.0], [0.2, 0.05], [0.0, 0.05]], 20), Vector3.ZERO, Kit.paint(Color("7d7488")))
+			for i in 8:
+				var a := TAU * i / 8.0
+				Kit.put(n, Kit.lathe([[0.045, 0.0], [0.0, 0.17]], 8), Vector3(cos(a) * 0.17, 0.04, sin(a) * 0.17), Kit.paint(Color("d5d9e2")))
+		"wall":
+			for i in 6:
+				Kit.put(n, Kit.block(Vector3(0.18, 0.125, 0.14), 0.025), Vector3((i % 2) * 0.19 - 0.095 + (0.03 if i / 2 == 1 else -0.01), 0.065 + i / 2 * 0.135, 0), Kit.paint([Color("c9bfae"), Color("b5aa9a"), Color("d8cfbf")][i % 3]))
+		"shield":
+			Kit.put(n, Kit.lathe([[0.0, 0.05], [0.07, 0.045], [0.08, 0.02], [0.2, 0.0], [0.22, -0.03], [0.0, -0.04]], 28), Vector3(0, 0.23, 0), Kit.paint(Color("6f9fe0")), Vector3(90, 0, 0))
+			Kit.put(n, Kit.ball(0.07), Vector3(0, 0.23, 0.04), Kit.paint(GOLD))
+		"wind":
+			for i in 3:
+				var ring := TorusMesh.new()
+				ring.inner_radius = 0.07 + i * 0.045
+				ring.outer_radius = 0.105 + i * 0.045
+				Kit.put(n, ring, Vector3(0.03 * (i % 2), 0.08 + i * 0.14, 0), lit.call("a6ecc0"), Vector3(12, 0, -10 + i * 9))
+		"decoy": # そっくりだけど、舌を出している杯
+			Kit.put(n, Kit.lathe([[0.0, 0.0], [0.13, 0.0], [0.035, 0.07], [0.035, 0.14], [0.13, 0.2], [0.18, 0.34], [0.17, 0.42], [0.0, 0.34]], 24), Vector3.ZERO, lit.call("e58cc0", 0.2))
+			for x: float in [-0.055, 0.055]:
+				Kit.put(n, Kit.ball(0.024), Vector3(x, 0.32, 0.165), Kit.paint(Color("3a303c")))
+			Kit.put(n, Kit.ball(0.05), Vector3(0, 0.235, 0.16), Kit.paint(Color("e0604c")), Vector3.ZERO, Vector3(0.7, 0.9, 0.5))
+	return n
+
+
+## 棚に置く形。武器は立てかけ、弓は横向きに見せる
+static func ware(parent: Node3D, id: String) -> Node3D:
+	var n := Node3D.new()
+	parent.add_child(n)
+	var part := id.split("_")
+	if part.size() == 1:
+		charm(n, id)
+		return n
+	var one := weapon(n, part[0], part[1])
+	match part[0]:
+		"sword": one.position.y = 0.08
+		"mallet":
+			one.position.y = 0.08
+			one.rotation_degrees.y = 90
+			one.scale = Vector3.ONE * 0.86
+		"bow":
+			one.position.y = 0.34
+			one.rotation_degrees.y = 90
+			one.scale = Vector3.ONE * 0.8
+	return n
 
 
 ## 換金所。大きな金貨の看板と、宝を載せる台

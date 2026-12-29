@@ -84,17 +84,19 @@ func _bit(mesh: Mesh, color: Color, power: float) -> MeshInstance3D:
 
 
 ## 台の主人公。外套は別に動かすので、"cape" の名で覚えておく
-static func make_me(parent: Node3D) -> Doll:
+static func make_me(parent: Node3D, look := {}, cape_color := "c8404a", blade := "long") -> Doll:
 	var one := Doll.new()
 	parent.add_child(one)
-	one.dress({ cloth = "e9e2d0", hat = "", extra = "scarf", skin = "f7f3ea", head = "round", eyes = "sharp" })
-	one.hold("sword", "long")
+	var wear := { cloth = "e9e2d0", hat = "", extra = "scarf", skin = "f7f3ea", head = "round", eyes = "sharp" }
+	wear.merge(look, true)
+	one.dress(wear)
+	one.hold("sword", blade)
 	one.scale = Vector3.ONE * 1.25
 	var cape := Node3D.new()
 	one._body.add_child(cape)
 	one.set_meta("cape", cape)
 	cape.position = Vector3(0, 0.74, -0.16)
-	Kit.put(cape, Kit.extrude(PackedVector2Array([Vector2(-0.16, 0), Vector2(0.16, 0), Vector2(0.34, -0.62), Vector2(0.12, -0.56), Vector2(-0.10, -0.66), Vector2(-0.34, -0.58)]), 0.04, 0.012), Vector3(0, 0, -0.06), Kit.paint(Color("c8404a")))
+	Kit.put(cape, Kit.extrude(PackedVector2Array([Vector2(-0.16, 0), Vector2(0.16, 0), Vector2(0.34, -0.62), Vector2(0.12, -0.56), Vector2(-0.10, -0.66), Vector2(-0.34, -0.58)]), 0.04, 0.012), Vector3(0, 0, -0.06), Kit.paint(Color(cape_color)))
 	return one
 
 

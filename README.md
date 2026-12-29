@@ -225,3 +225,5 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 スロットの回せる試作は `tools/slot_trial/index.html`（ブラウザで開く）。当たりやすさと戻りは `node tools/slot_trial/odds.js`、賭ける枚数ごとの破産のしやすさは `node tools/slot_trial/bust.js`。
 
 スロットの「ボス戦」は `scenes/slot_boss.tscn`（`scripts/diorama/slot_boss.gd`、リールは `slot_boss_bar.gd`、光は `slot_boss_lights.gd`）。動く場所とカメラは、秒の表（`ME_AT`・`FOE_AT`・`SHOTS`）で決まる。音は `python3 tools/make_slot_boss_sound.py 出力.wav`。順番は slot_walk → slot_boss → slot_finish。
+
+スロットの「進撃」は `scenes/slot_rush.tscn`（`slot_rush.gd`、台は `slot_rush_panel.gd`、光は `slot_rush_lights.gd`、文字は `slot_rush_words.gd`）、「英雄の帰還」は `scenes/slot_home.tscn`（`slot_home.gd` ほか）。ほかのボス3体の姿は `slot_beasts.gd`。音は `python3 tools/make_slot_end_sound.py 進撃.wav 帰還.wav`。順番は slot_walk → slot_boss → slot_finish → slot_rush → slot_home。

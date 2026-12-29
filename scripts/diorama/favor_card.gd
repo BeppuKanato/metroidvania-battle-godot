@@ -15,7 +15,9 @@ func _draw() -> void:
 		_draw_ask(show)
 	var yell := time - F.JOY - 0.06
 	if yell > 0.0 and yell < 1.15:
-		Shout.draw(self, "ほんとに！？", stage.on_screen(Vector3(-2.75, 2.55, 0.4)) + Vector2(20, -70), 84, yell, 1.15, Color("ff9a5c"))
+		var at: Vector2 = stage.on_screen(Vector3(-2.75, 2.55, 0.4)) + Vector2(20, -70)
+		at.y = maxf(at.y, 78.0) # 画面の上に切れないように
+		Shout.draw(self, "ほんとに！？", at, 84, yell, 1.15, Color("ff9a5c"))
 	var tell := smoothstep(F.SHOUT + 0.35, F.SHOUT + 0.5, time) * (1.0 - smoothstep(F.WIPE - 0.35, F.WIPE - 0.15, time))
 	if tell > 0.0:
 		_bubble(stage.on_screen(stage.kid.position * Vector3(1, 0, 1) + Vector3(0.1, 1.75, 0.2)) + Vector2(20, -60), ["橋、なおるって！"], tell)

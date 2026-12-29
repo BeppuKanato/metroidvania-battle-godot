@@ -324,6 +324,16 @@ func _make_people() -> void:
 	_add("blue", Vector3(-3.2, 0, 2.7), Vector2(0.4, 1))
 
 
+# ---- 動きを試す ----
+
+## X=槌を振る、スペース=跳ぶ、Z=やられる、C=喜ぶ
+func _unhandled_input(event: InputEvent) -> void:
+	for one: Array in [[&"melee", &"swing", "hammer"], [&"jump", &"jump", ""], [&"magic1", &"hurt", ""], [&"magic2", &"cheer", "cup"]]:
+		if event.is_action_pressed(one[0]) and hero.move == &"":
+			hero.hold(one[2])
+			hero.play(one[1])
+
+
 # ---- 歩く ----
 
 func _process(delta: float) -> void:

@@ -1,24 +1,77 @@
 class_name Doll
 extends Node3D
-## 立体の街を歩く人形。丸い頭と三角の服を、街と同じ塗りで立体にしたもの。進む向きへ体ごと振り向く。
+## 立体の街を歩く人形。丸い頭、三角の服、宙に浮いた丸い手を、街と同じ塗りで立体にしたもの。進む向きへ体ごと振り向く。
+## 動きは MOVES の表で決まる。「いつ、体と手がどこにあるか」を並べると、間はなめらかにつながる。
 
 const SKIN := Color("f7f3ea")
 const DARK := Color("3a303c")
 const LOOKS := {
 	"hero": { cloth = "eee0c4", hat = "", extra = "scarf" },
 	"baker": { cloth = "eeb06a", hat = "chef", extra = "apron" },
-	"blue": { cloth = "6ea3d6", hat = "witch", tint = "4a7cba", extra = "hammer" },
+	"blue": { cloth = "6ea3d6", hat = "witch", tint = "4a7cba", extra = "" },
 	"green": { cloth = "8cbf7c", hat = "hood", tint = "67a066", extra = "shield" },
 	"violet": { cloth = "b797d6", hat = "ears", tint = "8f6fbe", extra = "bow" },
 }
 
+## 体の状態。lean=前かがみ roll=横の傾き twist=ひねり squash=のびちぢみ lift=高さ ahead=前へ出る nod=頭の前後
+## right・left=手の位置 tool=持ち物の角度（0で真上、90で前）。角度は度
+const REST := { lean = 0.0, roll = 0.0, twist = 0.0, squash = 0.0, lift = 0.0, ahead = 0.0, nod = 0.0,
+	right = Vector3(-0.35, 0.42, 0.12), left = Vector3(0.35, 0.42, 0.12), tool = 18.0 }
+
+## 動きの表。[秒, 変わるところ]。書いていないところは REST のまま
+const MOVES := {
+	&"swing": [
+		[0.00, {}],
+		[0.26, { lean = -15.0, twist = 32.0, squash = 0.07, nod = -8.0, right = Vector3(-0.30, 1.02, -0.22), left = Vector3(0.26, 0.56, 0.32), tool = -58.0 }],
+		[0.40, { lean = -19.0, twist = 38.0, squash = 0.09, nod = -10.0, right = Vector3(-0.30, 1.06, -0.27), left = Vector3(0.24, 0.58, 0.34), tool = -68.0 }],
+		[0.47, { lean = 27.0, twist = -24.0, squash = -0.13, ahead = 0.24, nod = 14.0, right = Vector3(-0.10, 0.56, 0.44), left = Vector3(0.36, 0.52, -0.26), tool = 72.0 }],
+		[0.66, { lean = 21.0, twist = -20.0, squash = -0.05, ahead = 0.22, nod = 10.0, right = Vector3(-0.10, 0.54, 0.44), left = Vector3(0.36, 0.48, -0.20), tool = 77.0 }],
+		[0.95, {}]],
+	&"jump": [
+		[0.00, {}],
+		[0.14, { squash = -0.20, lean = 8.0, right = Vector3(-0.38, 0.30, -0.10), left = Vector3(0.38, 0.30, -0.10) }],
+		[0.22, { squash = 0.17, lift = 0.35, nod = -8.0, right = Vector3(-0.42, 0.80, 0.05), left = Vector3(0.42, 0.80, 0.05) }],
+		[0.42, { squash = 0.03, lift = 0.92, right = Vector3(-0.50, 0.92, 0.05), left = Vector3(0.50, 0.92, 0.05) }],
+		[0.62, { squash = 0.11, lift = 0.36, nod = 8.0, right = Vector3(-0.47, 1.05, 0.0), left = Vector3(0.47, 1.05, 0.0) }],
+		[0.69, { squash = -0.22, nod = 8.0, right = Vector3(-0.46, 0.34, 0.12), left = Vector3(0.46, 0.34, 0.12) }],
+		[0.83, { squash = 0.05 }],
+		[0.95, {}]],
+	&"hurt": [
+		[0.00, {}],
+		[0.05, { lean = -30.0, roll = 9.0, ahead = -0.16, lift = 0.10, squash = -0.10, nod = -14.0, right = Vector3(-0.44, 0.74, 0.36), left = Vector3(0.44, 0.70, 0.36) }],
+		[0.22, { lean = -24.0, roll = -7.0, ahead = -0.42, lift = 0.12, squash = 0.04, nod = -6.0, right = Vector3(-0.46, 0.66, 0.34), left = Vector3(0.46, 0.76, 0.32) }],
+		[0.34, { lean = 13.0, ahead = -0.50, squash = -0.13, nod = 12.0, right = Vector3(-0.30, 0.36, 0.30), left = Vector3(0.30, 0.36, 0.30) }],
+		[0.62, { lean = 8.0, ahead = -0.50, squash = -0.04, nod = 9.0 }],
+		[0.90, { ahead = -0.50 }]],
+	&"cheer": [
+		[0.00, {}],
+		[0.14, { squash = -0.17, nod = 8.0, right = Vector3(-0.22, 0.40, 0.30), left = Vector3(0.22, 0.40, 0.30), tool = 0.0 }],
+		[0.22, { squash = 0.02, lift = 0.10, right = Vector3(-0.15, 0.92, 0.52), left = Vector3(0.15, 0.92, 0.52), tool = 0.0 }],
+		[0.32, { squash = 0.11, lift = 0.42, nod = -14.0, roll = 6.0, right = Vector3(-0.13, 1.46, 0.10), left = Vector3(0.13, 1.46, 0.10), tool = 0.0 }],
+		[0.50, { squash = -0.12, nod = -10.0, right = Vector3(-0.13, 1.36, 0.10), left = Vector3(0.13, 1.36, 0.10), tool = 0.0 }],
+		[0.68, { squash = 0.11, lift = 0.42, nod = -14.0, roll = -6.0, right = Vector3(-0.13, 1.46, 0.10), left = Vector3(0.13, 1.46, 0.10), tool = 0.0 }],
+		[0.86, { squash = -0.12, nod = -10.0, right = Vector3(-0.13, 1.36, 0.10), left = Vector3(0.13, 1.36, 0.10), tool = 0.0 }],
+		[1.30, { nod = -10.0, right = Vector3(-0.13, 1.42, 0.10), left = Vector3(0.13, 1.42, 0.10), tool = 0.0 }],
+		[1.42, { right = Vector3(-0.17, 0.95, 0.50), left = Vector3(0.17, 0.95, 0.50), tool = 4.0 }],
+		[1.55, {}]],
+}
+
 var way := Vector2(0, 1)      ## 向き。x=右、y=手前
 var speed := 0.0
+var move := &""               ## 今の動き。空なら、立つか歩く
+var move_time := 0.0
 
 var _body := Node3D.new()
-var _tail: Node3D
+var _head := Node3D.new()
 var _hat := Node3D.new()      ## 頭の真ん中を中心に傾ける
+var _right := Node3D.new()
+var _left := Node3D.new()
+var _tool: Node3D
+var _tail: Node3D
+var _eyes: Array[MeshInstance3D] = []
+var _facing := 0.0
 var _step := 0.0
+var _blink := 2.0
 
 
 func setup(who: String) -> void:
@@ -26,22 +79,26 @@ func setup(who: String) -> void:
 	var cloth := Color(l.cloth)
 	var tint := Color(l.get("tint", l.cloth))
 	add_child(_body)
-	_hat.position.y = 0.98
-	_body.add_child(_hat)
+	_head.position.y = 0.98
+	for part: Node3D in [_head, _right, _left]:
+		_body.add_child(part)
+	_head.add_child(_hat)
 	for x: float in [-0.11, 0.11]:
-		_ball(Vector3(x, 0.05, 0.03), Vector3(0.09, 0.055, 0.12), DARK)
+		_ball(_body, Vector3(x, 0.05, 0.03), Vector3(0.09, 0.055, 0.12), DARK)
 	Kit.put(_body, Kit.lathe([[0.0, 0.07], [0.3, 0.07], [0.35, 0.1], [0.345, 0.15], [0.28, 0.34], [0.2, 0.56], [0.12, 0.74], [0.0, 0.8]], 32), Vector3.ZERO, Kit.paint(cloth))
-	_ball(Vector3(0, 0.98, 0), Vector3(0.3, 0.285, 0.29), SKIN)
+	_ball(_head, Vector3.ZERO, Vector3(0.3, 0.285, 0.29), SKIN)
+	for hand: Node3D in [_right, _left]:
+		_ball(hand, Vector3.ZERO, Vector3(0.085, 0.085, 0.085), SKIN)
 	for x: float in [-1.0, 1.0]: # 目とほお
-		_ball(Vector3(x * 0.1, 0.97, 0.268), Vector3(0.026, 0.044, 0.02), DARK)
-		_ball(Vector3(x * 0.158, 0.9, 0.236), Vector3(0.044, 0.026, 0.02), Color("f3bdb0"))
+		_eyes.append(_ball(_head, Vector3(x * 0.1, -0.01, 0.268), Vector3(0.026, 0.044, 0.02), DARK))
+		_ball(_head, Vector3(x * 0.158, -0.08, 0.236), Vector3(0.044, 0.026, 0.02), Color("f3bdb0"))
 	match String(l.hat):
 		"chef":
-			Kit.put(_body, Kit.lathe([[0.2, 1.14], [0.225, 1.3], [0.0, 1.32]], 28), Vector3.ZERO, Kit.paint(Color("fffaf0")))
+			Kit.put(_hat, Kit.lathe([[0.2, 0.16], [0.225, 0.32], [0.0, 0.34]], 28), Vector3.ZERO, Kit.paint(Color("fffaf0")))
 			for i in 5:
 				var a := TAU * i / 5.0
-				_ball(Vector3(cos(a) * 0.13, 1.37, sin(a) * 0.13), Vector3(0.15, 0.13, 0.15), Color("fffaf0"))
-			_ball(Vector3(0, 1.45, 0), Vector3(0.15, 0.11, 0.15), Color("fffaf0"))
+				_ball(_hat, Vector3(cos(a) * 0.13, 0.39, sin(a) * 0.13), Vector3(0.15, 0.13, 0.15), Color("fffaf0"))
+			_ball(_hat, Vector3(0, 0.47, 0), Vector3(0.15, 0.11, 0.15), Color("fffaf0"))
 		"witch":
 			_hat.rotation_degrees.x = -7
 			Kit.put(_hat, Kit.lathe([[0.0, 0.15], [0.41, 0.15], [0.43, 0.175], [0.39, 0.2], [0.24, 0.21], [0.17, 0.4], [0.09, 0.58], [0.0, 0.64]], 36), Vector3.ZERO, Kit.paint(tint))
@@ -68,21 +125,47 @@ func setup(who: String) -> void:
 			_body.add_child(_tail)
 			Kit.put(_tail, Kit.block(Vector3(0.17, 0.42, 0.06), 0.05), Vector3(0, -0.2, -0.02), red)
 		"apron": Kit.put(_body, Kit.lathe([[0.362, 0.17], [0.3, 0.34], [0.22, 0.56], [0.17, 0.66]], 14, 0.14, 0.36), Vector3.ZERO, Kit.paint(Color("fff8ea")))
-		"hammer":
-			Kit.put(_body, Kit.lathe([[0.028, 0.0], [0.028, 0.85]], 10), Vector3(-0.2, 0.2, -0.26), Kit.paint(Color("a47a56")), Vector3(14, 0, -28))
-			Kit.put(_body, Kit.block(Vector3(0.36, 0.2, 0.2), 0.05), Vector3(0.2, 0.92, -0.3), Kit.paint(Color("a3a9b8")), Vector3(0, 0, -28))
-		"shield":
-			Kit.put(_body, Kit.lathe([[0.0, 0.05], [0.07, 0.045], [0.08, 0.02], [0.19, 0.0], [0.21, -0.03], [0.0, -0.04]], 28), Vector3(0.3, 0.45, 0.12), Kit.paint(Color("c08b5c")), Vector3(90, 58, 0))
+		"shield": Kit.put(_left, Kit.lathe([[0.0, 0.05], [0.07, 0.045], [0.08, 0.02], [0.19, 0.0], [0.21, -0.03], [0.0, -0.04]], 28), Vector3(0.03, 0, 0.1), Kit.paint(Color("c08b5c")), Vector3(90, 30, 0))
 		"bow":
 			for i in 9:
 				var a := -1.15 + i * 0.2875
-				_ball(Vector3(-0.02, 0.55 + sin(a) * 0.38, -0.2 - cos(a) * 0.17), Vector3(0.025, 0.07, 0.03), Color("a8744a"))
-	look()
-	_body.rotation.y = _turn()
+				_ball(_body, Vector3(-0.02, 0.55 + sin(a) * 0.38, -0.2 - cos(a) * 0.17), Vector3(0.025, 0.07, 0.03), Color("a8744a"))
+	_facing = _turn()
+	_pose(REST, 0.0)
 
 
-func _ball(at: Vector3, half: Vector3, color: Color) -> void:
-	Kit.put(_body, Kit.ball(1.0), at, Kit.paint(color, 0, Color.WHITE, 1.0, 0.04), Vector3.ZERO, half)
+func _ball(parent: Node3D, at: Vector3, half: Vector3, color: Color) -> MeshInstance3D:
+	return Kit.put(parent, Kit.ball(1.0), at, Kit.paint(color, 0, Color.WHITE, 1.0, 0.04), Vector3.ZERO, half)
+
+
+## 右手に持つ物を替える。hammer、cup、空なら何も持たない
+func hold(what: String) -> void:
+	if _tool:
+		_tool.queue_free()
+		_tool = null
+	if what == "":
+		return
+	_tool = Node3D.new()
+	_right.add_child(_tool)
+	match what:
+		"hammer":
+			Kit.put(_tool, Kit.lathe([[0.0, -0.16], [0.032, -0.15], [0.032, 0.7], [0.0, 0.7]], 12), Vector3.ZERO, Kit.paint(Color("a47a56")))
+			Kit.put(_tool, Kit.block(Vector3(0.24, 0.27, 0.46), 0.07), Vector3(0, 0.7, 0), Kit.paint(Color("a9b0c0")))
+			for z: float in [-0.2, 0.2]:
+				Kit.put(_tool, Kit.block(Vector3(0.27, 0.3, 0.07), 0.05), Vector3(0, 0.7, z), Kit.paint(Color("e3b35c")))
+		"cup":
+			var gold := Kit.paint(Color("f6c945"), 0, Color.WHITE, 1.0, 0.05, 0.12)
+			Kit.put(_tool, Kit.lathe([[0.0, -0.02], [0.13, 0.0], [0.12, 0.04], [0.035, 0.07], [0.035, 0.16], [0.13, 0.23], [0.18, 0.36], [0.19, 0.44], [0.15, 0.43], [0.0, 0.27]], 28), Vector3(0.13, 0.05, 0), gold)
+			for x: float in [-1.0, 1.0]:
+				var ear := TorusMesh.new()
+				ear.inner_radius = 0.05
+				ear.outer_radius = 0.09
+				Kit.put(_tool, ear, Vector3(0.13 + x * 0.2, 0.39, 0), gold, Vector3(90, 0, 0))
+
+
+func play(what: StringName) -> void:
+	move = what
+	move_time = 0.0
 
 
 func look() -> void:
@@ -94,12 +177,64 @@ func _turn() -> float:
 
 
 func _process(delta: float) -> void:
-	_body.rotation.y = lerp_angle(_body.rotation.y, _turn(), 1.0 - exp(-delta * 14.0))
+	_facing = lerp_angle(_facing, _turn(), 1.0 - exp(-delta * 14.0))
 	_step += delta * (11.0 if speed > 0.1 else 2.4)
-	var walks := speed > 0.1
-	_body.position.y = absf(sin(_step)) * 0.09 if walks else 0.0
-	_body.rotation.z = sin(_step) * 0.07 if walks else 0.0 # よちよち歩く
-	var squash := 0.03 * cos(_step * 2.0) if walks else -0.01 * sin(_step)
-	_body.scale = Vector3(1.0 + squash, 1.0 - squash, 1.0 + squash)
-	if _tail:
-		_tail.rotation.x = lerpf(_tail.rotation.x, 0.9 + sin(_step) * 0.15 if walks else 0.12 + sin(_step) * 0.04, 1.0 - exp(-delta * 8.0))
+	_blink -= delta
+	if _blink < -0.1:
+		_blink = randf_range(1.5, 4.0)
+	var pose := REST.duplicate()
+	if move != &"":
+		move_time += delta
+		var keys: Array = MOVES[move]
+		pose = _between(keys, move_time)
+		if move_time >= keys[-1][0]:
+			move = &""
+	elif speed > 0.1: # よちよち歩く。手は互い違いに振る
+		var swing := sin(_step)
+		pose.lift = absf(swing) * 0.085
+		pose.roll = swing * 5.0
+		pose.lean = 6.0
+		pose.squash = 0.035 * cos(_step * 2.0)
+		pose.nod = -3.0
+		pose.right += Vector3(0, 0.03, swing * 0.2)
+		pose.left += Vector3(0, 0.03, -swing * 0.2)
+	else:
+		pose.squash = sin(_step) * 0.012
+		pose.right += Vector3(0, sin(_step + 0.6) * 0.012, 0)
+		pose.left += Vector3(0, sin(_step + 0.6) * 0.012, 0)
+	_pose(pose, delta)
+
+
+## 表の前後2つの間を、ゆっくり入ってゆっくり出るようにつなぐ
+static func _between(keys: Array, time: float) -> Dictionary:
+	var out := REST.duplicate()
+	for i in keys.size() - 1:
+		var a: Array = keys[i]
+		var b: Array = keys[i + 1]
+		if time <= b[0] or i == keys.size() - 2:
+			var t := smoothstep(a[0], b[0], time)
+			for part: String in REST:
+				out[part] = lerp(a[1].get(part, REST[part]), b[1].get(part, REST[part]), t)
+			return out
+	return out
+
+
+func _pose(p: Dictionary, delta: float) -> void:
+	_body.basis = Basis(Vector3.UP, _facing + deg_to_rad(p.twist)) * Basis(Vector3.RIGHT, deg_to_rad(p.lean)) * Basis(Vector3.BACK, deg_to_rad(p.roll))
+	_body.basis = _body.basis.scaled_local(Vector3(1.0 - p.squash * 0.6, 1.0 + p.squash, 1.0 - p.squash * 0.6))
+	_body.position = Vector3(sin(_facing) * p.ahead, p.lift, cos(_facing) * p.ahead)
+	_head.rotation_degrees.x = p.nod
+	_right.position = p.right
+	_left.position = p.left
+	if _tool:
+		_tool.rotation_degrees.x = p.tool
+	var shut := move == &"hurt" or _blink < 0.0
+	for eye in _eyes:
+		eye.scale.y = 0.010 if shut else 0.044
+	if _tail: # マフラーは、動いた分だけ遅れてなびく
+		var goal := 1.0 if speed > 0.1 else 0.12
+		if move == &"jump":
+			goal = clampf((0.45 - move_time) * -3.0, 0.0, 1.7)
+		elif move == &"swing" and move_time > 0.42 and move_time < 0.7:
+			goal = 1.5
+		_tail.rotation.x = lerpf(_tail.rotation.x, goal + sin(_step * 1.3) * 0.1, 1.0 - exp(-delta * 9.0))

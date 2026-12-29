@@ -8,6 +8,10 @@ const SPINS := [0.8, 4.4, 8.0, 11.6]  ## 押した秒
 const STOPS := [1.0, 1.5, 2.0]        ## 押してから、左・中・右が止まるまで
 ## 止まる絵。0=剣 1=薬 2=冠 3=骨 4=盾 5=灯り
 const RESULTS := [[3, 4, 1], [5, 3, 2], [2, 2, 2], [4, 5, 3], [1, 0, 5]]
+## 走りながら斬る敵。[秒, 大きさ]。絵が止まる瞬間に合わせる
+const HITS := [[1.8, 0.8], [2.3, 0.8], [5.4, 0.8], [5.9, 0.8], [9.0, 0.75], [9.25, 0.75], [9.5, 0.85], [10.26, 1.7]]
+const LEAPS := [[1.35, 1.80, 0.7, 0.0], [2.45, 2.80, 0.9, 1.0], [5.0, 5.40, 0.8, 0.0], [6.0, 6.40, 0.9, -1.0], [9.85, 10.26, 1.5, 1.0], [13.05, 13.60, 1.9, 1.0]] ## 跳ぶ。[初め, 終わり, 高さ, 回転]
+const BOULDER := 13.6        ## 追ってきた岩を斬る
 const FLY := 0.55            ## 灯りの絵が、上の列へ飛ぶ秒
 const HAD := 7               ## 始めにともっている灯り
 const FULL := 14.15          ## 10個そろう
@@ -37,10 +41,13 @@ var _leaves: Array[Node3D] = []
 var _behind: MeshInstance3D
 var _ring: Array[MeshInstance3D] = []
 var _lid: Node3D
-var _slime: Node3D
+var _roll := 0.0
 var _coins: Array[MeshInstance3D] = []
 var _puffs: Array[MeshInstance3D] = []
 var _dust: Array[MeshInstance3D] = []
+var _mob: Array[Node3D] = []
+var _boulder: MeshInstance3D
+var _chunks: Array[MeshInstance3D] = []
 var _done := {}
 
 
@@ -60,8 +67,13 @@ func _ready() -> void:
 	foe.scale = Vector3.ONE * 2.3
 	for one: Doll in [me, foe]:
 		one.set_process(false)
-	for i in 16:
+	for i in 60:
 		_coins.append(_bit(Kit.lathe([[0.0, 0.0], [0.11, 0.0], [0.11, 0.04], [0.0, 0.04]], 14), Color("f6c945"), 0.35))
+	for i in HITS.size(): # 敵。最後の1匹は、群れの親玉
+		_mob.append(MazeStage.blob(self, Vector3.ZERO, -0.9))
+	_boulder = Kit.put(self, Kit.ball(1.05), Vector3.ZERO, Kit.paint(Color("9a8cae"), 1, Color("5f5278"), 1.4, 0.2))
+	for i in 44:
+		_chunks.append(_bit(Kit.block(Vector3(0.30, 0.24, 0.26), 0.05), Color("9a8cae"), 0.1))
 	for i in 14:
 		_puffs.append(_bit(Kit.ball(0.12), Color("9b7bd0"), 0.3))
 	for i in 24:
@@ -127,7 +139,6 @@ func _make_stairs() -> void:
 	for x: float in [-0.27, 0.27]:
 		Kit.put(_lid, Kit.block(Vector3(0.1, 0.22, 0.6), 0.02), Vector3(x, 0.1, 0.27), Kit.paint(Color("f0c24a")))
 	Kit.put(_lid, Kit.block(Vector3(0.15, 0.18, 0.06), 0.03), Vector3(0, 0.03, 0.56), Kit.paint(Color("ffe08a")))
-	_slime = MazeStage.blob(self, Vector3(FLOOR * 3 + 0.65, -DROP * 3, 0), -0.9)
 	Kit.bake(bits, self)
 
 
@@ -262,6 +273,25 @@ static func ground(x: float) -> float:
 	return -DROP * k - 0.28 * minf(5.0, floorf(along) + smoothstep(0.0, 0.6, fposmod(along, 1.0)))
 
 
+## 跳んでいる高さ
+static func leap(time: float) -> float:
+	for one: Array in LEAPS:
+		if time > one[0] and time < one[1]:
+			return one[2] * sin((time - one[0]) / (one[1] - one[0]) * PI)
+	return 0.0
+
+
+## 敵のいる場所
+static func mob_at(i: int) -> Vector3:
+	var x: float = place(HITS[i][0]) + (1.25 if HITS[i][1] > 1.0 else 0.95)
+	return Vector3(x, ground(x), 0.1)
+
+
+static func rock_at(time: float) -> Vector3:
+	var x := place(minf(time, BOULDER)) - lerpf(5.2, 1.75, smoothstep(SPINS[3] + 0.1, BOULDER, time))
+	return Vector3(x, ground(x) + 1.05 + 0.18 * absf(sin(time * 13.0)), -0.1)
+
+
 static func place(time: float) -> float:
 	var x := -0.4
 	for s: float in SPINS:
@@ -294,21 +324,29 @@ func show_at(time: float, delta: float) -> void:
 
 func _act(time: float, delta: float) -> void:
 	var x := place(time)
-	me.position = Vector3(x, ground(x), 0.55 * smoothstep(HUSH + 0.2, HUSH + 1.7, time))
+	me.position = Vector3(x, ground(x) + leap(time), 0.55 * smoothstep(HUSH + 0.2, HUSH + 1.7, time))
 	me.speed = 3.0 if place(time + 0.02) - x > 0.008 else 0.0
 	me.way = Vector2(1, 0.55) if time < HUSH + 1.6 else Vector2(0.55, -1)
+	for i in HITS.size():
+		var move: StringName = &"slash_c" if HITS[i][1] > 1.0 else ([&"slash_a", &"slash_b"][i % 2])
+		_cue(HITS[i][0] - (0.25 if HITS[i][1] > 1.0 else 0.07), "hit%d" % i, func() -> void: me.play(move))
 	_cue(SPINS[0] + 2.1, "hop1", func() -> void: me.play(&"hop"))
-	_cue(SPINS[1] + 2.15, "hop2", func() -> void: me.play(&"hop"))
-	_cue(SPINS[2] + 2.0, "slash", func() -> void: me.play(&"slash_c"))
+	_cue(SPINS[1] + 2.15, "hop2", func() -> void: me.play(&"raise"))
+	_cue(SPINS[1] + 3.0, "hop2b", func() -> void: me.play(&"hop"))
+	_cue(BOULDER - 0.27, "rock", func() -> void: me.play(&"slash_c"))
+	if time > 13.2 and time < BOULDER + 0.35:
+		me.way = Vector2(-1, 0.55)
+	me.rotation = Vector3.ZERO
+	for one: Array in LEAPS:
+		if time > one[0] and time < one[1]:
+			me.rotation.z = -TAU * one[3] * smoothstep(one[0], one[1] - 0.06, time)
+	me._step += delta * 7.0 * float(me.speed > 0.1) # 小走り
 	_cue(FULL + 0.05, "hop3", func() -> void: me.play(&"hop"))
 	_cue(PUSH[2] + 0.1, "ready", func() -> void: me.play(&"guard"))
 	me._process(delta)
 	foe._process(delta * 0.4)
 	_cape.rotation.x = 0.35 + (0.7 if me.speed > 0.1 else 0.1) + 0.1 * sin(time * 9.0) + 0.9 * smoothstep(OPEN, OPEN + 0.3, time) * float(time > OPEN)
 	_lid.rotation.x = -1.9 * smoothstep(SPINS[1] + 2.1, SPINS[1] + 2.3, time)
-	var pop: float = SPINS[2] + 2.26
-	_slime.visible = time < pop
-	_slime.scale = Vector3(1.0, 1.0 + 0.07 * sin(time * 5.0), 1.0) * 1.05
 	var a := deg_to_rad(opened(time))
 	_leaves[0].rotation.y = a
 	_leaves[1].rotation.y = -a
@@ -339,16 +377,43 @@ func _shine(time: float) -> void:
 func _fly(time: float) -> void:
 	var t: float = time - SPINS[1] - 2.2 # 宝箱の金貨
 	for i in _coins.size():
-		var late := t - i * 0.03
-		_coins[i].visible = late > 0.0 and late < 1.15
+		var late := t - i * 0.012
+		_coins[i].visible = late > 0.0 and late < 1.35
 		var a := i * 2.4
-		_coins[i].position = Vector3(10.75 + cos(a) * late * 0.8, -DROP * 2 + 0.5 + (3.6 + fposmod(i * 0.618, 1.0)) * late - 4.0 * late * late, -0.3 + sin(a) * late * 0.6)
+		_coins[i].position = Vector3(10.75 + cos(a) * late * (0.6 + 2.2 * fposmod(i * 0.37, 1.0)), -DROP * 2 + 0.5 + (4.0 + 2.2 * fposmod(i * 0.618, 1.0)) * late - 5.0 * late * late, -0.3 + sin(a) * late * 1.4)
 		_coins[i].rotation = Vector3(late * 11.0 + i, 0, i)
+	for i in _mob.size(): # 待ちかまえ、斬られると飛んでいく
+		var late: float = time - HITS[i][0]
+		var home := mob_at(i)
+		_mob[i].visible = late > -2.6 and late < 0.55
+		_mob[i].scale = Vector3.ONE * HITS[i][1]
+		_mob[i].rotation.z = 0.0
+		if late < 0.0:
+			var big: bool = HITS[i][1] > 1.0
+			_mob[i].position = home + Vector3(0, absf(sin(time * (5.0 if big else 8.0) + i)) * 0.28, 0)
+			_mob[i].scale.y *= 1.0 + 0.10 * sin(time * 10.0 + i)
+			if late > -0.3: # 飛びかかる
+				_mob[i].position += Vector3(0.5 - 0.5 * (1.0 + late / 0.3), 0.45 * sin((1.0 + late / 0.3) * PI), 0)
+		else:
+			_mob[i].position = home + Vector3((4.0 + i % 3) * late * (1 if i % 2 else 1), 5.5 * late - 7.0 * late * late, -1.6 * late)
+			_mob[i].rotation.z = -late * 16.0
+			_mob[i].scale *= maxf(0.02, 1.0 - late / 0.55)
+	_boulder.visible = time > SPINS[3] and time < BOULDER
+	_boulder.position = rock_at(time)
+	_boulder.rotation.z = -_boulder.position.x / 1.05
+	t = time - BOULDER
+	for i in _chunks.size():
+		_chunks[i].visible = t > 0.0 and t < 1.2
+		var a := i * 2.4
+		var fast := 1.0 + 3.8 * fposmod(i * i * 0.271, 1.0)
+		_chunks[i].position = rock_at(BOULDER) + Vector3(cos(a) * fast * t, sin(a) * fast * t + 2.6 * t - 5.5 * t * t, (0.4 + 0.6 * fposmod(i * 0.37, 1.0)) * fast * t * 0.6)
+		_chunks[i].rotation = Vector3(t * 8.0 + i, t * 6.0, i)
+		_chunks[i].scale = Vector3.ONE * (0.7 + 1.3 * fposmod(i * 0.77, 1.0)) * maxf(0.01, 1.0 - t / 1.2)
 	t = time - SPINS[2] - 2.26 # とげとげが、はじける
 	for i in _puffs.size():
 		_puffs[i].visible = t > 0.0 and t < 0.5
 		var a := i * 2.4
-		_puffs[i].position = Vector3(FLOOR * 3 + 0.65, -DROP * 3 + 0.5, 0) + Vector3(cos(a), sin(a), 0.5 * sin(a * 2.0)) * (1.6 * (1.0 - exp(-t * 7.0)))
+		_puffs[i].position = (mob_at(7) + Vector3(0, 0.7, 0)) + Vector3(cos(a), sin(a), 0.5 * sin(a * 2.0)) * (1.6 * (1.0 - exp(-t * 7.0)))
 		_puffs[i].scale = Vector3.ONE * maxf(0.01, 1.4 - t * 2.8)
 	for i in _dust.size(): # 押されるたびに、扉の上から石のかけら
 		var from: float = PUSH[i % 3] if i < 15 else OPEN
@@ -369,14 +434,22 @@ func _look(time: float) -> void:
 	from.z -= 1.6 * push + 4.2 * pow(smoothstep(OPEN + 0.2, END, time), 2.0)
 	to.y -= 0.35 * smoothstep(OPEN, END, time)
 	var shake := 0.0
-	for one: Array in [[SPINS[2] + 2.26, 0.05], [PUSH[0], 0.06], [PUSH[1], 0.10], [PUSH[2], 0.17], [OPEN, 0.16], [GAZE, 0.12]]:
+	for one: Array in [[1.8, 0.05], [2.3, 0.05], [5.4, 0.05], [5.9, 0.05], [6.6, 0.10], [9.0, 0.05], [9.25, 0.05], [9.5, 0.06], [10.26, 0.18], [BOULDER, 0.24], [FULL, 0.10], [PUSH[0], 0.06], [PUSH[1], 0.10], [PUSH[2], 0.17], [OPEN, 0.16], [GAZE, 0.12]]:
 		if time >= one[0]:
 			shake += one[1] * exp(-(time - one[0]) * 5.0)
+	shake += 0.035 * smoothstep(SPINS[3] + 0.2, BOULDER, time) * float(time < BOULDER) # 岩の地ひびき
 	var off := Vector3(sin(time * 71.0), sin(time * 83.0 + 1.0), 0) * shake
 	_camera.position = from + off
 	_camera.look_at(to + off * 0.6)
+	var run := 1.0 if me.speed > 0.1 else 0.0
+	_roll = lerpf(_roll, run * 2.6 * (1.0 if int(time / 3.6) % 2 else -1.0), 0.14)
+	_camera.rotate_object_local(Vector3.FORWARD, deg_to_rad(_roll * (1.0 - go)))
+	var punch := 0.0 # 当たった瞬間、ぐっと寄る
+	for at: float in [1.8, 2.3, 5.4, 5.9, 6.6, 9.0, 9.25, 9.5, 10.26, BOULDER, FULL]:
+		if time >= at:
+			punch = maxf(punch, exp(-(time - at) * 6.0))
 	# ふだんは台が下にあるので、見る真ん中を上へずらす
-	var tall := 0.2 * tan(deg_to_rad(15.5))
+	var tall := 0.2 * tan(deg_to_rad(15.5)) * (1.0 - 0.11 * punch * (1.0 - go))
 	_camera.set_frustum(tall, Vector2(0, -tall * lerpf(0.215, 0.0, go)), 0.1, 80.0)
 
 

@@ -40,7 +40,7 @@ svg{display:block;width:100%;height:100%;overflow:visible}
 <div class="row"><div id="z-lamps" class="lamps" role="img" aria-label="たまった灯り"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><span id="z-info"></span></div>
 <div class="stage"><div id="z-reels" class="reels"><div id="z-r0" class="win"></div><div id="z-r1" class="win"></div><div id="z-r2" class="win"></div></div><div id="z-fx"></div></div>
 <button id="z-go" class="play">まわす</button>
-<div id="z-bet" role="group" aria-label="1回の枚数"><span>1回</span><button data-b="100">100枚</button><button data-b="300">300枚</button><button data-b="1000">1,000枚</button></div>
+<div id="z-bet" role="group" aria-label="1回の枚数"><span>1回</span><button data-b="100">100枚</button><button data-b="200">200枚</button><button data-b="1000">1,000枚</button></div>
 <div class="row"><button id="z-auto" aria-pressed="false">自動で回す</button><button id="z-snd" aria-pressed="true">音</button><button id="z-skip">扉の前から</button></div>
 <p class="small">当たりは、まわした瞬間に決まります。灯りは賭ける枚数ごとに別にたまります</p>
 <div id="z-live" class="live" aria-live="polite" aria-atomic="true"></div></main>
@@ -72,7 +72,7 @@ function beat(){G.streak++;const pay=Math.round(2*G.bet*rate());G.mode='rush';G.
 function lose(){const o={streak:G.streak,got:G.got};G.mode='road';G.n=0;G.herd=G.hush=0;G.lamps=5;G.streak=0;G.got=0;return o}
 
 /* 灯りは賭けごとに別。安くためて、高く当てることはできない */
-const BETS=[100,300,1000],kept={};
+const BETS=[100,200,1000],kept={};
 function setBet(b){if(G.mode!=='road'||b===G.bet)return;kept[G.bet]={n:G.n,lamps:G.lamps,herd:G.herd,hush:G.hush};G.bet=b;Object.assign(G,kept[b]||{n:0,lamps:0,herd:0,hush:0})}
 
 const el=i=>document.getElementById(i);

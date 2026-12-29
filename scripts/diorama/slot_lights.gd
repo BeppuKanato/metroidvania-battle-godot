@@ -256,3 +256,38 @@ func _firework(t: float, at: Vector2, hue: float, big: float) -> void:
 			var tint := _hue(hue + ring * 0.12, 0.6)
 			draw_line(tail, p, Color(tint, 0.8 * fade), 4.0, true)
 			_glow(p, 15.0 * big, tint.lightened(0.5), fade)
+
+
+## 三日月の形の、斬った跡
+func _crescent(t: float, at: Vector2, turn: float, big: float, tint: Color, side: float) -> void:
+	if t < -0.03 or t > 0.32:
+		return
+	var run := clampf((t + 0.03) / 0.10, 0.0, 1.0)
+	var fade := 1.0 - smoothstep(0.08, 0.32, t)
+	for one: Array in [[1.0, Color(tint, 0.55 * fade)], [0.5, Color(1, 1, 1, 0.9 * fade)]]:
+		var outer := PackedVector2Array()
+		var inner := PackedVector2Array()
+		for i in 21:
+			var u := i / 20.0
+			var a := turn + side * (-1.35 + 2.7 * u * run)
+			var thick: float = 78.0 * sin(u * PI) * one[0] * fade
+			var dir := Vector2.from_angle(a) * Vector2(1.0, 0.62)
+			outer.append(at + dir * (big + 40.0 * (1.0 - fade)))
+			inner.append(at + dir * (big + 40.0 * (1.0 - fade) - thick - 1.0))
+		for i in 20:
+			draw_primitive(PackedVector2Array([outer[i], outer[i + 1], inner[i + 1], inner[i]]), PackedColorArray([one[1], one[1], one[1], one[1]]), PackedVector2Array())
+
+
+## ぶつかった所の、光と火花
+func _impact(t: float, at: Vector2, big: float, tint: Color) -> void:
+	if t < 0.0 or t > 0.5:
+		return
+	var fade := 1.0 - t / 0.5
+	_glow(at, 300.0 * big * (0.5 + t), tint, 0.85 * fade * fade)
+	_glow(at, 90.0 * big, Color.WHITE, exp(-t * 16.0))
+	_star(at, 230.0 * big * exp(-t * 11.0), Color.WHITE, 0.4)
+	_ring(at, 620.0 * big * t, 16.0 * fade, Color(tint, 0.75 * fade))
+	for i in int(16 * big):
+		var dir := Vector2.from_angle(i * 2.4 + big)
+		var far := 60.0 + (420.0 + 520.0 * fposmod(i * 0.618, 1.0)) * big * (1.0 - exp(-t * 5.0)) * 0.6
+		draw_line(at + dir * far + Vector2(0, 240.0 * t * t), at + dir * (far + 90.0 * fade) + Vector2(0, 240.0 * t * t), Color(tint.lightened(0.35), fade), 5.0 * fade + 1.0, true)

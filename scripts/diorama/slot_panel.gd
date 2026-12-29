@@ -50,6 +50,38 @@ func _draw() -> void:
 		_draw_seats()
 		draw_set_transform(Vector2.ZERO)
 	_draw_flying()
+	_draw_crowns()
+
+
+## 冠3つが飛び出して1つになり、宝箱に落ちる
+func _draw_crowns() -> void:
+	var t: float = time - W.stop_at(1, 2) - 0.02
+	if t < 0.0 or t > 1.0:
+		return
+	var goal: Vector2 = get_parent().get_parent().on_screen(Vector3(10.75, -2.1, 0))
+	for r in 3:
+		for k in [2, 1, 0]:
+			var u := clampf(t / 0.20 - k * 0.12, 0.0, 1.0)
+			u = u * u * (3.0 - 2.0 * u)
+			var p := Vector2(REELS[r], 589).lerp(goal, u) - Vector2(0, 90.0 * sin(u * PI))
+			if u < 1.0:
+				_mark(2, p, 47.0 * (1.0 + 0.7 * sin(u * PI)), 1.0, 1.0 - 0.3 * k, 0.3)
+	var pop := smoothstep(0.2, 0.3, t) * (1.0 - smoothstep(0.75, 1.0, t))
+	if pop > 0.0: # 大きな冠になって、浮かび上がる
+		_mark(2, goal - Vector2(0, 80.0 + 60.0 * smoothstep(0.2, 0.9, t)), 92.0 * (pop + 0.35 * exp(-(t - 0.2) * 9.0) * float(t > 0.2)), 1.0, pop, 0.25)
+
+
+## ふちのランプ。まわしている間は速く走る
+func _draw_rim() -> void:
+	var fast := 0.0
+	for i in W.SPINS.size():
+		fast = maxf(fast, float(time > W.SPINS[i] and time < W.stop_at(i, 2) + 0.5))
+	for i in 40:
+		var on := 0.35 + 0.65 * maxf(0.0, sin(i * 0.8 - time * (4.0 + 0.0 * fast)))
+		var tint := Color.from_hsv(fposmod(0.11 + 0.05 * sin(i + time), 1.0), 0.6, 1.0) if time < W.FULL else Color.from_hsv(fposmod(i / 40.0 * 2.0 - time, 1.0), 0.6, 1.0)
+		var at := Vector2(16.0 + i * 32.0, TOP + 1.0)
+		draw_circle(at, 9.0, Color(tint, 0.35 * on * (0.5 + 0.5 * fast)), true, -1, true)
+		draw_circle(at, 5.0, Color("8a5a24").lerp(tint.lightened(0.4), on * (0.45 + 0.55 * fast)), true, -1, true)
 
 
 func _draw_body() -> void:
@@ -60,11 +92,18 @@ func _draw_body() -> void:
 	_paper(Rect2(372, TOP + 10, 536, 52), Color("4a2030"), 26)
 	_paper(Rect2(376, 470, 528, 238), GOLD, 26)
 	_paper(Rect2(383, 477, 514, 224), Color("4a2030"), 20)
+	_draw_rim()
 
 
 func _draw_reel(r: int) -> void:
 	var c := Vector2(REELS[r], 589)
 	var half := Vector2(78, 104)
+	for i in W.SPINS.size(): # 冠があと1つでそろう時と、止まった瞬間
+		if i == 1 and r == 2 and time > W.stop_at(i, 1) and time < W.stop_at(i, 2):
+			_paper(Rect2(c - half - Vector2(9, 9), half * 2.0 + Vector2(18, 18)), Color("ff5a48").lerp(Color("ffd23f"), 0.5 + 0.5 * sin(time * 20.0)), 20)
+		var t: float = time - W.stop_at(i, r)
+		if t > 0.0 and t < 0.15:
+			c.y += 7.0 * sin(t / 0.15 * PI)
 	_paper(Rect2(c - half, half * 2.0), Color("fdf6e6"), 14)
 	var turned := _spin(r)
 	var base := floori(turned)
@@ -144,7 +183,14 @@ func _draw_sides() -> void:
 	draw_circle(c + Vector2(0, 12), 84, Color("4a2030"), true, -1, true)
 	draw_circle(c + Vector2(0, 8), 76, Color("b04a2c"), true, -1, true)
 	draw_circle(c + Vector2(0, -6 + 12 * press), 76, Color("ff8a4a") if ready or press > 0.0 else Color("d9764a"), true, -1, true)
-	_text("まわす", c + Vector2(0, 9 + 12 * press), 44, Color.WHITE, 12, Color("a8401e"))
+	var stopping := false
+	for i in W.SPINS.size():
+		stopping = stopping or time > W.SPINS[i] + 0.1 and time < W.stop_at(i, 2)
+		for r in 3:
+			press = maxf(press, smoothstep(-0.10, -0.02, time - W.stop_at(i, r)) * (1.0 - smoothstep(0.04, 0.14, time - W.stop_at(i, r))))
+	if stopping:
+		draw_circle(c + Vector2(0, -6 + 12 * press), 76, Color("ffd23f"), true, -1, true)
+	_text("止める" if stopping else "まわす", c + Vector2(0, 9 + 12 * press), 44, Color.WHITE, 12, Color("a8401e"))
 	_text("止まる絵は、まわした瞬間に決まります", Vector2(1080, 690), 17, Color("e8b8b0"))
 
 

@@ -8,6 +8,8 @@ var stage: Node3D
 
 
 func _draw() -> void:
+	if time < W.HUSH + 0.3:
+		_draw_road()
 	for one: Array in W.lamps(): # 灯りが着いた所の、小さな光
 		var t: float = time - one[0] - W.FLY
 		if t > 0.0 and t < 0.5:
@@ -21,6 +23,54 @@ func _draw() -> void:
 	if time > W.PUSH[0]:
 		_draw_crack()
 	_draw_edge()
+
+
+## 道中。走った跡、斬った弧、火花、絵がそろった時の光
+func _draw_road() -> void:
+	var before := Vector2.ZERO
+	for k in 13:
+		var late := time - k * 0.02
+		var x: float = W.place(late)
+		var p: Vector2 = stage.on_screen(Vector3(x, W.ground(x) + W.leap(late) + 0.8, 0.1))
+		if k > 0 and p.distance_to(before) > 5.0:
+			var fade := 1.0 - k / 13.0
+			draw_line(before, p, Color(Color("ff9a6a"), 0.30 * fade), 58.0 * fade, true)
+			draw_line(before, p, Color(1, 0.95, 0.85, 0.35 * fade), 15.0 * fade, true)
+		before = p
+	for i in W.HITS.size():
+		var big: bool = W.HITS[i][1] > 1.0
+		var at: Vector2 = stage.on_screen(W.mob_at(i) + Vector3(0, 0.55 * W.HITS[i][1], 0.4))
+		_impact(time - W.HITS[i][0], at, 1.5 if big else 0.75, Color("ffd76a") if big else Color("c8a8ff"))
+		_crescent(time - W.HITS[i][0], at + Vector2(-20, 0), [-0.5, 0.6][i % 2], 200.0 if big else 125.0, Color("ffe9a0") if big else Color("9fdcff"), [1.0, -1.0][i % 2])
+	var rock: Vector2 = stage.on_screen(W.rock_at(W.BOULDER))
+	_impact(time - W.BOULDER, rock, 2.0, Color("ffcf8a"))
+	_crescent(time - W.BOULDER, rock, 2.8, 230.0, Color("ffe9a0"), -1.0)
+	if time > W.SPINS[3] + 0.3 and time < W.BOULDER: # 岩が転がる、砂けむりと火花
+		var p: Vector2 = stage.on_screen(W.rock_at(time) + Vector3(0, -1.0, 0.5))
+		for i in 12:
+			var u := fposmod(i * 0.618 + time * 3.0, 1.0)
+			_glow(p + Vector2(-150.0 * u, -90.0 * u * fposmod(i * 0.37, 1.0)), 34.0 * (1.0 - u), Color("ffb070"), 0.5 * (1.0 - u))
+	var chest: float = time - W.stop_at(1, 2) - 0.18 # 冠3つ。宝箱が爆発する
+	if chest > 0.0 and chest < 1.6:
+		var c: Vector2 = stage.on_screen(Vector3(10.75, -2.2, 0))
+		var on := smoothstep(0.0, 0.1, chest) * (1.0 - smoothstep(0.9, 1.6, chest))
+		_rays(c, time * 0.6, 16, 0.42 * on, time * 0.4)
+		_impact(chest, c, 1.8, Color("ffd76a"))
+		_glow(c, 260.0, Color("ffc04a"), 0.6 * on)
+	for one: Array in W.lamps(): # 灯りの絵が止まった所から、光が吹き上がる
+		var t: float = time - one[0]
+		if t > 0.0 and t < 0.7:
+			var c := Vector2(SlotPanel.REELS[one[1]], 470.0)
+			var fade := 1.0 - t / 0.7
+			for i in 9:
+				var a := -PI / 2.0 + (i - 4) * 0.17
+				draw_polygon(PackedVector2Array([c, c + Vector2.from_angle(a - 0.05) * 560.0, c + Vector2.from_angle(a + 0.05) * 560.0]), PackedColorArray([Color(1.0, 0.72, 0.3, 0.55 * fade), Color(1, 0.6, 0.2, 0), Color(1, 0.6, 0.2, 0)]))
+	var full: float = time - W.FULL # 10個そろった
+	if full > 0.0 and full < 1.0:
+		_rays(Vector2(640, 430), time * 0.8, 20, 0.45 * (1.0 - smoothstep(0.5, 1.0, full)), time * 0.5)
+		_ring(Vector2(640, 430), 1300.0 * full, 30.0 * (1.0 - full), Color(1, 0.85, 0.4, 0.8 * (1.0 - full)))
+		for i in 26:
+			_star(Vector2(640, 430) + Vector2.from_angle(-PI * fposmod(i * 0.618, 1.0)) * (100.0 + 900.0 * full * fposmod(i * 0.37 + 0.3, 1.0)), 40.0 * (1.0 - full), Color(1.0, 0.95, 0.7, 1.0 - full), i + full * 3.0)
 
 
 ## 灯り10個が台から飛び立ち、扉のまわりに1つずつともる

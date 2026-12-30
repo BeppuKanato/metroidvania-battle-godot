@@ -344,7 +344,7 @@ func _move_doll(b: Fighter, one: Doll, part: float, delta: float) -> void:
 		if one == me:
 			one._process(delta * FAST)
 		return
-	if state == RISE and one == me:
+	if state == RISE: # _rise が動かす
 		return
 	one.visible = b.hp > 0.0 and _near(b.pos)
 	if not one.visible:
@@ -739,7 +739,7 @@ func _hurt(e: Dictionary, at: Vector3, loud: float) -> void:
 
 # ---- 時間になったら、宝ごと光に包まれて上がる ----
 
-func _rise(_delta: float) -> void:
+func _rise(delta: float) -> void:
 	var t := _since - 0.9
 	for i in 4:
 		var b := run.players[i]
@@ -749,7 +749,7 @@ func _rise(_delta: float) -> void:
 		one.visible = b.hp > 0.0 and _near(b.pos)
 		if not one.visible:
 			continue
-		if one == me and _since < 0.05:
+		if _since < 0.05:
 			one.rest()
 		var up := maxf(0.0, t - 0.4)
 		one.position = _foot(b.pos) + Vector3(0, 0.25 * smoothstep(0.0, 0.4, t) + 3.0 * up + 16.0 * up * up, 0)
@@ -757,8 +757,7 @@ func _rise(_delta: float) -> void:
 		one.airborne = t > 0.05
 		one.rise = 6.0 if up > 0.0 else 0.0
 		one.way = Vector2(b.face * 0.5, 1)
-		if one == me:
-			one._process(get_process_delta_time())
+		one._process(delta)
 		if t > -0.2:
 			props.show_one("bubble", one.position + Vector3(0, 1.0, 0), Vector3.ONE * maxf(0.01, 1.6 * smoothstep(-0.2, 0.2, t) * (1.0 + 0.04 * sin(clock * 18.0))))
 	if t > -0.1 and not _was_air.has("rise"):

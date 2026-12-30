@@ -243,3 +243,5 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 起動してから街を歩き始めるまでは `scenes/opening_trial.tscn`（`scripts/diorama/opening_trial.gd`、題とボタンは `opening_card.gd`）。題は「アナポルカ」。街には観戦のシアターを置いている。音は `python3 tools/make_opening_sound.py 出力.wav`。
 
 ダンジョン観戦のシアターは `scenes/watch_trial.tscn`（`scripts/diorama/watch_trial.gd`）。布の映像は、別に組んだダンジョンをその場で撮って映している。音は `python3 tools/make_watch_sound.py 出力.wav`。住民の声は `tools/voice_kit.py`（口を閉じてもごもご話す声）にまとめた。
+
+ダンジョンに潜っている間の画面表示は `scenes/explore_trial.tscn`（表示は `scripts/diorama/explore_hud.gd`、見せるための一連の探索は `explore_trial.gd`）。表示の側は値を受け取って描くだけなので、実際のゲームにもそのままつなげられる。地図の部屋の並びは仮。音は `python3 tools/make_explore_sound.py 出力.wav`。

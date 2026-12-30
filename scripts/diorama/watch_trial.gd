@@ -164,7 +164,7 @@ func _actor(look: Dictionary) -> Doll:
 
 
 ## 目の光る、ふわふわの鳥。0番の子が右の羽、1番が左の羽
-func _bird(parent: Node, big: float) -> Node3D:
+static func _bird(parent: Node, big: float) -> Node3D:
 	var n := Node3D.new()
 	parent.add_child(n)
 	n.scale = Vector3.ONE * big
@@ -190,7 +190,7 @@ func _bird(parent: Node, big: float) -> Node3D:
 	return n
 
 
-func _flap(one: Node3D, wide: float, time: float, fast := 16.0) -> void:
+static func _flap(one: Node3D, wide: float, time: float, fast := 16.0) -> void:
 	for k in 2:
 		one.get_child(k).rotation.z = (1.0 if k else -1.0) * wide * (0.35 + 0.75 * sin(time * fast))
 

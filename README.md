@@ -251,3 +251,5 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 モードBの速さは `scripts/battle/hunt.gd` の `TEMPO`（走り）と `HASTE`（攻撃とスキル）で変える。地図の「届くか」の検査は元の `Mover.RUN` のままなので、速さを変えても地図は変わらない。道をたどるCPUは、同じ動きを早回しして人に合わせる（`_hurry`）。
 
 カジノに入って台に座るまでは `scenes/casino_trial.tscn`（`scripts/diorama/casino_trial.gd`）。外のテントは `casino_tent.gd`（街の場面でも同じ物を使う）、中の部屋は `casino_room.gd`、色を1個ずつ変えられる電球は `bulbs.gd`。大きな台の画面には `slot_walk.gd` をその場で映しているので、寄りきるとそのままスロットの画面になる。音は `python3 tools/make_casino_sound.py 出力.wav スロットの道中.wav`。
+
+食堂の中で住民の話を聞き、みんなにごちそうするまでは `scenes/diner_trial.tscn`（`scripts/diorama/diner_trial.gd`）。部屋と料理は `diner_room.gd`、ボタンと吹き出しは `diner_card.gd`。席と人は `SEATS` の表。台所は、破産のEDと同じタイルと鍋にしている。音は `python3 tools/make_diner_sound.py 出力.wav`。

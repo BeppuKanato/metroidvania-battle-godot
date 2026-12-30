@@ -97,7 +97,7 @@ func walk(delta: float) -> bool:
 		_pace -= delta
 		if _pace <= 0.0:
 			_pace = 0.21 if fast else 0.29
-			sound.hit("step", randf_range(0.9, 1.12), 0.55)
+			sound.hit("step", randf_range(0.9, 1.12), 0.35)
 	return went
 
 

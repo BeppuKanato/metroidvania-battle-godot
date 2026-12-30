@@ -165,7 +165,7 @@ func tick(delta: float) -> void:
 	sound.song("casino_far", 0.0)
 	var merry := state == FEAST and _since > COOK
 	sound.song("diner", 0.0 if state == FEAST and _since > 0.1 else 0.75)
-	sound.song("feast", 0.85 if merry else 0.0)
+	sound.song("feast", 0.6 if merry else 0.0)
 	_watch(delta)
 
 
@@ -388,7 +388,7 @@ func _feast_me(delta: float) -> void:
 		me.play(&"cheer")
 		chef.play(&"cheer")
 		say(chef, ["まかせて！"], 1.8)
-		sound.hit("joy")
+		sound.hit("joy", 1.0, 0.6)
 	if t > 0.12 and t < HUSH and _once("gasp"):
 		sound.hit("gasp")
 	if t > COOK and _once("cook"):
@@ -396,7 +396,7 @@ func _feast_me(delta: float) -> void:
 	if t > TOAST - 0.35 and _once("toast"):
 		say(chef, ["かんぱーい！"], 1.6)
 	if t > TOAST and _once("dig"):
-		sound.hit("toast")
+		sound.hit("toast", 1.0, 0.6)
 	_sit_still(delta)
 	me.way = Vector2(0.5, 2.0).normalized() if t < DIG_IN else toward(me.position, _table()) + Vector2(0, 0.35)
 	smile(me, t > HUSH)

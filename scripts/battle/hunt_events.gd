@@ -26,7 +26,7 @@ static func make_plan(game: Hunt) -> Array[Dictionary]:
 	var count := per_round(game)
 	for i in count:
 		if game.kinds_left.is_empty():
-			game.kinds_left.assign(KINDS.keys())
+			game.kinds_left.assign(game.event_kinds())
 			game.shuffle(game.kinds_left)
 		var pick := 0
 		if game.round_now == 1 and i == 0: # まだ誰も宝を持たず、宝箱も開いていないうちは、意味のないもの

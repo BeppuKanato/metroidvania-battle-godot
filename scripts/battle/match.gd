@@ -472,6 +472,8 @@ func _on_open(g: Dictionary, by: Fighter) -> void:
 
 
 func _on_down(b: Fighter, from: Fighter) -> void:
+	if phase == Phase.BRAWL and b in _fallen: # 脱落は1人1回だけ。2回数えると、順位が人数より多くなる
+		return
 	if phase == Phase.BRAWL and b.gift == &"double": # 身代わり
 		b.gift = &""
 		b.hp = b.max_hp * 0.5
@@ -869,7 +871,7 @@ func _tick_brawl() -> void:
 ## 順位で得点と通貨を配り、店か最終結果へ
 func _finish_brawl() -> void:
 	var last := round_now == rounds
-	places.assign(players.filter(func(b: Fighter) -> bool: return b.hp > 0.0) + _fallen)
+	places.assign(players.filter(func(b: Fighter) -> bool: return not b in _fallen) + _fallen)
 	for i in places.size():
 		var b := places[i]
 		b.gain = (players.size() - 1 - i) * (2 if last and rounds > 1 else 1) # 最後のラウンドは2倍

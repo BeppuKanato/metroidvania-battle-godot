@@ -3,7 +3,7 @@ extends Node
 ## 遊べる街の音。曲は2つを重ねてなめらかに替え、効果音は16の鳴らし役で使い回す。
 ## 音は tools/make_play_sound.py で作る。音量は、今のゲームの設定（Music.volume）と同じバスを使う。
 
-const SONGS := { "town": "play_town", "diner": "play_diner", "feast": "play_feast", "casino_far": "play_casino_far", "dungeon": "explore", "hurry": "rush" }
+const SONGS := { "town": "play_town", "diner": "play_diner", "feast": "play_feast", "casino_far": "play_casino_far", "dungeon": "explore", "hurry": "rush", "match": "battle" }
 
 var _songs := {}
 var _goal := {}

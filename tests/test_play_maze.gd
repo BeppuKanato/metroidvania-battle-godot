@@ -98,8 +98,34 @@ func dive(turn: int) -> void:
 		await until(func() -> bool: return t.at == Hunt.At.HELD, 60)
 	check(me.treasures == 2, "宝を2つ取れる")
 	me.is_cpu = true # あとはCPUに代わりに動いてもらう
-	check(await until(func() -> bool: return maze.loom.finished and maze.loom._parts.size() > 100, 11000), "迷宮が全部組み終わる（%d個）" % maze.loom._parts.size())
-	check(await until(func() -> bool: return maze.state == PlayMaze.RISE, 12000), "時間が来ると終わる")
+	check(await until(func() -> bool: return maze.loom.finished and maze.loom._parts.size() > 250, 6000), "迷宮が全部組み終わる（%d個）" % maze.loom._parts.size())
+	var seen := {}
+	for lap in 3: # 探索 → 試合 → 買い物 を3回
+		check(await until(func() -> bool: return maze.state == PlayMaze.FIGHT, 16000), "%d回目の探索のあと、試合になる（%s）" % [lap + 1, Contest.RULES[run.rule].name])
+		seen[run.rule] = true
+		check(maze.arena.visible == (run.rule != &"flags") and (run.maze == run.world) == (run.rule == &"flags"), "  試合の場所が合っている")
+		if run.rule == &"flags":
+			check(run.world != run._other.world and run.world.rooms != run._other.world.rooms, "  旗取りは、探索とは別の迷宮")
+		var before := me.coins
+		check(await until(func() -> bool: return maze.state == PlayMaze.RESULT, 8000), "  試合が終わる（成績 %s）" % str(run.players.map(func(o: Fighter) -> int: return o.tally)))
+		check(me.coins == before + run.prizes[0], "  賞金 %d がもらえる" % run.prizes[0])
+		if lap == 2:
+			break
+		check(await until(func() -> bool: return maze.state == PlayMaze.SHOP and maze.hud.shop >= 1.0), "  買い物の紙が出る（コイン %d、値段 %d）" % [me.coins, Vendor.price(me)])
+		var had := me.perks.size()
+		var purse := me.coins
+		if maze.hud.cursor < 3:
+			await press(&"left")
+			var cost := Vendor.price(me)
+			await press(&"ui_accept")
+			check(me.perks.size() == had + 1 and me.coins == purse - cost, "  パッシブを1つ買える（%s）" % me.perks[-1])
+		else:
+			await press(&"ui_accept")
+			check(me.perks.size() == had and me.coins == purse, "  買わずに進める")
+		check(await until(func() -> bool: return maze.state == PlayMaze.ROAM and run.round_now == lap + 2), "  つぎの探索が始まる（床の宝 %d個）" % run.treasures.filter(func(t: Dictionary) -> bool: return t.at == Hunt.At.FLOOR).size())
+		check(not maze.arena.visible and run.maze == run.world and run.world == maze.loom.run.world, "  元の迷宮に戻っている")
+	check(seen.size() == 3, "3つのルールが1回ずつ来た")
+	check(await until(func() -> bool: return maze.state == PlayMaze.RISE, 3000), "最後の試合のあと、街へ上がる")
 	var held := run.loot_of(me).size()
 	check(await until(func() -> bool: return play.now == town and town.state == PlayTown.BACK), "街の穴から帰ってくる")
 	check(PlayState.haul.loot.size() == held, "持っていた宝%d個を、そのまま持ち帰る" % held)

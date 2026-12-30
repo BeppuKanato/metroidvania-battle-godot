@@ -11,6 +11,13 @@ const WALL := Color("a08fa0")
 const PILLAR := Color("9b8fb4")
 const WOOD := Color("c08d5e")
 
+## 色の組。mist は、旗取りで走る別の迷宮
+const TONES := {
+	&"dusk": { floor = FLOOR, wall = WALL, pillar = PILLAR, near = Color("9c84a0"), deep = Color("2a2344"), flame = Color("ffd98a"), glow = Color("ffab62"), window = Color("ffc071"), dark = Color("4a4078") },
+	&"mist": { floor = Color("d6e4cf"), wall = Color("7d9fae"), pillar = Color("7a9cb4"), near = Color("668fa0"), deep = Color("10283c"), flame = Color("c4f4ff"), glow = Color("86cfee"), window = Color("9af0e0"), dark = Color("245a70") },
+}
+
+var palette: Dictionary = TONES[&"dusk"]
 var maze: Maze
 var area: Rect2i
 var random := RandomNumberGenerator.new()
@@ -140,8 +147,8 @@ func _add_rock() -> void:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://scripts/diorama/rock.gdshader")
-	m.set_shader_parameter("near", Color("9c84a0"))
-	m.set_shader_parameter("deep", Color("2a2344"))
+	m.set_shader_parameter("near", Color(palette.near))
+	m.set_shader_parameter("deep", Color(palette.deep))
 	var body := MeshInstance3D.new()
 	body.mesh = mesh
 	body.material_override = m
@@ -170,14 +177,14 @@ func _add_floors() -> void:
 				if stop - at - long < 1.0:
 					long = stop - at
 				var tall := 0.42 + 0.1 * (random.randi() % 3)
-				Kit.put(_bits, Kit.block(Vector3(snappedf(long - 0.05, 0.1), tall, LANE * 2.0 + 0.24), 0.09), Vector3(at + long / 2.0, -y - tall / 2.0, 0.04), Kit.paint(_pick(FLOOR, 0.07)))
+				Kit.put(_bits, Kit.block(Vector3(snappedf(long - 0.05, 0.1), tall, LANE * 2.0 + 0.24), 0.09), Vector3(at + long / 2.0, -y - tall / 2.0, 0.04), Kit.paint(_pick(Color(palette.floor), 0.07)))
 				at += long
 			if end - x >= 3: # 奥との境の低い石。ここから先へは行けない
 				var p := x + 0.4
 				while p < end - 0.5:
 					var wide := random.randf_range(0.5, 1.1)
 					if random.randf() < 0.8:
-						Kit.put(_bits, Kit.block(Vector3(snappedf(wide, 0.1), snappedf(random.randf_range(0.24, 0.42), 0.06), 0.42), 0.1), Vector3(p + wide / 2.0, -y + 0.12, -LANE - 0.42), Kit.paint(_pick(WALL, 0.08)))
+						Kit.put(_bits, Kit.block(Vector3(snappedf(wide, 0.1), snappedf(random.randf_range(0.24, 0.42), 0.06), 0.42), 0.1), Vector3(p + wide / 2.0, -y + 0.12, -LANE - 0.42), Kit.paint(_pick(Color(palette.wall), 0.08)))
 					p += wide + 0.12
 			for i in (end - x) / 2: # ふちの苔
 				if random.randf() < 0.5:
@@ -194,7 +201,7 @@ func _add_walls() -> void:
 			for y in range(area.position.y, area.end.y):
 				if not _solid(x, y) and _solid(x + side, y) and _solid(x + side, y - 1):
 					var out := random.randf_range(0.0, 0.13)
-					Kit.put(_bits, Kit.block(Vector3(0.55, 0.95, LANE * 2.0 + 0.1), 0.1), Vector3(x + (1.0 if side > 0 else 0.0) + side * (0.26 - out * 0.4), -y - 0.5, 0.0), Kit.paint(_pick(WALL, 0.07)))
+					Kit.put(_bits, Kit.block(Vector3(0.55, 0.95, LANE * 2.0 + 0.1), 0.1), Vector3(x + (1.0 if side > 0 else 0.0) + side * (0.26 - out * 0.4), -y - 0.5, 0.0), Kit.paint(_pick(Color(palette.wall), 0.07)))
 	for y in range(area.position.y, area.end.y): # 天井のふち
 		var x := area.position.x
 		while x < area.end.x:
@@ -202,7 +209,7 @@ func _add_walls() -> void:
 				var long := 1
 				while long < 3 and x + long < area.end.x and not _solid(x + long, y) and _solid(x + long, y - 1):
 					long += 1
-				Kit.put(_bits, Kit.block(Vector3(long - 0.06, 0.5, LANE * 2.0 + 0.1), 0.1), Vector3(x + long / 2.0, -y + 0.22, 0.0), Kit.paint(_pick(WALL.darkened(0.12), 0.05)))
+				Kit.put(_bits, Kit.block(Vector3(long - 0.06, 0.5, LANE * 2.0 + 0.1), 0.1), Vector3(x + long / 2.0, -y + 0.22, 0.0), Kit.paint(_pick(Color(palette.wall).darkened(0.12), 0.05)))
 				x += long
 			else:
 				x += 1
@@ -256,7 +263,7 @@ func _span(r: Dictionary, x: int) -> Vector2i:
 
 
 func _add_room(r: Dictionary) -> void:
-	for layer: Array in [[-3.4, 5.6, 0.46, PILLAR], [-6.2, 4.4, 0.4, PILLAR.darkened(0.25)]]:
+	for layer: Array in [[-3.4, 5.6, 0.46, Color(palette.pillar)], [-6.2, 4.4, 0.4, Color(palette.pillar).darkened(0.25)]]:
 		var z: float = layer[0]
 		var count := maxi(1, roundi(r.w / layer[1]))
 		var gap: float = float(r.w) / count
@@ -310,8 +317,8 @@ func _add_room(r: Dictionary) -> void:
 				Kit.put(_bits, Kit.lathe([[0.07, 0.0], [0.05, tall]], 10), p, Kit.paint(Color("e9e0ee")))
 				Kit.put(_bits, Kit.lathe([[0.2, 0.0], [0.15, 0.1], [0.0, 0.16]], 16), p + Vector3(0, tall, 0), Kit.paint(Color("8fd0e8"), 0, Color.WHITE, 1.0, 0.03, 0.9))
 		else:
-			Kit.put(_bits, Kit.ball(0.4), Vector3(x, y + 0.1, -2.6), Kit.paint(_pick(WALL, 0.06)), Vector3(0, 0, 14), Vector3(1.3, 0.8, 0.9))
-			Kit.put(_bits, Kit.ball(0.26), Vector3(x + 0.6, y + 0.06, -2.3), Kit.paint(_pick(WALL, 0.06)))
+			Kit.put(_bits, Kit.ball(0.4), Vector3(x, y + 0.1, -2.6), Kit.paint(_pick(Color(palette.wall), 0.06)), Vector3(0, 0, 14), Vector3(1.3, 0.8, 0.9))
+			Kit.put(_bits, Kit.ball(0.26), Vector3(x + 0.6, y + 0.06, -2.3), Kit.paint(_pick(Color(palette.wall), 0.06)))
 
 
 ## 奥の壁のくぼみ。いくつかは灯りがともっていて、誰かがいた気配を出す。垂れ幕も時々かける
@@ -325,8 +332,8 @@ func _add_windows(r: Dictionary) -> void:
 			var at := Vector3(x, -y, BACK + 0.1)
 			if kind < 0.42:
 				var lit := random.randf() < 0.6
-				Kit.put(_bits, Kit.extrude(Kit.arch(1.7, 1.3, 0.85), 0.5, 0.08), at + Vector3(0, -0.2, 0), Kit.paint(PILLAR.lightened(0.05)))
-				Kit.put(_bits, Kit.extrude(Kit.arch(1.15, 1.2, 0.58), 0.5, 0.04), at + Vector3(0, 0.0, 0.05), Kit.paint(Color("ffc071") if lit else Color("4a4078"), 0, Color.WHITE, 1.0, 0.12, 0.75 if lit else 0.0))
+				Kit.put(_bits, Kit.extrude(Kit.arch(1.7, 1.3, 0.85), 0.5, 0.08), at + Vector3(0, -0.2, 0), Kit.paint(Color(palette.pillar).lightened(0.05)))
+				Kit.put(_bits, Kit.extrude(Kit.arch(1.15, 1.2, 0.58), 0.5, 0.04), at + Vector3(0, 0.0, 0.05), Kit.paint(Color(palette.window) if lit else Color(palette.dark), 0, Color.WHITE, 1.0, 0.12, 0.75 if lit else 0.0))
 				if lit:
 					Kit.put(_bits, Kit.lathe([[0.1, 0.0], [0.1, 0.42], [0.0, 0.46]], 10), at + Vector3(-0.2, 0.0, 0.36), Kit.paint(Color("fff3da"), 0, Color.WHITE, 1.0, 0.0, 0.5))
 					Kit.put(_bits, Kit.lathe([[0.08, 0.0], [0.13, 0.3], [0.11, 0.55], [0.0, 0.62]], 10), at + Vector3(0.22, 0.0, 0.34), Kit.paint(Color("8a6fb0")))
@@ -337,7 +344,7 @@ func _add_windows(r: Dictionary) -> void:
 				Kit.put(_bits, Kit.ball(0.22), at + Vector3(0, 0.4, 0.42), Kit.paint(Color("f3d38a")), Vector3.ZERO, Vector3(1, 1, 0.3))
 			else:
 				for i in 4: # 壁の石積み
-					Kit.put(_bits, Kit.block(Vector3(0.95, 0.42, 0.3), 0.07), at + Vector3((i % 2) * 1.05 - 0.4 + (i / 2) * 0.4, 0.2 - (i / 2) * 0.5, 0), Kit.paint(_pick(PILLAR.darkened(0.12), 0.06)))
+					Kit.put(_bits, Kit.block(Vector3(0.95, 0.42, 0.3), 0.07), at + Vector3((i % 2) * 1.05 - 0.4 + (i / 2) * 0.4, 0.2 - (i / 2) * 0.5, 0), Kit.paint(_pick(Color(palette.pillar).darkened(0.12), 0.06)))
 			y += random.randf_range(4.0, 6.0)
 		x += random.randf_range(2.8, 4.2)
 
@@ -346,7 +353,7 @@ func _lantern(at: Vector3, chain: float) -> void:
 	var iron := Kit.paint(Color("6b5a6e"))
 	Kit.put(_bits, Kit.lathe([[0.03, 0.3], [0.03, chain]], 6), at, iron)
 	Kit.put(_bits, Kit.lathe([[0.0, 0.3], [0.24, 0.2], [0.26, 0.16], [0.0, 0.16]], 12), at, iron)
-	Kit.put(_bits, Kit.lathe([[0.0, -0.28], [0.17, -0.28], [0.21, 0.16]], 12), at, Kit.paint(Color("ffd98a"), 0, Color.WHITE, 1.0, 0.0, 2.2))
+	Kit.put(_bits, Kit.lathe([[0.0, -0.28], [0.17, -0.28], [0.21, 0.16]], 12), at, Kit.paint(Color(palette.flame), 0, Color.WHITE, 1.0, 0.0, 2.2))
 	Kit.put(_bits, Kit.lathe([[0.0, -0.36], [0.22, -0.34], [0.22, -0.27], [0.0, -0.27]], 12), at, iron)
 	for i in 4:
 		Kit.put(_bits, Kit.block(Vector3(0.035, 0.46, 0.035), 0.01), at + Vector3(cos(i * PI / 2.0 + 0.6) * 0.215, -0.05, sin(i * PI / 2.0 + 0.6) * 0.215), iron)
@@ -356,7 +363,7 @@ func _lantern(at: Vector3, chain: float) -> void:
 func _light(at: Vector3) -> void:
 	var light := OmniLight3D.new()
 	light.position = at + Vector3(0, -0.1, 0.6)
-	light.light_color = Color("ffab62")
+	light.light_color = Color(palette.glow)
 	light.light_energy = 6.0
 	light.omni_range = 10.5
 	light.omni_attenuation = 1.25

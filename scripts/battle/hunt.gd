@@ -55,7 +55,7 @@ var _strong := false                   ## 今当てているのは、強い一�
 func _setup(map: Maze, options: Dictionary) -> void:
 	_choice = options
 	stats.merge({ perks = 0, specials = 0, events = 0 })
-	super(map, options.merged({ rounds = 1 if options.has("bring") else 3 }, true)) # ストーリーの大会は1ラウンド
+	super(map, options.merged({ rounds = options.get("laps", 1 if options.has("bring") else 3) }, true)) # ストーリーの大会は1ラウンド
 	_opening = true
 	_open_shop()
 
@@ -76,7 +76,17 @@ func next_rule() -> StringName:
 
 ## 全部のラウンドで現れる宝の数
 func total() -> int:
-	return rounds * (FIRST + HuntEvents.per_round(self))
+	return rounds * (at_start() + HuntEvents.per_round(self))
+
+
+## ラウンドの始めに置く宝の数
+func at_start() -> int:
+	return FIRST
+
+
+## 起きるイベントの種類
+func event_kinds() -> Array:
+	return HuntEvents.KINDS.keys()
 
 
 ## モードBには技で開く扉がないので、全部開けておき、行ける場所の表も作り直す
@@ -262,7 +272,7 @@ func _place_treasures() -> void:
 		t.at = At.LATER
 	# これからのラウンドとイベントの分を残して、あとは全部置く。前のラウンドで見つからなかった分も、ここに入る
 	var later := rounds - round_now
-	var count := maxi(0, pool.size() - (later + 1) * HuntEvents.per_round(self) - later * FIRST)
+	var count := maxi(0, pool.size() - (later + 1) * HuntEvents.per_round(self) - later * at_start())
 	var hidden := Array(world.secrets) + Array(world.pockets)
 	var fair := func(r: int) -> bool: return not world.spots[r].is_empty() and _walk.get(world.spots[r][0], 0.0) >= FROM_START
 	var rooms := _spread(hidden.filter(fair), count / 2, avoid)
@@ -1058,7 +1068,7 @@ func _finish_brawl() -> void:
 	_drop_walls()
 	var last := round_now == rounds
 	if rule == &"brawl":
-		places.assign(players.filter(func(b: Fighter) -> bool: return b.hp > 0.0) + _fallen)
+		places.assign(players.filter(func(b: Fighter) -> bool: return not b in _fallen) + _fallen)
 	else:
 		places.assign(Contest.order(self))
 	for i in places.size():

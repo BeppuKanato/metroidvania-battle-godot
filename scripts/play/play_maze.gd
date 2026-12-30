@@ -1,9 +1,10 @@
 class_name PlayMaze
 extends PlayPlace
-## 操作して潜るダンジョン。縦穴を落ちる → 着地して「はじめ！」→ 時間まで宝を集める →「そこまで！」で光に包まれて上がる。
+## 操作して潜るダンジョン。縦穴を落ちる →（探索 → 試合 → 買い物）を3回 → 光に包まれて上がる。3回目は買い物なし。
+## 試合は、乱闘と王冠が客席のある闘技場（ArenaStage）、旗取りが色の違う別の迷宮。
 ## 中身の計算は DiveRun（1秒に60回）、ここは、それを立体と音にする係。画面が60回より速くても遅くてもなめらかに見えるよう、間をつなぐ。
 
-enum { SHAFT, DROP, ROAM, RISE }
+enum { SHAFT, DROP, ROAM, RISE, FIGHT, RESULT, SHOP }
 
 const LOOKS := [
 	{ cloth = "eee0c4", hat = "cap", tint = "e0604c", extra = "scarf", skin = "f7f3ea", head = "round", eyes = "tall" },
@@ -11,6 +12,7 @@ const LOOKS := [
 	{ cloth = "6ea3d6", hat = "witch", tint = "3f78c4", extra = "", skin = "f6d9c0", head = "bunny", eyes = "round" },
 	{ cloth = "8cbf7c", hat = "hood", tint = "67a066", extra = "", skin = "f2a0b4", head = "drop", eyes = "smile" }]
 const BIG := 1.4             ## 人の見た目の大きさ。当たる大きさは変わらない
+const SHOP_TIME := 15.0
 const FAST := 1.6            ## 動きの表を、この倍の速さで進める
 const FAR := 31.6            ## カメラの遠さ。横28マスが映る
 const ACTS := { &"melee": &"h0", &"magic1": &"h1", &"magic2": &"h2", &"throw2": &"h4", &"hook": &"hook", &"dash": &"dash" }
@@ -18,11 +20,18 @@ const TINTS := { "attack": "ff8a4a", "move": "9a7ae0", "hold": "5fc0d8", "guard"
 
 var loom := MazeLoom.new()
 var run: DiveRun
-var hud := DiveHud.new()
+var hud := ArenaHud.new()
+var arena := ArenaStage.new()
 var props := MazeProps.new()
 var state := SHAFT
 var paused := false
 var _since := 0.0
+var _next := &"land"         ## 幕が閉じたら行く所。land=本物の迷宮 match=試合 explore=つぎの探索
+var _match := &""            ## 今の試合のルール。探索中は空
+var _rise_at: Array = []     ## 上がり始めた場所と、その時立っていたか [Vector2, bool]
+var _roar := 0.0             ## 歓声が続けて鳴りすぎないように
+var _env: Environment
+var _front: DirectionalLight3D
 var _camera := Camera3D.new()
 var _air := Node3D.new()     ## 明かりと空気。縦穴の間は、縦穴の方の空気と重ならないように外す
 var _layer := CanvasLayer.new()
@@ -72,6 +81,8 @@ func _ready() -> void:
 		one.hold("sword", "std")
 		_dolls.append(one)
 	me = _dolls[0]
+	add_child(arena)
+	arena.visible = false
 	_layer.layer = 0
 	add_child(_layer)
 	_layer.add_child(hud)
@@ -92,6 +103,7 @@ func _make_air() -> void:
 	e.adjustment_saturation = 1.1
 	e.glow_enabled = true
 	e.glow_intensity = 0.5
+	_env = e
 	var world := WorldEnvironment.new()
 	world.environment = e
 	_air.add_child(world)
@@ -102,6 +114,7 @@ func _make_air() -> void:
 	front.shadow_enabled = true
 	front.shadow_blur = 1.5
 	front.directional_shadow_max_distance = 75.0
+	_front = front
 	_air.add_child(front)
 	_camera.fov = 28.0
 	_air.add_child(_camera)
@@ -135,6 +148,11 @@ func come_in() -> void:
 	hud.map = 0.0
 	hud.event = {}
 	hud.visible = false
+	hud.result_age = -1.0
+	hud.shop = 0.0
+	hud.intro = -1.0
+	_next = &"land"
+	_set_place(&"")
 	remove_child(_air)
 	_shaft = DiveTrial.new()
 	_shaft.only_deep = true
@@ -150,8 +168,34 @@ func come_in() -> void:
 	eye().make_current()
 
 
-## 幕が閉じたら、本物の迷宮へ
+## 今いる所に合わせて、闘技場・明かり・人の大きさ・表示を替える。rule が空なら探索
+func _set_place(rule: StringName) -> void:
+	_match = rule
+	hud.rule = rule
+	arena.visible = rule in [&"brawl", &"crown"]
+	for one: Node3D in _beasts.values():
+		one.visible = false
+	_env.background_color = Color("241c40") if arena.visible else Color("0e2236") if rule == &"flags" else Color("1d1836")
+	_env.ambient_light_color = Color("b8a8dc") if arena.visible else Color("8fd0d0") if rule == &"flags" else Color("b0a4da")
+	_env.fog_enabled = arena.visible
+	_env.fog_mode = Environment.FOG_MODE_DEPTH
+	_env.fog_light_color = Color("4a3a7a")
+	_env.fog_density = 0.16
+	_env.fog_depth_begin = 62.0
+	_env.fog_depth_end = 100.0
+	_front.rotation_degrees = Vector3(-42, -22, 0) if arena.visible else Vector3(-48, -26, 0)
+	_front.light_energy = 0.62 if arena.visible else 0.75
+	_front.directional_shadow_max_distance = 110.0 if arena.visible else 75.0
+
+
+## 幕が閉じている間に、つぎの場面へ
 func next() -> void:
+	if _next == &"match":
+		_begin_match()
+		return
+	if _next == &"explore":
+		_begin_explore()
+		return
 	_shaft.free()
 	_shaft = null
 	add_child(_air)
@@ -159,15 +203,58 @@ func next() -> void:
 	run.set_minutes(DiveRun.LENGTHS[PlayState.length])
 	hud.run = run
 	hud.visible = true
+	_camera.make_current()
+	_begin()
+	_go(DROP)
+
+
+## 場所が変わった直後の、そろえ直し
+func _begin() -> void:
 	run.events.clear()
+	_acc = 0.0
+	_want = &""
+	_jump = false
+	_was_air.clear()
+	_sweeps.clear()
+	_bolts.clear()
+	_loot.clear()
+	_coins.clear()
+	_before.clear()
 	for b in run.bodies:
 		_before[b] = b.pos
-	_camera.make_current()
+	for i in 4:
+		_dolls[i].rest()
+		_dolls[i].rotation = Vector3.ZERO
+	hud.result_age = -1.0
+	hud.shop = 0.0
+	hud.shout_age = -1.0
+	hud.next_rule = run.next_rule()
 	_eye_at = _goal()
 	me.position = _foot(run.me.pos)
 	_follow(0.0)
+
+
+func _begin_match() -> void:
+	_set_place(run.rule)
+	_begin()
+	for i in 4:
+		_dolls[i].scale = Vector3.ONE * _big()
+	hud.rise = 1.0
+	hud.intro = 0.0
+	arena.cheer = 0.9
+	sound.hit("whistle")
+	_go(FIGHT)
+
+
+func _begin_explore() -> void:
+	run.next_round()
+	_set_place(&"")
+	_begin()
 	_go(DROP)
 
+
+func _big() -> float:
+	return 1.75 if arena.visible else BIG
 
 func focus() -> Vector3:
 	return _shaft._dolls[DiveTrial.MINE].global_position + Vector3(0, 0.8, 0) if _shaft else me.position + Vector3(0, 1.0, 0)
@@ -184,23 +271,31 @@ func tick(delta: float) -> void:
 	if state == SHAFT:
 		_fall()
 		return
-	if Input.is_action_just_pressed(&"pause") and state == ROAM and not busy:
+	if Input.is_action_just_pressed(&"pause") and state in [ROAM, FIGHT] and not busy:
 		paused = not paused
 		sound.hit("ok")
 	_help(delta)
 	if paused:
 		return
-	loom.tick(run.me.pos)
+	loom.tick(Vector2(_eye_at.x, -_eye_at.y), -1 if arena.visible else 1 if _match == &"flags" else 0)
+	if arena.visible:
+		arena.tick(delta)
+	_roar = maxf(0.0, _roar - delta)
 	props.begin()
 	match state:
 		DROP: _drop()
-		ROAM: _run(delta)
+		ROAM, FIGHT: _run(delta)
 		RISE: _rise(delta)
+		RESULT: _result(delta)
+		SHOP: _shop(delta)
 	var part := clampf(_acc / Mover.STEP, 0.0, 1.0)
 	for i in 4:
 		_move_doll(run.players[i], _dolls[i], part, delta)
-	_move_beasts(part, delta)
-	_things()
+	if _match == &"" and state != SHOP:
+		_move_beasts(part, delta)
+		_things()
+	else:
+		_match_things()
 	_shots(part)
 	props.tick(delta)
 	props.finish()
@@ -217,7 +312,7 @@ func _help(delta: float) -> void:
 		text = "%s　%s 跳ぶ　%s 斬る　%s・%s スキル　%s ダッシュ　%s 鎖　%s 地図" % [move, Buttons.label(&"jump"), Buttons.label(&"melee"), Buttons.label(&"magic1"), Buttons.label(&"magic2"), Buttons.label(&"dash"), Buttons.label(&"hook"), Buttons.label(&"map")]
 	card.help_text = text
 	card.help_y = 548.0 # 宝の数やスキルと重ならない高さ
-	var show := paused or state == DROP or state == ROAM and _since < (14.0 if PlayState.dives <= 1 else 5.0)
+	var show := paused or state == DROP or state == ROAM and run.round_now == 1 and _since < (14.0 if PlayState.dives <= 1 else 5.0)
 	if hud.map > 0.0: # 地図の上には重ねない
 		card.help = 0.0
 		return
@@ -281,6 +376,10 @@ static func _foot(at: Vector2) -> Vector3:
 # ---- 探索 ----
 
 func _run(delta: float) -> void:
+	if busy and state == FIGHT: # 幕が開ききるまで、始めない
+		return
+	if hud.intro >= 0.0:
+		hud.intro = hud.intro + delta if hud.intro < 1.8 else -1.0
 	if not busy:
 		for action: StringName in ACTS:
 			if Input.is_action_just_pressed(action):
@@ -288,7 +387,7 @@ func _run(delta: float) -> void:
 		if Input.is_action_just_pressed(&"jump"):
 			_jump = true
 	_acc = minf(_acc + delta, 0.1)
-	while _acc >= Mover.STEP and state == ROAM:
+	while _acc >= Mover.STEP and state in [ROAM, FIGHT]:
 		_acc -= Mover.STEP
 		var held := run.stop > 0
 		for b in run.bodies:
@@ -301,7 +400,7 @@ func _run(delta: float) -> void:
 			_show(e)
 		run.events.clear()
 		_time_sounds()
-	sound.only("hurry" if run.left <= 1800 else "dungeon", 0.35 if hud.map > 0.5 else 0.7)
+	sound.only("match" if _match != &"" else "hurry" if run.left <= 1800 else "dungeon", 0.35 if hud.map > 0.5 else 0.7)
 
 
 func _keys() -> Mover.Keys:
@@ -310,18 +409,20 @@ func _keys() -> Mover.Keys:
 	k.skill = _want
 	k.dir = int(signf(Input.get_axis(&"left", &"right"))) if not busy else 0
 	k.down = Input.is_action_pressed(&"down")
-	var climbs := b.crawling or run.world.tile[run.world.cell_at(b.x, b.y)] == Maze.Tile.VINE
+	var climbs := b.crawling or run.maze.tile[run.maze.cell_at(b.x, b.y)] == Maze.Tile.VINE
 	k.jump = Input.is_action_pressed(&"jump") or climbs and Input.is_action_pressed(&"up")
 	k.pressed = _jump
 	return k
 
 
 func _time_sounds() -> void:
+	if run.phase == Match.Phase.READY:
+		return
 	if run.left == 1800:
 		sound.hit("low_time")
 	elif run.left <= 600 and run.left > 0 and run.left % 60 == 0:
 		sound.hit("tick")
-	if run.frame % 70 == 0 and run.me.hp > 0.0: # まだ見つけていない宝が近いと、ありそうな方へ金の粒が流れる
+	if _match == &"" and run.frame % 70 == 0 and run.me.hp > 0.0: # まだ見つけていない宝が近いと、ありそうな方へ金の粒が流れる
 		for t in run.treasures:
 			var way := Vector2(t.x, t.y) - run.me.pos
 			if t.at == Hunt.At.FLOOR and not run.knows(run.me, t) and way.length() < 15.0:
@@ -337,6 +438,8 @@ func _at(b: Fighter, part: float) -> Vector2:
 
 
 func _near(at: Vector2) -> bool:
+	if arena.visible:
+		return true
 	return absf(at.x - _eye_at.x) < 21.0 and absf(-at.y - _eye_at.y) < 15.0
 
 
@@ -345,7 +448,7 @@ func _move_doll(b: Fighter, one: Doll, part: float, delta: float) -> void:
 		if one == me:
 			one._process(delta * FAST)
 		return
-	if state == RISE: # _rise が動かす
+	if state == RISE or state == SHOP: # _rise が動かす
 		return
 	one.visible = b.hp > 0.0 and _near(b.pos)
 	if not one.visible:
@@ -358,7 +461,7 @@ func _move_doll(b: Fighter, one: Doll, part: float, delta: float) -> void:
 	one.rise = -b.vy
 	if b.act == &"" and one.move != &"" and (one.move != &"hurt" and runs or one.move == &"hurt" and b.stun <= 0 and one.move_time > 0.3): # 動きの残りを切り上げて、走る姿勢へ
 		one.rest()
-	var big := BIG * (0.55 if b.crawling else 1.0) * (1.45 if b.giant > 0 else 1.0)
+	var big := _big() * (0.55 if b.crawling else 1.0) * (1.45 if b.giant > 0 else 1.0)
 	var now := lerpf(one.scale.y, big, 1.0 - exp(-delta * 16.0))
 	one.scale = Vector3(now * (1.22 if b.act == &"dash" else 1.0), now, now)
 	one._process(delta * FAST)
@@ -379,7 +482,7 @@ func _move_doll(b: Fighter, one: Doll, part: float, delta: float) -> void:
 	if not _was_air.get(b, false) and one.airborne and b.vy < -10.0 and b == run.me:
 		sound.hit("jump", 1.0, 0.6)
 	_was_air[b] = one.airborne
-	var core := foot + Vector3(0, 0.9 * now / BIG, 0)
+	var core := foot + Vector3(0, 0.64 * now, 0)
 	if b.act == &"dash" or b.wind > 0 and runs:
 		for i in 5:
 			var long := 2.0 + 3.5 * fposmod(i * 0.618, 1.0)
@@ -529,7 +632,7 @@ func _shots(part: float) -> void:
 			&"wall":
 				var rise := minf(1.0, z.age / 8.0)
 				for c in z.cells:
-					props.show_one("brick", Vector3(c % run.world.width, -(c / run.world.width) - (1.0 - rise), 0), Vector3(1, maxf(0.05, rise), 1))
+					props.show_one("brick", Vector3(c % run.maze.width, -(c / run.maze.width) - (1.0 - rise), 0), Vector3(1, maxf(0.05, rise), 1))
 			&"decoy": props.show_one("loot_cup", _foot(Vector2(z.x, z.y)) + Vector3(0, 0.25 + 0.12 * sin(clock * 2.4), 0), Vector3.ONE, Vector3(0, clock * 1.6, 0))
 			&"trap": props.show_one("trap", Vector3(z.x, -(z.y + Mover.HALF_H), 0.3), Vector3(1, 1.0 if z.age > Battle.TRAP_READY else 0.4, 1))
 			&"gravity":
@@ -666,6 +769,8 @@ func _show(e: Dictionary) -> void:
 				return
 			props.burst("puff", at, 16, 6.0, 0.45, 1.7)
 			props.burst("spark", at, 10, 9.0)
+			if by.is_player():
+				_cheer(0.9)
 			sound.hit("fallen" if by == mine else "down" if by.is_player() else "pop", 1.0, 1.0 if by == mine else loud)
 		&"boss_down":
 			for i in 3:
@@ -693,13 +798,48 @@ func _show(e: Dictionary) -> void:
 			props.ring("gold", at, 4.0, 0.6)
 			if by == mine or e.get("from") == mine:
 				sound.hit("win_round")
-		&"over":
+		&"hall": # 探索が終わった。みんなの体はもう試合の場所にいるので、直前の場所から上がらせる
+			_rise_at = run.players.map(func(b: Fighter) -> Array: return [_before[b], _dolls[b.id].visible or b == mine])
+			_next = &"match"
 			_acc = 0.0
 			_go(RISE)
 			hud.shout = "そこまで！"
 			hud.shout_age = 0.0
 			sound.hit("round_over")
 			sound.only("")
+		&"fight":
+			hud.shout = "はじめ！"
+			hud.shout_age = 0.0
+			sound.hit("start")
+			_cheer(0.8)
+		&"flag":
+			props.ring("ice", at, 3.6, 0.45)
+			props.party(at, 26)
+			_pop[by.id] = clock
+			sound.hit("flag" if by == mine else "flag_lost", 1.0, 1.0 if by == mine else 0.6)
+			if by == mine:
+				me.play(&"raise")
+				_rays = 0.6
+				_kick = maxf(_kick, 0.14)
+		&"crown":
+			props.ring("gold", at, 3.0, 0.4)
+			props.burst("spark", at, 16, 9.0, 0.35)
+			_pop[by.id] = clock
+			_cheer(0.8)
+			sound.hit("flag" if by == mine else "flag_lost", 1.0, 1.0 if by == mine else 0.7)
+		&"crown_off":
+			props.burst("spark", at, 22, 12.0, 0.4)
+			_cheer(1.0)
+			sound.hit("glass", 1.0, 0.8)
+		&"over":
+			_acc = 0.0
+			_go(RESULT)
+			hud.shout = "そこまで！"
+			hud.shout_age = 0.0
+			hud.intro = -1.0
+			hud.result = run.places.map(func(b: Fighter) -> Dictionary: return { look = LOOKS[b.id], me = b == mine, prize = run.prizes[b.id] })
+			sound.hit("round_over")
+			sound.only("match", 0.25)
 
 
 var _sweeps: Array[Dictionary] = []
@@ -741,35 +881,137 @@ func _hurt(e: Dictionary, at: Vector3, loud: float) -> void:
 # ---- 時間になったら、宝ごと光に包まれて上がる ----
 
 func _rise(delta: float) -> void:
-	var t := _since - 0.9
+	var t := _since - (0.9 if _next == &"match" else 0.1)
 	for i in 4:
-		var b := run.players[i]
-		if b.hp <= 0.0 and b == run.me: # 倒れている間に終わっても、いっしょに上がる
-			b.hp = 1.0
+		var at: Vector2 = _rise_at[i][0]
 		var one := _dolls[i]
-		one.visible = b.hp > 0.0 and _near(b.pos)
+		one.visible = _rise_at[i][1] and _near(at)
 		if not one.visible:
 			continue
 		if _since < 0.05:
 			one.rest()
 		var up := maxf(0.0, t - 0.4)
-		one.position = _foot(b.pos) + Vector3(0, 0.25 * smoothstep(0.0, 0.4, t) + 3.0 * up + 16.0 * up * up, 0)
+		one.position = _foot(at) + Vector3(0, 0.25 * smoothstep(0.0, 0.4, t) + 3.0 * up + 16.0 * up * up, 0)
 		one.speed = 0.0
 		one.airborne = t > 0.05
 		one.rise = 6.0 if up > 0.0 else 0.0
-		one.way = Vector2(b.face * 0.5, 1)
+		one.way = Vector2(0.3, 1)
 		one._process(delta)
 		if t > -0.2:
-			props.show_one("bubble", one.position + Vector3(0, 1.0, 0), Vector3.ONE * maxf(0.01, 1.6 * smoothstep(-0.2, 0.2, t) * (1.0 + 0.04 * sin(clock * 18.0))))
+			props.show_one("bubble", one.position + Vector3(0, 0.7 * one.scale.y, 0), Vector3.ONE * maxf(0.01, 1.15 * one.scale.y * smoothstep(-0.2, 0.2, t) * (1.0 + 0.04 * sin(clock * 18.0))))
 	if t > -0.1 and not _was_air.has("rise"):
 		_was_air["rise"] = true
 		sound.hit("rise")
 	hud.rise = 1.0 - smoothstep(0.0, 0.5, _since)
 	if t > 0.75 and not busy:
 		_was_air.erase("rise")
-		var held := run.loot_of(run.me)
-		PlayState.haul = { loot = held.map(func(h: Dictionary) -> int: return h.kind), coins = run.me.coins, place = run.place_of(run.me), feat = run.best_feat() }
+		if _next == &"match":
+			leave.emit(&"next")
+			return
+		PlayState.haul = { loot = run.loot_of(run.me).map(func(h: Dictionary) -> int: return h.kind), coins = run.me.coins, place = run.place_of(run.me), feat = run.best_feat() }
 		leave.emit(&"home")
+
+
+# ---- 合間の試合 ----
+
+## 客席が沸く。続けて鳴りすぎないように、少し間をあける
+func _cheer(big: float) -> void:
+	arena.cheer = maxf(arena.cheer, big)
+	if arena.visible and _roar <= 0.0:
+		_roar = 1.4
+		sound.hit("roar%d" % (1 + randi() % 2), randf_range(0.95, 1.08), 0.5 * big)
+
+
+func _match_things() -> void:
+	hud.marks.clear()
+	if state == SHOP:
+		return
+	var c := run.crown
+	if not c.is_empty() and state != RISE:
+		var at := Vector3(c.x, -c.y, 0.8)
+		if c.by:
+			at = _dolls[c.by.id].position + Vector3(0, 1.45 * _dolls[c.by.id].scale.y, 0)
+		props.show_one("loot_crown", at + Vector3(0, 0.08 * sin(clock * 5.0), 0), Vector3.ONE * (0.75 if c.by else 1.1), Vector3(0, clock * 2.0, 0))
+		for i in 3:
+			props.show_one("star", at + Vector3(cos(clock * 2.0 + i * 2.1) * 1.3, 0.7 + 0.5 * sin(clock * 3.0 + i * 2.0), 0.6), Vector3.ONE * (0.4 + 0.4 * absf(sin(clock * 5.0 + i))))
+	var f := run.flag
+	if not f.is_empty() and state != RISE and _match == &"flags" and _near(Vector2(f.x, f.y)):
+		var at := _foot(Vector2(f.x, f.y))
+		props.show_one("flag", at, Vector3(1.0 + 0.06 * sin(clock * 6.0), 1, 1))
+		props.show_one("beacon", at + Vector3(0, 0, -0.4), Vector3(1.2 + 0.1 * sin(clock * 6.0), 7.0, 1.2))
+
+
+## 「そこまで！」→ 順位と賞金 → 買い物か、街へ
+func _result(delta: float) -> void:
+	if _since > 1.35:
+		if hud.result_age < 0.0:
+			hud.result_age = 0.0
+			sound.hit("win_round" if run.places[0] == run.me else "pile")
+			_cheer(1.0)
+			if _dolls[run.places[0].id].visible:
+				_dolls[run.places[0].id].play(&"cheer")
+				props.party(_dolls[run.places[0].id].position + Vector3(0, 1.4, 0), 50, 9.0)
+		hud.result_age += delta
+	for one in _dolls:
+		one.speed = 0.0
+	if _since < 4.6 and not (_since > 2.6 and confirm()):
+		return
+	hud.result_age = -1.0
+	if run.phase == Match.Phase.END:
+		_rise_at = run.players.map(func(b: Fighter) -> Array: return [b.pos, _dolls[b.id].visible or b == run.me])
+		_next = &"home"
+		_go(RISE)
+		return
+	hud.next_rule = run.next_rule()
+	hud.cursor = 3
+	for i in 3: # 買える物があれば、そこから選び始める
+		if Vendor.can_buy(run.me, i):
+			hud.cursor = i
+			break
+	hud.bought = -1
+	hud.shop_left = SHOP_TIME
+	sound.hit("sit")
+	_go(SHOP)
+
+
+## 買い物。パッシブを1つ買うか、買わずに進む。時間が来たら、買わずに進む
+func _shop(delta: float) -> void:
+	sound.only("dungeon", 0.35)
+	hud.shop = move_toward(hud.shop, 1.0, delta * 3.0)
+	if hud.bought >= 0:
+		hud.bought_age += delta
+		if hud.bought_age > 1.0 and not busy:
+			_leave_shop()
+		return
+	hud.shop_left = maxf(0.0, hud.shop_left - delta)
+	if hud.shop < 1.0 or busy:
+		return
+	var move := int(Input.is_action_just_pressed(&"right")) - int(Input.is_action_just_pressed(&"left"))
+	if Input.is_action_just_pressed(&"down"):
+		move = 3 - hud.cursor
+	elif Input.is_action_just_pressed(&"up") and hud.cursor == 3:
+		move = -2
+	if move != 0:
+		hud.cursor = clampi(hud.cursor + move, 0, 3)
+		sound.hit("move")
+	if hud.shop_left <= 0.0:
+		_leave_shop()
+	elif confirm():
+		if hud.cursor == 3:
+			sound.hit("ok")
+			_leave_shop()
+		elif Vendor.buy(run, run.me, hud.cursor):
+			hud.bought = hud.cursor
+			hud.bought_age = 0.0
+			sound.hit("power")
+			sound.hit("pile", 1.1, 0.7)
+		else:
+			sound.hit("no")
+
+
+func _leave_shop() -> void:
+	_next = &"explore"
+	leave.emit(&"next")
 
 
 # ---- カメラと、表示へ渡す値 ----
@@ -780,6 +1022,13 @@ func _goal() -> Vector3:
 
 
 func _follow(delta: float) -> void:
+	if arena.visible: # 闘技場は、動かないカメラで全体を映す
+		_kick *= exp(-10.0 * delta)
+		_rays = maxf(0.0, _rays - delta)
+		_camera.position = Vector3(25, -12.4 + 1.4 * _kick * sin(clock * 60.0), 58)
+		_camera.look_at(Vector3(25, -14.0, 0))
+		_draw_sweeps(delta)
+		return
 	var want := _goal()
 	if state == RISE:
 		want = Vector3(me.position.x, me.position.y + 1.6, 0) if _since > 0.9 else _eye_at
@@ -791,10 +1040,15 @@ func _follow(delta: float) -> void:
 	_rays = maxf(0.0, _rays - delta)
 	_kick *= exp(-10.0 * delta)
 	var near := smoothstep(0.0, 0.6, _close)
-	var aim := _eye_at.lerp(me.position + Vector3(0, 1.4, 0), 0.28 * near if state == ROAM else 0.0)
+	var aim := _eye_at.lerp(me.position + Vector3(0, 1.4, 0), 0.28 * near if state in [ROAM, FIGHT] else 0.0)
 	_camera.position = aim + Vector3(0, 0.6 + _kick * sin(clock * 60.0), lerpf(FAR, 26.5, near))
 	_camera.look_at(aim)
-	for one in _sweeps: # 剣の軌跡
+	_draw_sweeps(delta)
+
+
+## 剣の軌跡と、雷
+func _draw_sweeps(delta: float) -> void:
+	for one in _sweeps:
 		one.age += delta * run.HASTE
 		var b: Fighter = one.by
 		if b.hp > 0.0:
@@ -820,13 +1074,16 @@ func _fill(delta: float) -> void:
 	hud.position.x = (hud.get_viewport_rect().size.x - 1280.0) / 2.0
 	hud.clock = clock
 	var b := run.me
-	hud.left = maxf(0.0, run.left / 60.0)
+	hud.left = maxf(0.0, run.left / 60.0) if run.phase != Match.Phase.READY else run.brawl_frames() / 60.0
 	if hud.shout_age >= 0.0:
 		hud.shout_age += delta
 	hud.hp = clampf(b.hp / b.max_hp, 0.0, 1.0)
 	hud.hp_lag = maxf(hud.hp, hud.hp_lag - delta * (0.7 if clock - _hurt_at.get(b, -9.0) > 0.35 else 0.0))
 	hud.shake = maxf(0.0, hud.shake - delta * 1.3)
 	hud.special = b.gauge if b.armor <= 0 else 0.0
+	hud.next_rule = run.next_rule() if _match == &"" or state == SHOP else &""
+	if state == SHOP: # 買い物の紙の後ろでは、表示をしまう
+		hud.rise = move_toward(hud.rise, 0.0, delta * 4.0)
 	var flying := 0
 	hud.loot = []
 	for one in _loot:
@@ -841,7 +1098,14 @@ func _fill(delta: float) -> void:
 	hud.people = []
 	for i in 4:
 		var beat := sin(clampf((clock - _pop.get(i, -9.0)) / 0.35, 0.0, 1.0) * PI)
-		hud.people.append({ look = LOOKS[i], loot = maxi(0, run.players[i].treasures - (flying if i == 0 else 0)), me = i == 0, pop = beat })
+		var p := run.players[i]
+		var one := { look = LOOKS[i], loot = maxi(0, p.treasures - (flying if i == 0 else 0)), me = i == 0, pop = beat }
+		if _match != &"":
+			one.hp = clampf(p.hp / p.max_hp, 0.0, 1.0)
+			one.out = _match == &"brawl" and p.hp <= 0.0
+			one.count = p.tally / 60 if _match == &"crown" else p.tally
+			one.lead = p.tally > 0 and run.players.all(func(o: Fighter) -> bool: return o.tally <= p.tally)
+		hud.people.append(one)
 	hud.loot_pop = hud.people[0].pop
 	var pending := 0
 	hud.flying = []
@@ -874,13 +1138,15 @@ func _fill(delta: float) -> void:
 	_event_age += delta
 	var h := run.happening
 	hud.event = {}
+	if _match == &"flags" and state == FIGHT and not run.flag.is_empty():
+		hud.event = { at = _spot(Vector3(run.flag.x, -run.flag.y + 0.6, 0)), age = 9.0, wait = 0.0, spot = Vector2(run.flag.x, run.flag.y) }
 	if not h.is_empty() and state == ROAM:
 		var spot := Vector2(h.x, h.y)
 		if h.kind == &"king" and not h.soon:
 			spot = h.body.pos
 		if not (h.kind == &"bounty" and not h.soon and h.who == b): # 自分が狙われているときは、頭の上の冠だけ
 			hud.event = { wait = h.left / 60.0 if h.soon else 0.0, at = _spot(Vector3(spot.x, -spot.y + 0.6, 0)), age = _event_age, spot = spot }
-	hud.map = move_toward(hud.map, 1.0 if Input.is_action_pressed(&"map") and state == ROAM else 0.0, delta * 7.0)
+	hud.map = move_toward(hud.map, 1.0 if Input.is_action_pressed(&"map") and (state == ROAM or state == FIGHT and _match == &"flags") else 0.0, delta * 7.0)
 	hud.swap = {}
 	if not b.on_orb.is_empty() and b.hp > 0.0 and state == ROAM:
 		var o := b.on_orb
@@ -893,11 +1159,11 @@ func _fill(delta: float) -> void:
 	hud.bars = []
 	for one in run.players + run.mobs:
 		var since: float = clock - _hurt_at.get(one, -9.0)
-		if one == b or one.hp <= 0.0 or not _near(one.pos) or since > 3.5 or one.kind == Fighter.Kind.MOB:
+		if one == b or one.hp <= 0.0 or state in [RESULT, SHOP] or one.kind != Fighter.Kind.PLAYER and _match != &"" or not _near(one.pos) or since > 3.5 or one.kind == Fighter.Kind.MOB:
 			continue
 		hud.bars.append({ at = _spot(_foot(one.pos) + Vector3(0, 4.9 if one.is_big() else 2.75, 0)), part = one.hp / one.max_hp, wide = 150.0 if one.is_big() else 74.0 })
 	var gone := 0.0 # 倒れたら、暗くなってから別の場所で起きる
-	if b.hp <= 0.0 and state == ROAM:
+	if b.hp <= 0.0 and (state == ROAM or state == FIGHT and _match == &"flags"):
 		gone = 1.0 - smoothstep(4.0, 26.0, b.dead)
 	hud.dark = gone if gone > 0.0 else maxf(0.0, hud.dark - delta * 3.0)
 	hud.settle(delta)

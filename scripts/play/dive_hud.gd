@@ -4,6 +4,8 @@ extends ExploreHud
 ## 足したのは、武器やスキルの玉の絵、とりかえる案内、けがをした相手の体力、復活の暗転。
 
 var run: DiveRun
+var rule := &""              ## 試合中のルール。探索中は空
+var next_rule := &""         ## 探索のあとに来る試合。残り時間の下に、小さく出す
 var looks: Array = []
 var marks: Array = []        ## 玉の絵 [{ icon, big, tint, at, up: 拾うと強化になる }]
 var bars: Array = []         ## 体力 [{ at, part, wide }]
@@ -78,6 +80,9 @@ func _draw_map() -> void:
 		if known > (1 if maze.crawl[p.cells[0]] == 1 else 0):
 			for c: int in p.cells:
 				draw_rect(Rect2(from + Vector2(c % maze.width, c / maze.width) * s - Vector2(1, 1), Vector2(s, s) + Vector2(2, 2)), Color("8d5fa8"))
+	if rule != &"": # 旗取り。旗と、全員の居場所
+		_draw_racers(from, s)
+		return
 	for t in run.treasures: # 見た宝はその場所、まだの宝は「この辺り」
 		if run.knows(run.me, t):
 			var at := from + Vector2(t.x, t.y) * s
@@ -94,6 +99,11 @@ func _draw_map() -> void:
 		_disc(at, 20 + 3 * sin(clock * 8.0), GOLD)
 		_disc(at, 17, Color("5b3f8c"))
 		_cup(at + Vector2(0, -2), 20)
+	for i in run.me.perks.size(): # 持っているパッシブは、地図の下の端に
+		var at := Vector2(640 + (i - (run.me.perks.size() - 1) / 2.0) * 58, box.end.y - 4)
+		_disc(at, 25, Color("c99a62"))
+		_disc(at, 22, Color(Perks.TABLE[run.me.perks[i]].color).darkened(0.25))
+		PerkIcon.draw(self, run.me.perks[i], at, 32)
 	for i in run.players.size(): # 宝を3つ以上持つ人は、居場所が見える
 		var b := run.players[i]
 		if b.hp <= 0.0 or b != run.me and b.treasures < Hunt.SHOWN_FROM and not Hunter._is_marked(run, b):
@@ -103,3 +113,26 @@ func _draw_map() -> void:
 			_disc(at, 21 + 4 * sin(clock * 6.0), Color(1, 1, 1, 0.55))
 		_disc(at, 17, PAPER if b == run.me else DARK)
 		face(self, at + Vector2(0, 3), 10.5, looks[i], false)
+
+
+func _draw_racers(from: Vector2, s: float) -> void:
+	if not run.flag.is_empty():
+		var at := from + Vector2(run.flag.x, run.flag.y) * s
+		_disc(at, 24 + 4 * sin(clock * 8.0), Color(0.3, 0.7, 1.0, 0.4))
+		ContestIcon.flag(self, at, 34, Color("3f9ae0"), clock * 6.0)
+	for i in run.players.size():
+		var b := run.players[i]
+		if b.hp > 0.0:
+			var at := from + b.pos * s
+			_disc(at, 17, PAPER if b == run.me else DARK)
+			face(self, at + Vector2(0, 3), 10.5, looks[i], false)
+
+
+func _draw_time() -> void:
+	super()
+	if next_rule == &"" or left <= 30.0:
+		return
+	var at := Vector2(1206, 100)
+	_disc(at, 23, DARK)
+	_disc(at, 19, Color(Contest.RULES[next_rule].color))
+	ContestIcon.draw(self, next_rule, at, 23, Color.WHITE)

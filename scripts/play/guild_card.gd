@@ -74,6 +74,10 @@ func _draw_paper() -> void:
 	var w := _wide(str(count), big)
 	_coin(Vector2(mid - w / 2.0 - 26, 188), 32)
 	_word(str(count), Vector2(mid + 22, 188), big, PICK)
+	if since > 1.0:
+		var f := smoothstep(1.0, 1.25, since)
+		var from_loot: int = desk.sum - PlayState.haul.coins
+		_word("宝 %d　　賞金とコイン %d" % [from_loot, PlayState.haul.coins], Vector2(mid, 242), 20, Color(SOFT, f))
 	draw_line(Vector2(x + 46, 262), Vector2(x + 474, 262), Color("eadcc4"), 3)
 	if since > 1.25: # いちばんの活躍
 		var t := since - 1.25

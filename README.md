@@ -261,6 +261,13 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 ダンジョンの操作: 矢印キーで走る、スペースで跳ぶ（空中でもう1回）、X で斬る、Z・C でスキル、S で必殺技（左上の輪がたまったら）、Shift でダッシュ、D で鎖、M を押している間だけ地図、Esc で一時停止。
 探索の長さは、穴のふちで X を押すと、2分・2分30秒・3分から選べる（`DiveRun.LENGTHS`）。宝は始めに5個、出来事のたびに1個増える。
 
+1回潜る流れは「探索 → 試合 → 買い物」を3回（最後は買い物なしで街へ）。
+
+- **試合**: 乱闘・旗取り・王冠が、違う順で1回ずつ。乱闘と王冠は客席のある闘技場、旗取りは探索とは別の迷宮（青緑）
+- **賞金**: 順位で 40・30・20・10 枚。最後の試合は2倍（`DiveRun.PRIZE_COINS`）
+- **買い物**: 15秒。パッシブ3つから1つまで。使った分だけ持ち帰りが減る
+- **宝の値段**: `DiveRun.KINDS`
+
 - `scripts/play/play.gd` … 街と食堂の入れ替え、丸い幕、お金の表示
 - `play_place.gd` … 歩き、ひとことの吹き出しなど、共通の土台
 - `play_town.gd` … 街。店の場所は `DOORS`、住民の言葉は `LINES`
@@ -268,7 +275,8 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 - `dive_run.gd` … 1回潜るときの決まり。長さ、宝の数と値段、いちばんの活躍の選び方。中身はモードBの探索（`hunt.gd`）と同じ
 - `play_maze.gd` … ダンジョンの見た目と音と操作。`maze_props.gd` は宝や火花などの細かい物、`dive_hud.gd` は画面表示と地図
 - `maze_loom.gd` … 迷宮を裏で少しずつ立体に組む係。街を歩いている間に進める
+- `arena_stage.gd` … 闘技場、`arena_hud.gd` … 試合中の表示、結果、買い物の紙。`maze_loom.gd` は迷宮2つを裏で組む
 - `play_guild.gd`、`guild_card.gd` … 帰ってきて換金する窓口
 - `strider.gd` … 歩ける所の判定。街の家や木の表（`TownTrial.HOUSES` など）からそのまま作る
 - 音は `python3 tools/make_play_sound.py`（`music/play_*.ogg` と `sounds/play/*.wav`）
-- 検査は `tests/test_play_town.gd`。全部の店と住民まで歩いて行けるか、物の中に入りこまないか。`tests/test_play_maze.gd` は、潜って帰って換金するまでを2回続けて試す（`--fixed-fps 60` を付ける）
+- 検査は `tests/test_play_town.gd`。全部の店と住民まで歩いて行けるか、物の中に入りこまないか。`tests/test_play_maze.gd` は、潜って帰って換金するまでを2回続けて試す（`--fixed-fps 60` を付ける）。`tests/test_brawl_places.gd` は、試合の順位に4人が1回ずつ入るか

@@ -150,11 +150,15 @@ func _make(n: Node3D, kind: String) -> void:
 		"shell": _veil(n, Kit.ball(1.0), Color(1.0, 0.78, 0.25, 0.22))
 		"guard": _veil(n, Kit.ball(1.0), Color(0.35, 0.7, 1.0, 0.26))
 		"bubble": _veil(n, Kit.ball(1.0), Color(1.0, 0.9, 0.6, 0.30))
-		"pillar", "beam":
+		"flag":
+			Kit.put(n, Kit.lathe([[0.0, 0.0], [0.42, 0.0], [0.36, 0.16], [0.07, 0.2], [0.07, 3.3], [0.0, 3.3]], 16), Vector3.ZERO, Kit.paint(Color("e9dccb")))
+			Kit.put(n, Kit.ball(0.16), Vector3(0, 3.38, 0), Kit.paint(Color("f3c757"), 0, Color.WHITE, 1.0, 0.0, 0.5))
+			_glow(n, Kit.extrude(PackedVector2Array([Vector2(0.05, 3.2), Vector2(0.05, 2.0), Vector2(1.9, 2.25), Vector2(1.45, 2.7), Vector2(1.9, 3.15)]), 0.08, 0.02), Color("5fb4f0"), 0.8)
+		"pillar", "beam", "beacon":
 			var m := ShaderMaterial.new()
 			m.shader = preload("res://scripts/diorama/beam.gdshader")
-			m.set_shader_parameter("color", Color("ffd970") if kind == "pillar" else Color("ffe9cf"))
-			m.set_shader_parameter("power", 0.5 if kind == "pillar" else 0.2)
+			m.set_shader_parameter("color", { "pillar": Color("ffd970"), "beam": Color("ffe9cf"), "beacon": Color("7fd0ff") }[kind])
+			m.set_shader_parameter("power", 0.2 if kind == "beam" else 0.5)
 			var shape := CylinderMesh.new()
 			shape.top_radius = 1.0
 			shape.bottom_radius = 1.15

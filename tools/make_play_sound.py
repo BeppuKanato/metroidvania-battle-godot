@@ -239,6 +239,19 @@ def pile(put):  # 金貨が積まれる
     put(0, thump(0.15, 220, 100), 0.25)
 
 
+def roar(put, k):  # 客席が沸く
+    put(0, swell(0.35, 500, 3500), 0.10, 0, 0.4)
+    cheer(0.08, 0.075, 30 + 6 * k)
+    claps(0.3 + 0.1 * k, 1.3, 0.10)
+
+
+def whistle(put):  # 試合の前の、ラッパの合図
+    for i, (m, n) in enumerate(((67, 0.14), (72, 0.14), (76, 0.14), (79, 0.5))):
+        put(0.15 * i, brass(m, n, 1.2), 0.13, 0, 0.5)
+        put(0.15 * i, brass(m - 12, n, 1.2), 0.07, 0, 0.5)
+    put(0.45, thump(0.5, 130, 48, 9), 0.35, 0, 0.4)
+
+
 if __name__ == "__main__":
     song("town", B * 64, town)
     song("diner", W * 48, diner)
@@ -268,5 +281,8 @@ if __name__ == "__main__":
     small("claps", 3.2, clapping)
     small("fanfare", 2.0, fanfare)
     small("pile", 0.8, pile)
+    small("roar1", 2.0, lambda put: roar(put, 0))
+    small("roar2", 2.0, lambda put: roar(put, 1))
+    small("whistle", 1.5, whistle)
     for i, tones in enumerate(((79, 83, 81, 86), (81, 79, 84, 83, 86), (78, 82, 85, 82, 87), (84, 81, 83, 79))):
         small(f"voice{i + 1}", 1.0, lambda put, tones=tones: voice(0.02, tones, 0.30, 0, 0.12))

@@ -32,7 +32,8 @@ var skills: Array = []       ## [{ id, button, wait, whole, ready }]。ready=使
 var arm := &"combo"
 var event := {}              ## { icon, wait, at: 画面の点, near: 着いたか }
 var note := {}               ## { stat, text, at, age }
-var flying: Array = []       ## [{ from, to, t, coin }]
+var flying: Array = []       ## 飛んでいるコイン [{ from, t }]
+var loot: Array = []         ## 取った宝 [{ at: 画面の点, age, first: 1位になる宝か }]
 var map := 0.0               ## 0=閉じている 1=開いている
 var map_me := Vector2.ZERO
 
@@ -115,13 +116,92 @@ func _draw() -> void:
 		_draw_map()
 	_draw_note()
 	for one: Dictionary in flying:
-		var u := smoothstep(0.0, 1.0, one.t)
-		var at: Vector2 = (one.from as Vector2).lerp(one.to, u) + Vector2(0, -130.0 * sin(u * PI))
-		if one.get("coin", false):
-			_coin(at, lerpf(15, 11, u))
+		var u: float = one.t * one.t
+		_coin((one.from as Vector2).lerp(COIN_AT, u) + Vector2(0, -110.0 * sin(u * PI)), lerpf(15, 11, u))
+	for one: Dictionary in loot:
+		_draw_loot(one)
+
+
+# ---- 宝を取った瞬間 ----
+
+const HOLD := 0.42           ## 頭の上で見せる長さ
+const FLY := 0.80            ## 左下に収まるまで
+const TINTS := ["ff6f7d", "ffd23f", "6fd8ff", "8ff07c", "ff9ae0"]
+
+
+func _rays(at: Vector2, r: float, count: int, turn: float, color: Color) -> void:
+	for i in count:
+		var a := turn + TAU * i / count
+		var wide := PI / count * 0.62
+		var far := r * (1.0 if i % 2 == 0 else 0.72)
+		draw_polygon(PackedVector2Array([at, at + Vector2.from_angle(a - wide) * far, at + Vector2.from_angle(a + wide) * far]), PackedColorArray([color, Color(color, 0), Color(color, 0)]))
+
+
+func _spark(at: Vector2, r: float, color: Color, turn := 0.0) -> void: # 4つのとがりを持つ、きらめき
+	if r < 0.5:
+		return
+	var out := PackedVector2Array()
+	for i in 8:
+		out.append(at + Vector2.from_angle(turn + TAU * i / 8.0) * (r if i % 2 == 0 else r * 0.3))
+	draw_colored_polygon(out, color)
+
+
+## 頭の上に大きく飛び出す → 光の筋と紙吹雪 → 尾を引いて左下へ → 着いた所でもう一度はじける
+func _draw_loot(one: Dictionary) -> void:
+	var t: float = one.age
+	var from: Vector2 = one.at
+	var big := 1.25 if one.first else 1.0
+	if t < FLY:
+		var out := 1.0 - pow(1.0 - clampf(t / 0.13, 0.0, 1.0), 3.0)
+		var fade := 1.0 - smoothstep(HOLD - 0.05, HOLD + 0.16, t)
+		_rays(from, 330.0 * big * out, 22, t * 1.6, Color(1.0, 0.85, 0.35, 0.62 * fade))
+		_rays(from, 215.0 * big * out, 14, -t * 2.2, Color(1.0, 0.97, 0.75, 0.70 * fade))
+		for k in 2: # 広がる輪
+			var u := clampf((t - 0.09 * k) / 0.38, 0.0, 1.0)
+			if u > 0.0 and u < 1.0:
+				draw_arc(from, 40 + 250.0 * big * (1.0 - pow(1.0 - u, 2.5)), 0, TAU, 64, Color(1.0, 0.93, 0.6, 1.0 - u), 20.0 * (1.0 - u) + 1.0, true)
+	var many := 60 if one.first else 40
+	for i in many: # はじける紙と、きらめき
+		if t > 1.0:
+			break
+		var a := i * 2.399
+		var fast := (170.0 + 520.0 * fposmod(i * i * 0.271, 1.0)) * big
+		var p := from + Vector2.from_angle(a) * fast * (1.0 - exp(-3.4 * t)) / 1.4 + Vector2(0, 330.0 * t * t)
+		var tint := Color(Color(TINTS[i % TINTS.size()]), 1.0 - smoothstep(0.65, 1.0, t))
+		if i % 3 == 0:
+			_spark(p, 17.0 * (1.0 - t), Color(1, 1, 0.85, tint.a), t * 3.0)
 		else:
-			_disc(at, lerpf(70, 30, u), Color(1.0, 0.9, 0.5, 0.35))
-			_cup(at, lerpf(80, 46, u))
+			var side := Vector2.from_angle(a + t * 9.0) * 8.0
+			var up := side.orthogonal() * (0.25 + 0.4 * absf(sin(t * 12.0 + i)))
+			draw_colored_polygon(PackedVector2Array([p - side - up, p + side - up, p + side + up, p - side + up]), tint)
+	if t < FLY:
+		var at := from
+		var size_now := 150.0 * big
+		if t < HOLD: # 大きくふくらんで、ぷるんと落ち着く
+			size_now *= 1.0 + 0.55 * exp(-9.0 * t) * cos(t * 26.0) - exp(-30.0 * t)
+			at.y -= 34.0 * smoothstep(0.0, 0.2, t)
+		else:
+			var u := pow((t - HOLD) / (FLY - HOLD), 1.7)
+			for k in 9: # 光の尾
+				var v := pow(maxf(0.0, (t - HOLD) / (FLY - HOLD) - 0.045 * k), 1.7)
+				_spark(_loot_path(from, v), 40.0 - 4.0 * k, Color(1.0, 0.88, 0.4, 0.75 - 0.08 * k), k * 0.6 + t * 8.0)
+			at = _loot_path(from, u)
+			size_now = lerpf(size_now, 56.0, u)
+		_cup(at, maxf(8.0, size_now))
+		_spark(at + Vector2(size_now * 0.24, -size_now * 0.3), size_now * 0.20 * (0.6 + 0.4 * sin(t * 22.0)), Color.WHITE, 0.0)
+	else: # 収まった
+		var u := clampf((t - FLY) / 0.45, 0.0, 1.0)
+		if u < 1.0:
+			_rays(LOOT_AT, 190.0 * (1.0 - pow(1.0 - u, 3.0)), 16, u, Color(1.0, 0.85, 0.35, 0.8 * (1.0 - u)))
+			draw_arc(LOOT_AT, 30 + 130.0 * u, 0, TAU, 48, Color(1.0, 0.95, 0.65, 1.0 - u), 12.0 * (1.0 - u) + 1.0, true)
+			for i in 14:
+				var p := LOOT_AT + Vector2.from_angle(i * 2.399) * (40.0 + 130.0 * sqrt(u))
+				_spark(p, 17.0 * (1.0 - u), Color(Color(TINTS[i % TINTS.size()]).lightened(0.3), 1.0), u * 3.0)
+			_cup(LOOT_AT, 54 + 44 * sin(u * PI) * (1.0 - u))
+
+
+func _loot_path(from: Vector2, u: float) -> Vector2:
+	return (from + Vector2(0, -34)).lerp(LOOT_AT, u) + Vector2(0, -90.0 * sin(u * PI))
 
 
 # ---- 自分 ----
@@ -160,7 +240,7 @@ func _draw_me() -> void:
 ## 宝の多い順に、並びをすべらせる。毎コマ1回呼ぶ
 func settle(delta: float) -> void:
 	var order := range(people.size())
-	order.sort_custom(func(a: int, b: int) -> bool: return people[a].loot > people[b].loot or people[a].loot == people[b].loot and a < b)
+	order.sort_custom(func(a: int, b: int) -> bool: return people[a].loot > people[b].loot or people[a].loot == people[b].loot and _slots.get(a, a) < _slots.get(b, b)) # 同じ数なら、先に着いていた人が前
 	for k in order.size():
 		var i: int = order[k]
 		_slots[i] = lerpf(_slots.get(i, float(k)), k, 1.0 - exp(-7.0 * delta))
@@ -179,6 +259,14 @@ func _draw_people() -> void:
 			_paper(box, PAPER if one.me else DARK, 25, RED if one.me else Color.TRANSPARENT, 4 if one.me else 0)
 			face(self, Vector2(x - 25, 42), 14.5, one.look, false)
 			_cup(Vector2(x + 6, 38), 23)
+			if _slots[i] < 0.5: # いちばん多い人に、王冠
+				var c := Vector2(x - 47, 17)
+				var crown := PackedVector2Array()
+				for q: Vector2 in [Vector2(-1, 0.7), Vector2(-1.15, -0.6), Vector2(-0.45, 0.0), Vector2(0, -1.0), Vector2(0.45, 0.0), Vector2(1.15, -0.6), Vector2(1, 0.7)]:
+					crown.append(c + q.rotated(-0.35) * 13.0)
+				draw_colored_polygon(crown, GOLD)
+				crown.append(crown[0])
+				draw_polyline(crown, INK, 2.5, true)
 			_num(str(one.loot), Vector2(x + 31, 38), int(26 + 12 * pop))
 
 
@@ -269,7 +357,7 @@ func _draw_bag() -> void:
 			mine = one.loot
 	_paper(Rect2(20, 598, 158, 78), DARK, 38)
 	_cup(LOOT_AT, 54 + 22 * loot_pop)
-	_num(str(mine), LOOT_AT + Vector2(68, 0), int(56 + 26 * loot_pop), Color.WHITE.lerp(GOLD, loot_pop))
+	_num(str(mine), LOOT_AT + Vector2(68, 0), int(56 + 40 * loot_pop), Color.WHITE.lerp(GOLD, loot_pop))
 	_coin(COIN_AT, 11 + 4 * coin_pop)
 	_num(str(coins), COIN_AT + Vector2(20, 0), int(26 + 7 * coin_pop), Color.WHITE, false)
 

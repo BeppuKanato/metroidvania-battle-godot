@@ -245,3 +245,4 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 ダンジョン観戦のシアターは `scenes/watch_trial.tscn`（`scripts/diorama/watch_trial.gd`）。布の映像は、別に組んだダンジョンをその場で撮って映している。音は `python3 tools/make_watch_sound.py 出力.wav`。住民の声は `tools/voice_kit.py`（口を閉じてもごもご話す声）にまとめた。
 
 ダンジョンに潜っている間の画面表示は `scenes/explore_trial.tscn`（表示は `scripts/diorama/explore_hud.gd`、見せるための一連の探索は `explore_trial.gd`）。表示の側は値を受け取って描くだけなので、実際のゲームにもそのままつなげられる。地図の部屋の並びは仮。音は `python3 tools/make_explore_sound.py 出力.wav`。
+映る広さは今のゲームに近い横28マス、走りは秒速13.5マス（`WAY` の表で決まる）。剣を振り切ったまま止まる動きの後は、走り出すときに `Doll.rest()` を呼んで姿勢を戻す。

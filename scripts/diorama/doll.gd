@@ -359,9 +359,21 @@ func hold(what: String, variant := "") -> void:
 				Kit.put(_tool, ear, Vector3(0.13 + x * 0.2, 0.39, 0), gold, Vector3(90, 0, 0))
 
 
+var _back := 1.0
+var _last := REST.duplicate()
+
+
 func play(what: StringName) -> void:
 	move = what
 	move_time = 0.0
+
+
+## 動きを切り上げて、ふだんの姿勢へすばやく戻る。
+## 剣を振り切ったまま止まる動きのあと、走り出すときに呼ぶ（呼ばないと、振り切った姿勢ですべっていく）
+func rest() -> void:
+	if move != &"":
+		move = &""
+		_back = 0.0
 
 
 func look() -> void:
@@ -414,6 +426,12 @@ func _process(delta: float) -> void:
 		_landed += delta
 		if move == &"":
 			pose.squash -= 0.24 * (1.0 - _landed / 0.2)
+	if _back < 0.1: # 切り上げた姿勢から、なめらかにつなぐ
+		_back += delta
+		for part: String in REST:
+			pose[part] = lerp(_last[part], pose[part], smoothstep(0.0, 0.1, _back))
+	else:
+		_last = pose
 	_pose(pose, delta)
 
 

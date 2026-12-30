@@ -3,7 +3,17 @@ import numpy as np
 
 from slot_sound_kit import SR, band, bell, brass, noise, note, rng, swell, t_of, thump
 
+from voice_kit import make_cheer, make_voice
+
 put = None
+
+
+def voice(*a, **k):
+    make_voice(put)(*a, **k)
+
+
+def cheer(*a, **k):
+    make_cheer(put)(*a, **k)
 
 
 def use(mix):
@@ -29,26 +39,9 @@ def strings(m, sec):  # ゆっくりふくらむ弦
     return s / 3 * np.sin(np.pi * np.minimum(t / sec, 1)) ** 0.55
 
 
-def voice(at, tones, vol=0.13, pan=0.0, gap=0.13, low=0):
-    for i, m in enumerate(tones):
-        t = t_of(gap * 0.95)
-        f = note(m - low) * (1 + 0.04 * np.sin(np.pi * t / t[-1]))
-        ph = 2 * np.pi * np.cumsum(f) / SR
-        put(at + i * gap, (np.sin(ph) + 0.5 * np.sin(2 * ph) + 0.22 * np.sin(3 * ph)) * np.sin(np.pi * t / t[-1]) ** 0.7, vol, pan, 0.3)
-
-
 def chord(at, ch, sec, vol):
     for m in ch:
         put(at, strings(m, sec), vol, 0, 0.6)
-
-
-def cheer(at, vol, n=16):  # 小さな住民たちの歓声
-    for _ in range(n):
-        a, d = at + rng.uniform(0, 0.55), rng.uniform(0.2, 0.42)
-        t = t_of(d)
-        f = note(int(rng.integers(68, 81))) * (1 + 0.16 * np.sin(np.pi * t / d))
-        ph = 2 * np.pi * np.cumsum(f) / SR
-        put(a, (np.sin(ph) + 0.45 * np.sin(2 * ph) + 0.2 * np.sin(3 * ph)) * np.sin(np.pi * t / d) ** 0.6, vol, rng.uniform(-0.8, 0.8), 0.4)
 
 
 def claps(at, sec, vol):

@@ -4,6 +4,7 @@ import sys
 
 import numpy as np
 
+from voice_kit import make_voice
 from slot_sound_kit import SR, Mix, band, bell, brass, metal, noise, note, rng, swell, t_of, thump
 
 TURN, ASK, PICK, SAY, STUN, DROP, SIT, KNEEL, HANDS = 3.7, 4.1, 6.0, 6.8, 7.4, 8.0, 8.7, 10.0, 11.2
@@ -29,12 +30,7 @@ def strings(m, sec):  # ゆっくりふくらむ弦
     return s / 3 * np.sin(np.pi * np.minimum(t / sec, 1)) ** 0.55
 
 
-def voice(at, tones, vol=0.13, pan=0.0, gap=0.13, low=0):
-    for i, m in enumerate(tones):
-        t = t_of(gap * 0.95)
-        f = note(m - low) * (1 + 0.04 * np.sin(np.pi * t / t[-1]))
-        ph = 2 * np.pi * np.cumsum(f) / SR
-        put(at + i * gap, (np.sin(ph) + 0.5 * np.sin(2 * ph) + 0.22 * np.sin(3 * ph)) * np.sin(np.pi * t / t[-1]) ** 0.7, vol, pan, 0.3)
+voice = make_voice(put)
 
 
 def horn(at, vol, pan):  # 船の汽笛

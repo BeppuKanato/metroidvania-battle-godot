@@ -4,6 +4,7 @@ import sys
 
 import numpy as np
 
+from voice_kit import make_voice
 from slot_sound_kit import SR, Mix, band, bell, brass, noise, note, rng, swell, t_of, thump
 
 ARRIVE, TURN, ASK, PICK, SAY, STUN, JOY, HUG, SHOUT, WIPE, NEXT, MEET, END = 2.7, 2.9, 3.3, 5.3, 6.1, 6.6, 7.7, 9.0, 10.2, 12.0, 13.5, 14.9, 18.6
@@ -22,13 +23,7 @@ def pad(m, sec):  # やわらかい和音
     return (np.sin(2 * np.pi * note(m) * t) + 0.3 * np.sin(4 * np.pi * note(m) * t)) * np.sin(np.pi * np.minimum(t / sec, 1)) ** 0.6
 
 
-def voice(at, tones, vol=0.13, pan=0.0, gap=0.105):  # 言葉ではない、小さな声
-    for i, m in enumerate(tones):
-        t = t_of(0.1)
-        f = note(m) * (1 + 0.05 * np.sin(np.pi * t / 0.1))
-        ph = 2 * np.pi * np.cumsum(f) / SR
-        s = (np.sin(ph) + 0.5 * np.sin(2 * ph) + 0.25 * np.sin(3 * ph)) * np.sin(np.pi * t / 0.1) ** 0.7
-        put(at + i * gap, s, vol, pan, 0.25)
+voice = make_voice(put, 0.105)
 
 
 t = t_of(END)  # 川の音

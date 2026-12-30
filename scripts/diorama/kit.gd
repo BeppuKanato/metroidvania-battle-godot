@@ -7,17 +7,21 @@ const PAINT := preload("res://scripts/diorama/paint.gdshader")
 static var night := 0.0       ## 0=昼 1=夜。窓や電飾の光り方に使う。組む前に決める
 static var lamps: Array[Vector3] = []  ## 立てた街灯の場所（夜に明かりを置く）
 static var _paints := {}
+static var _lock := Mutex.new() ## 迷宮は裏で組むので、塗りの表を同時に書きかえないようにする
 
 
 static func paint(color: Color, pattern := 0, second := Color.WHITE, size := 1.0, mottle := 0.10, glow := 0.0) -> ShaderMaterial:
 	var key := [color, pattern, second, size, mottle, glow]
+	_lock.lock()
 	if not _paints.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = PAINT
 		for one: Array in [["color", color], ["second", second], ["pattern", pattern], ["size", size], ["mottle", mottle], ["glow", glow]]:
 			m.set_shader_parameter(one[0], one[1])
 		_paints[key] = m
-	return _paints[key]
+	var out: ShaderMaterial = _paints[key]
+	_lock.unlock()
+	return out
 
 
 static func put(parent: Node3D, mesh: Mesh, at: Vector3, material: Material, turn := Vector3.ZERO, stretch := Vector3.ONE) -> MeshInstance3D:
@@ -120,24 +124,52 @@ static func extrude(shape: PackedVector2Array, depth: float, bevel := 0.05) -> A
 				st.set_normal(Vector3(0, 0, face))
 				st.add_vertex(Vector3(p.x, p.y, face * depth / 2.0))
 	st.index() # 丸い部品と混ぜてまとめるとき、番号のない形は消えてしまう
-	return st.commit()
+	return SoftMesh.pack(st.commit_to_arrays())
+
+
+## 同じ形は作り直さずに使い回す。迷宮のように、似た石を何千個も置くとき、組む時間のほとんどが形作りになるため
+static var _shapes := {}
+
+
+static func _known(key: Array, make: Callable) -> Mesh:
+	_lock.lock()
+	var out: Mesh = _shapes.get(key)
+	_lock.unlock()
+	if out == null:
+		out = make.call()
+		_lock.lock()
+		_shapes[key] = out
+		_lock.unlock()
+	return out
 
 
 static func block(size: Vector3, r := 0.08) -> ArrayMesh:
+	return _known([size, r], _make_block.bind(size, r)) as ArrayMesh
+
+
+static func _make_block(size: Vector3, r: float) -> ArrayMesh:
 	return extrude(rounded(size.x, size.y, r), size.z, minf(minf(r, minf(size.x, size.y) * 0.4) * 0.6, size.z * 0.4))
 
 
 static func ball(r: float) -> SphereMesh:
+	return _known([r], _make_ball.bind(r)) as SphereMesh
+
+
+static func _make_ball(r: float) -> SphereMesh:
 	var m := SphereMesh.new()
 	m.radius = r
 	m.height = r * 2.0
 	m.radial_segments = 24
 	m.rings = 12
-	return m
+	return SoftMesh.tag(m, m.get_mesh_arrays()) as SphereMesh
 
 
 ## 回転体。[半径, 高さ] を下から並べる。from と to で、一部の向きだけにできる（0.25周が手前）
 static func lathe(line: Array, steps := 36, from := 0.0, to := 1.0) -> ArrayMesh:
+	return _known([line.hash(), line.size(), steps, from, to], _make_lathe.bind(line, steps, from, to)) as ArrayMesh
+
+
+static func _make_lathe(line: Array, steps: int, from: float, to: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k in line.size() - 1:
@@ -154,7 +186,7 @@ static func lathe(line: Array, steps := 36, from := 0.0, to := 1.0) -> ArrayMesh
 				st.set_normal(quad[q][1])
 				st.add_vertex(quad[q][0])
 	st.index() # 丸い部品と混ぜてまとめるとき、番号のない形は消えてしまう
-	return st.commit()
+	return SoftMesh.pack(st.commit_to_arrays())
 
 
 ## 扇形の板（らせん階段、穴のふちの石）
@@ -297,5 +329,5 @@ static func _gather(node: Node3D, place: Transform3D, tools: Dictionary) -> void
 			if not tools.has(child.material_override):
 				tools[child.material_override] = SurfaceTool.new()
 				tools[child.material_override].begin(Mesh.PRIMITIVE_TRIANGLES)
-			tools[child.material_override].append_from(child.mesh, 0, at)
+			tools[child.material_override].append_from(child.mesh.get_meta(&"soft", child.mesh), 0, at)
 		_gather(child, at, tools)

@@ -9,6 +9,7 @@ const PICK := Color("e0604c")
 var time := 0.0
 var black := 0.0
 var landed := 0.0
+var key := ""                ## 決定ボタンの名前。遊べる街でだけ出す
 var arm := &"mallet"
 var skills: Array[StringName] = [&"dash", &"fire"]
 var _font: Font
@@ -64,7 +65,7 @@ func _draw_ready(at: Vector2) -> void:
 	for i in bring.size():
 		var x := at.x - 330 + i * 104
 		_paper(Rect2(x - 42, at.y + 20, 84, 78), Color("5b4a63") if i == 0 else Color("6f5f86"), 16)
-		SkillIcon.draw(self, &"hammer" if bring[i][1] == &"mallet" else bring[i][1], Vector2(x, at.y + 59), 48, Color("fff4df"))
+		SkillIcon.draw(self, { &"mallet": &"hammer", &"sword": &"combo" }.get(bring[i][1], bring[i][1]), Vector2(x, at.y + 59), 48, Color("fff4df"))
 		_word(bring[i][0], Vector2(x, at.y + 118), 18, INK)
 	# 集まった人数
 	for i in 4:
@@ -76,3 +77,7 @@ func _draw_ready(at: Vector2) -> void:
 	var push := 1.0 if time > DiveTrial.PRESS - 0.12 else 0.0
 	_paper(Rect2(at + Vector2(176, 30 + push * 5), Vector2(194, 88)), PICK if full else Color("d8c8b4"), 22, INK if full else Color.TRANSPARENT, 4 if full else 0)
 	_word("飛び込む", at + Vector2(273, 74 + push * 5), 29, Color.WHITE)
+	if key != "":
+		var wide := _font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 26
+		_paper(Rect2(at + Vector2(273 - wide / 2.0, 12), Vector2(wide, 32)), INK, 10)
+		_word(key, at + Vector2(273, 28), 20, Color.WHITE)

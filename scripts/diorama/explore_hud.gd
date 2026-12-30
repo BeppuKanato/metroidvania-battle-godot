@@ -30,6 +30,8 @@ var coins := 0
 var coin_pop := 0.0
 var skills: Array = []       ## [{ id, button, wait, whole, ready }]。ready=使えるようになってからの秒
 var arm := &"combo"
+var arm_button := "X"
+var special_button := "R"
 var event := {}              ## { icon, wait, at: 画面の点, near: 着いたか }
 var note := {}               ## { stat, text, at, age }
 var flying: Array = []       ## 飛んでいるコイン [{ from, t }]
@@ -81,9 +83,12 @@ func _pie(at: Vector2, r: float, part: float, color: Color) -> void:
 
 
 func _badge(at: Vector2, what: String, on := true) -> void:
-	_disc(at, 14, Color("fff3d8") if on else Color("8a7f8c"))
-	_disc(at, 11.5, INK if on else Color("5c5464"))
 	var wide := _font.get_string_size(what, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	if wide > 14.0: # 「Shift」「R1」のように長い名前は、横に広げる
+		_paper(Rect2(at - Vector2(wide / 2.0 + 9, 14), Vector2(wide + 18, 28)), INK if on else Color("5c5464"), 14, Color("fff3d8") if on else Color("8a7f8c"), 3)
+	else:
+		_disc(at, 14, Color("fff3d8") if on else Color("8a7f8c"))
+		_disc(at, 11.5, INK if on else Color("5c5464"))
 	draw_string(_font, at + Vector2(-wide / 2.0, 5.5), what, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE if on else Color("b8b0bc"))
 
 
@@ -223,7 +228,7 @@ func _draw_me() -> void:
 	for one: Dictionary in people:
 		if one.me:
 			face(self, at + Vector2(0, 7), 27, one.look, hp < 0.35 or shake > 0.0)
-	_badge(at + Vector2(42, 40), "R", full)
+	_badge(at + Vector2(42, 40), special_button, full)
 	# 体力
 	var bar := Rect2(142, 52, 236, 28)
 	_paper(bar.grow(5), DARK, 19)
@@ -259,7 +264,7 @@ func _draw_people() -> void:
 			_paper(box, PAPER if one.me else DARK, 25, RED if one.me else Color.TRANSPARENT, 4 if one.me else 0)
 			face(self, Vector2(x - 25, 42), 14.5, one.look, false)
 			_cup(Vector2(x + 6, 38), 23)
-			if _slots[i] < 0.5: # いちばん多い人に、王冠
+			if _slots[i] < 0.5 and one.loot > 0: # いちばん多い人に、王冠
 				var c := Vector2(x - 47, 17)
 				var crown := PackedVector2Array()
 				for q: Vector2 in [Vector2(-1, 0.7), Vector2(-1.15, -0.6), Vector2(-0.45, 0.0), Vector2(0, -1.0), Vector2(0.45, 0.0), Vector2(1.15, -0.6), Vector2(1, 0.7)]:
@@ -336,6 +341,8 @@ func _draw_event() -> void:
 	var spot := Vector2(clampf(at.x, 74, 1206), clampf(at.y, 190, 455)) if not inside else at + Vector2(0, -78 - 6 * sin(clock * 5.0))
 	var grow: float = 1.0 + 0.10 * sin(clock * 8.0)
 	var r := 38.0 * grow * smoothstep(0.0, 0.25, event.age)
+	if r < 3.0:
+		return
 	var way := (at - spot).angle() if not inside else PI / 2.0
 	draw_colored_polygon(PackedVector2Array([spot + Vector2.from_angle(way) * (r + 24), spot + Vector2.from_angle(way + 0.62) * (r + 1), spot + Vector2.from_angle(way - 0.62) * (r + 1)]), GOLD)
 	_disc(spot, r + 5, GOLD)
@@ -368,7 +375,7 @@ func _draw_skills() -> void:
 	_disc(ARM_AT, 35, DARK)
 	_disc(ARM_AT, 30, Color("f3e2c6"))
 	SkillIcon.draw(self, arm, ARM_AT, 36, INK)
-	_badge(ARM_AT + Vector2(-26, 24), "X")
+	_badge(ARM_AT + Vector2(-26, 24), arm_button)
 	for i in skills.size():
 		var one: Dictionary = skills[i]
 		var at: Vector2 = SKILL_AT[i]
@@ -392,7 +399,7 @@ func _draw_skills() -> void:
 # ---- 拾ったかけら ----
 
 func _draw_note() -> void:
-	if note.is_empty() or note.age > 1.7:
+	if note.is_empty() or note.age > 1.7 or map > 0.5:
 		return
 	var up := smoothstep(0.0, 0.18, note.age)
 	var fade := 1.0 - smoothstep(1.35, 1.7, note.age)

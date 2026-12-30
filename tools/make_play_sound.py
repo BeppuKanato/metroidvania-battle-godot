@@ -183,6 +183,62 @@ def coin(put):
     arp(put, 0.03, (93, 96, 100), 0.055, 0.14, 0.45)
 
 
+def loot(put, n):  # 頭の上で「じゃーん」→ 左下へ飛んで「きらーん」。取るほど高くなる。秒は ExploreHud.HOLD と FLY
+    up, hold, fly = (0, 2, 4, 5, 7)[n], 0.42, 0.80
+    put(0, thump(0.5, 150, 48, 10), 0.42, 0, 0.35)
+    put(0, noise(0.5, 3000, 11000) * np.exp(-t_of(0.5) * 9), 0.08, 0, 0.5)
+    for i, m in enumerate((60, 64, 67, 72, 76)):
+        put(0.012 * i, brass(m + up, 0.42, 1.2), 0.075, 0, 0.4)
+    arp(put, 0.03, [m + up for m in (84, 88, 91, 96, 100)], 0.045, 0.075, 1.0)
+    put(hold, slide(96 + up, 74 + up, fly - hold), 0.06, 0, 0.4)
+    put(hold, whoosh(fly - hold, 700, 6000), 0.12, 0, 0.3)
+    put(fly, thump(0.2, 230, 95), 0.32, 0, 0.2)
+    arp(put, fly, [m + up for m in (79, 84, 91, 96)], 0.035, 0.09, 0.9)
+
+
+def loot_first(put):  # 1位になった
+    for i, m in enumerate((72, 72, 76, 79)):
+        put(0.8 + (0, 0.09, 0.18, 0.27)[i], brass(m + 5, 0.09 if i < 3 else 0.6, 1.1), 0.34, 0, 0.5)
+
+
+def rise_up(put):  # 光に包まれて上がる
+    put(0, swell(1.3, 300, 5000), 0.20, 0, 0.4)
+    for i, m in enumerate((72, 76, 79, 84, 88, 91, 96)):
+        put(0.12 * i, bell(m, 0.9), 0.08, 0, 0.6)
+
+
+def fallin(put):  # 穴へ落ちる
+    put(0, whoosh(1.2, 2600, 260), 0.32, 0, 0.4)
+    put(0, slide(84, 48, 0.9), 0.10, 0, 0.4)
+
+
+def guild_bell(put):
+    for k in range(3):
+        for m, v in ((55, 0.20), (67, 0.10), (74, 0.05)):
+            put(0.8 * k, bell(m, 1.8), v, 0, 0.6)
+        put(0.8 * k, metal(0.4, 900), 0.05, 0, 0.5)
+
+
+def clapping(put):
+    claps(0.0, 2.8, 0.20)
+    cheer(0.05, 0.05, 26)
+
+
+def fanfare(put):
+    for i, (m, n) in enumerate(((67, 0.1), (67, 0.1), (67, 0.1), (72, 0.9))):
+        for d in (0, 4, 7):
+            put(0.12 * i, brass(m + d, n, 1.2), 0.075, 0, 0.5)
+    put(0.36, thump(0.6, 140, 48, 9), 0.4, 0, 0.4)
+    arp(put, 0.40, (84, 88, 91, 96, 100), 0.06, 0.07, 1.1)
+
+
+def pile(put):  # 金貨が積まれる
+    for i in range(9):
+        put(0.045 * i, bell(90 + (i * 5) % 9, 0.3), 0.07, 0, 0.3)
+        put(0.045 * i, metal(0.1, 3400 + 60 * i), 0.05, 0, 0.2)
+    put(0, thump(0.15, 220, 100), 0.25)
+
+
 if __name__ == "__main__":
     song("town", B * 64, town)
     song("diner", W * 48, diner)
@@ -203,5 +259,14 @@ if __name__ == "__main__":
     small("gasp", 0.5, lambda put: put(0.05, slide(66, 86, 0.2), 0.18))
     small("joy", 2.6, joy)
     small("toast", 2.4, toast)
+    for n in range(5):
+        small(f"loot{n + 1}", 2.0, lambda put, n=n: loot(put, n))
+    small("loot_first", 2.0, loot_first)
+    small("rise", 1.9, rise_up)
+    small("fallin", 1.4, fallin)
+    small("bell", 3.6, guild_bell)
+    small("claps", 3.2, clapping)
+    small("fanfare", 2.0, fanfare)
+    small("pile", 0.8, pile)
     for i, tones in enumerate(((79, 83, 81, 86), (81, 79, 84, 83, 86), (78, 82, 85, 82, 87), (84, 81, 83, 79))):
         small(f"voice{i + 1}", 1.0, lambda put, tones=tones: voice(0.02, tones, 0.30, 0, 0.12))

@@ -24,6 +24,11 @@ func eye() -> Camera3D:
 	return null
 
 
+## 場面が替わる丸い幕の、中心にする所
+func focus() -> Vector3:
+	return me.position + Vector3(0, 0.7, 0)
+
+
 func _make_hero(big := 1.0) -> void:
 	me = add_doll(HERO, big)
 
@@ -62,7 +67,7 @@ static func toward(from: Vector3, to: Vector3) -> Vector2:
 func on_screen(at: Vector3) -> Vector2:
 	var c := eye()
 	var full := card.get_viewport_rect().size
-	var p := c.transform.affine_inverse() * at
+	var p := c.global_transform.affine_inverse() * at
 	var far := full.y / 2.0 / tan(deg_to_rad(c.fov / 2.0)) / maxf(0.1, -p.z)
 	return Vector2(full.x / 2.0 + p.x * far, full.y / 2.0 - p.y * far)
 

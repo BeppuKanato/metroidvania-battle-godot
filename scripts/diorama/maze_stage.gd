@@ -21,18 +21,34 @@ var _flames: Array[OmniLight3D] = []
 var _clock := 0.0
 
 
-func build(source: Maze, region: Rect2i, number := 1) -> void:
+## 広い迷宮を小分けに組むときの、1つ分。何を組むか
+enum Part { ALL, GROUND, ROOM }
+
+
+## part=GROUND は床と壁だけ、ROOM は region にちょうど重なる部屋の飾りだけを組む
+func build(source: Maze, region: Rect2i, number := 1, part := Part.ALL) -> void:
 	maze = source
 	area = region
 	random.seed = number
+	if part == Part.ROOM:
+		for r in maze.rooms:
+			if area == Rect2i(r.x, r.y, r.w, r.h):
+				_add_room(r)
+		_done()
+		return
 	_add_rock()
 	_add_floors()
 	_add_walls()
 	_add_planks()
 	_add_vines()
-	for r in maze.rooms:
-		if area.intersects(Rect2i(r.x, r.y, r.w, r.h)):
-			_add_room(r)
+	if part == Part.ALL:
+		for r in maze.rooms:
+			if area.intersects(Rect2i(r.x, r.y, r.w, r.h)):
+				_add_room(r)
+	_done()
+
+
+func _done() -> void:
 	Kit.bake(_bits, self)
 	for at in lanterns:
 		_light(at)
@@ -56,53 +72,78 @@ func _pick(color: Color, wide := 0.05) -> Color:
 # ---- 岩の切り口と、奥へ続く面 ----
 
 func _add_rock() -> void:
-	# 空いている所からの遠さ。暗さに使う
-	var far := {}
-	var next: Array[Vector2i] = []
-	for y in range(area.position.y - 1, area.end.y + 1):
-		for x in range(area.position.x - 1, area.end.x + 1):
-			if not _solid(x, y):
-				far[Vector2i(x, y)] = 0
-				next.append(Vector2i(x, y))
-	while not next.is_empty():
-		var c: Vector2i = next.pop_front()
-		if far[c] >= 5:
-			continue
-		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-			if not far.has(c + d):
-				far[c + d] = far[c] + 1
-				next.append(c + d)
-	var shade := func(x: int, y: int) -> float: # 角の値は、まわり4マスの平均
-		var sum := 0.0
-		for d: Vector2i in [Vector2i(0, 0), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(-1, -1)]:
-			sum += far.get(Vector2i(x, y) + d, 5)
-		return clampf(sum / 4.0 / 3.6, 0.0, 1.0)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var quad := func(points: Array, normal: Vector3, tones: Array) -> void:
-		for q: int in [0, 1, 2, 0, 2, 3]:
-			st.set_normal(normal)
-			st.set_color(Color(tones[q], 0, 0))
-			st.add_vertex(points[q])
+	# 空いている所からの遠さ。暗さに使う。小分けにしても、となりとの境で暗さがずれないように、外まで見る
+	const OUT := 6
+	const DEEP := 5
+	var x0 := area.position.x - OUT
+	var y0 := area.position.y - OUT
+	var w := area.size.x + OUT * 2
+	var h := area.size.y + OUT * 2
+	var far := PackedByteArray()
+	far.resize(w * h)
+	far.fill(DEEP)
+	var next := PackedInt32Array()
+	for y in h:
+		for x in w:
+			if not _solid(x + x0, y + y0):
+				far[y * w + x] = 0
+				next.append(y * w + x)
+	for step in range(1, DEEP):
+		var edge := PackedInt32Array()
+		for c in next:
+			var x := c % w
+			for d: int in [-1, 1, -w, w]:
+				var to := c + d
+				if to < 0 or to >= w * h or d == -1 and x == 0 or d == 1 and x == w - 1 or far[to] <= step:
+					continue
+				far[to] = step
+				edge.append(to)
+		next = edge
+	var tone := PackedFloat32Array() # 角の値は、まわり4マスの平均
+	tone.resize(w * h)
+	for y in range(1, h):
+		for x in range(1, w):
+			var c := y * w + x
+			tone[c] = clampf((far[c] + far[c - 1] + far[c - w] + far[c - w - 1]) / 4.0 / 3.6, 0.0, 1.0)
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var tones := PackedColorArray()
 	for y in range(area.position.y, area.end.y):
 		for x in range(area.position.x, area.end.x):
-			if _solid(x, y):
-				quad.call([Vector3(x, -y, FRONT), Vector3(x + 1, -y, FRONT), Vector3(x + 1, -y - 1, FRONT), Vector3(x, -y - 1, FRONT)], Vector3.BACK,
-					[shade.call(x, y), shade.call(x + 1, y), shade.call(x + 1, y + 1), shade.call(x, y + 1)])
+			var c := (y - y0) * w + x - x0
+			if far[c] > 0:
+				points.append_array([Vector3(x, -y, FRONT), Vector3(x + 1, -y, FRONT), Vector3(x + 1, -y - 1, FRONT), Vector3(x, -y - 1, FRONT)])
+				normals.append_array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK])
+				tones.append_array([Color(tone[c], 0, 0), Color(tone[c + 1], 0, 0), Color(tone[c + w + 1], 0, 0), Color(tone[c + w], 0, 0)])
 				continue
-			for one: Array in [[Vector2i(0, -1), Vector3.DOWN, [Vector2(0, 0), Vector2(1, 0)]], [Vector2i(0, 1), Vector3.UP, [Vector2(0, 1), Vector2(1, 1)]], [Vector2i(-1, 0), Vector3.RIGHT, [Vector2(0, 0), Vector2(0, 1)]], [Vector2i(1, 0), Vector3.LEFT, [Vector2(1, 0), Vector2(1, 1)]]]:
-				if _solid(x + one[0].x, y + one[0].y):
-					var a: Vector2 = one[2][0] + Vector2(x, y)
-					var b: Vector2 = one[2][1] + Vector2(x, y)
+			for one: Array in [[c - w, Vector3.DOWN, Vector2(0, 0), Vector2(1, 0)], [c + w, Vector3.UP, Vector2(0, 1), Vector2(1, 1)], [c - 1, Vector3.RIGHT, Vector2(0, 0), Vector2(0, 1)], [c + 1, Vector3.LEFT, Vector2(1, 0), Vector2(1, 1)]]:
+				if far[one[0]] > 0:
+					var a: Vector2 = one[2] + Vector2(x, y)
+					var b: Vector2 = one[3] + Vector2(x, y)
 					var sink: Vector3 = one[1] * -0.09 # 上に敷く石と重ならないように、少し引っこめる
-					quad.call([Vector3(a.x, -a.y, FRONT) + sink, Vector3(b.x, -b.y, FRONT) + sink, Vector3(b.x, -b.y, BACK) + sink, Vector3(a.x, -a.y, BACK) + sink], one[1], [0.0, 0.0, 0.7, 0.7])
-			quad.call([Vector3(x, -y, BACK), Vector3(x + 1, -y, BACK), Vector3(x + 1, -y - 1, BACK), Vector3(x, -y - 1, BACK)], Vector3.BACK, [0.45, 0.45, 0.45, 0.45])
+					points.append_array([Vector3(a.x, -a.y, FRONT) + sink, Vector3(b.x, -b.y, FRONT) + sink, Vector3(b.x, -b.y, BACK) + sink, Vector3(a.x, -a.y, BACK) + sink])
+					normals.append_array([one[1], one[1], one[1], one[1]])
+					tones.append_array([Color(0, 0, 0), Color(0, 0, 0), Color(0.7, 0, 0), Color(0.7, 0, 0)])
+			points.append_array([Vector3(x, -y, BACK), Vector3(x + 1, -y, BACK), Vector3(x + 1, -y - 1, BACK), Vector3(x, -y - 1, BACK)])
+			normals.append_array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK])
+			tones.append_array([Color(0.45, 0, 0), Color(0.45, 0, 0), Color(0.45, 0, 0), Color(0.45, 0, 0)])
+	var index := PackedInt32Array()
+	for q in range(0, points.size(), 4):
+		index.append_array([q, q + 1, q + 2, q, q + 2, q + 3])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = tones
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://scripts/diorama/rock.gdshader")
 	m.set_shader_parameter("near", Color("9c84a0"))
 	m.set_shader_parameter("deep", Color("2a2344"))
 	var body := MeshInstance3D.new()
-	body.mesh = st.commit()
+	body.mesh = mesh
 	body.material_override = m
 	add_child(body)
 
@@ -129,14 +170,14 @@ func _add_floors() -> void:
 				if stop - at - long < 1.0:
 					long = stop - at
 				var tall := 0.42 + 0.1 * (random.randi() % 3)
-				Kit.put(_bits, Kit.block(Vector3(long - 0.05, tall, LANE * 2.0 + 0.24), 0.09), Vector3(at + long / 2.0, -y - tall / 2.0, 0.04), Kit.paint(_pick(FLOOR, 0.07)))
+				Kit.put(_bits, Kit.block(Vector3(snappedf(long - 0.05, 0.1), tall, LANE * 2.0 + 0.24), 0.09), Vector3(at + long / 2.0, -y - tall / 2.0, 0.04), Kit.paint(_pick(FLOOR, 0.07)))
 				at += long
 			if end - x >= 3: # 奥との境の低い石。ここから先へは行けない
 				var p := x + 0.4
 				while p < end - 0.5:
 					var wide := random.randf_range(0.5, 1.1)
 					if random.randf() < 0.8:
-						Kit.put(_bits, Kit.block(Vector3(wide, random.randf_range(0.24, 0.42), 0.42), 0.1), Vector3(p + wide / 2.0, -y + 0.12, -LANE - 0.42), Kit.paint(_pick(WALL, 0.08)))
+						Kit.put(_bits, Kit.block(Vector3(snappedf(wide, 0.1), snappedf(random.randf_range(0.24, 0.42), 0.06), 0.42), 0.1), Vector3(p + wide / 2.0, -y + 0.12, -LANE - 0.42), Kit.paint(_pick(WALL, 0.08)))
 					p += wide + 0.12
 			for i in (end - x) / 2: # ふちの苔
 				if random.randf() < 0.5:

@@ -23,6 +23,9 @@ const PARTY := [
 const RIM := [[Vector3(-2.75, 0, 2.75), Vector3(-6.5, 0, 6.6), -9.0], [Vector3(3.0, 0, 2.45), Vector3(7.6, 0, 6.4), -9.0], [Vector3(0.0, 0, 3.95), Vector3(0.7, 0, 8.6), 0.0], [Vector3(3.95, 0, -0.4), Vector3(8.6, 0, -1.4), -9.0]]
 const LAMPS := ["ff9a7a", "c79aff", "7fe0f0", "a6e07a"]
 
+var party: Array = PARTY
+var tool := ["hammer", ""]
+var only_deep := false       ## 遊べる街から使うとき。街の場面は飛ばし、縦穴から始める
 var clock := 0.0
 var _town: TownTrial
 var _deep: Node3D
@@ -34,26 +37,27 @@ var _dust: Array[MeshInstance3D] = []
 
 
 func _ready() -> void:
-	_town = TownTrial.new()
-	add_child(_town)
-	for one in _town.get_children(): # 穴のまわりの行列は、集まる4人とぶつかるので外す
-		if one is Doll and Vector2(one.position.x, one.position.z).length() < 8.0:
-			one.queue_free()
-	for i in 4:
-		_dolls.append(_doll(_town, i))
+	if not only_deep:
+		_town = TownTrial.new()
+		add_child(_town)
+		for one in _town.get_children(): # 穴のまわりの行列は、集まる4人とぶつかるので外す
+			if one is Doll and Vector2(one.position.x, one.position.z).length() < 8.0:
+				one.queue_free()
+		for i in 4:
+			_dolls.append(_doll(_town, i))
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	_cards = DiveCard.new()
 	layer.add_child(_cards)
-	show_at(0.0, 0.0)
+	show_at(DARK if only_deep else 0.0, 0.0)
 
 
 func _doll(to: Node3D, i: int) -> Doll:
 	var one := Doll.new()
 	to.add_child(one)
-	one.dress(PARTY[i])
+	one.dress(party[i])
 	if i == MINE:
-		one.hold("hammer")
+		one.hold(tool[0], tool[1])
 	return one
 
 
@@ -143,7 +147,8 @@ static func make_maze() -> Maze:
 
 
 func _go_down() -> void:
-	_town.free()
+	if _town:
+		_town.free()
 	_dolls.clear()
 	_deep = Node3D.new()
 	add_child(_deep)

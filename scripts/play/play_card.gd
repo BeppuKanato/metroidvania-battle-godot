@@ -19,6 +19,9 @@ var iris := 1.0              ## 丸い幕。0=閉じている
 var iris_at := Vector2(640, 400)
 var wide_now := 1280.0
 var help := 0.0              ## 操作の案内
+var help_y := 642.0
+var help_text := ""          ## 空なら、街を歩く操作
+var purse := 1.0             ## お金の表示。0=隠れている
 
 
 static func number(n: int) -> String:
@@ -27,9 +30,11 @@ static func number(n: int) -> String:
 
 func _draw() -> void:
 	wide_now = get_viewport_rect().size.x # 横長の画面では、右端と真ん中がずれる
-	_paper(Rect2(wide_now - 218, 24, 194, 56), PAPER, 28)
-	_coin(Vector2(wide_now - 184, 52), 18)
-	_word(number(money), Vector2(wide_now - 104, 52), 30, INK.lerp(RED, money_beat))
+	if purse > 0.0:
+		var top := -90.0 * (1.0 - purse)
+		_paper(Rect2(wide_now - 218, 24 + top, 194, 56), PAPER, 28)
+		_coin(Vector2(wide_now - 184, 52 + top), 18)
+		_word(number(money), Vector2(wide_now - 104, 52 + top), 30, INK.lerp(RED, money_beat))
 	for one: Array in bubbles:
 		if one[2] > 0.0:
 			var long := 0.0
@@ -44,10 +49,10 @@ func _draw() -> void:
 	if menu_up > 0.0:
 		_draw_menu()
 	if help > 0.0:
-		var text := "矢印キーで歩く　Shiftで走る　スペースで決定" if not Buttons.using_pad else "スティックで歩く　%sで走る　%sで決定" % [Buttons.label(&"dash"), Buttons.label(&"jump")]
+		var text := help_text if help_text != "" else "矢印キーで歩く　Shiftで走る　スペースで決定" if not Buttons.using_pad else "スティックで歩く　%sで走る　%sで決定" % [Buttons.label(&"dash"), Buttons.label(&"jump")]
 		var wide := _wide(text, 24) + 60.0
-		_paper(Rect2(wide_now / 2.0 - wide / 2.0, 642 + 80 * (1.0 - help), wide, 52), Color(PAPER, 0.94), 26)
-		_word(text, Vector2(wide_now / 2.0, 668 + 80 * (1.0 - help)), 24, INK)
+		_paper(Rect2(wide_now / 2.0 - wide / 2.0, help_y + (720.0 - help_y) * (1.0 - help), wide, 52), Color(PAPER, 0.94), 26)
+		_word(text, Vector2(wide_now / 2.0, help_y + 26 + (720.0 - help_y) * (1.0 - help)), 24, INK)
 	if iris < 1.0:
 		var r := 1500.0 * pow(maxf(iris, 0.0), 1.7)
 		for i in 48:

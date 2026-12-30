@@ -249,3 +249,5 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 映る広さは今のゲームに近い横28マス、走りは秒速13.5マス（`WAY` の表で決まる）。剣を振り切ったまま止まる動きの後は、走り出すときに `Doll.rest()` を呼んで姿勢を戻す。
 
 モードBの速さは `scripts/battle/hunt.gd` の `TEMPO`（走り）と `HASTE`（攻撃とスキル）で変える。地図の「届くか」の検査は元の `Mover.RUN` のままなので、速さを変えても地図は変わらない。道をたどるCPUは、同じ動きを早回しして人に合わせる（`_hurry`）。
+
+カジノに入って台に座るまでは `scenes/casino_trial.tscn`（`scripts/diorama/casino_trial.gd`）。外のテントは `casino_tent.gd`（街の場面でも同じ物を使う）、中の部屋は `casino_room.gd`、色を1個ずつ変えられる電球は `bulbs.gd`。大きな台の画面には `slot_walk.gd` をその場で映しているので、寄りきるとそのままスロットの画面になる。音は `python3 tools/make_casino_sound.py 出力.wav スロットの道中.wav`。

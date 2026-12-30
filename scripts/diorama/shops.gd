@@ -245,40 +245,6 @@ static func table(parent: Node3D, at: Vector3) -> void:
 	Kit.put(parent, Kit.lathe([[0.1, 0.0], [0.1, 0.24], [0.0, 0.24]], 14), at + Vector3(0.25, 0.75, -0.08), Kit.paint(Color("e0a35c")))
 
 
-## カジノ。縞のテントと、電飾、トランプの看板
-static func casino(parent: Node3D, at: Vector3, turn: float) -> void:
-	var n := Node3D.new()
-	n.position = at
-	n.rotation_degrees.y = turn
-	parent.add_child(n)
-	var middle := Vector3(0, 0, -3.0)
-	for i in 16:
-		var m := Kit.paint(Color("e06a5a") if i % 2 else Color("ffe9b8"))
-		var from := i / 16.0
-		var to := (i + 1) / 16.0
-		Kit.put(n, Kit.lathe([[2.9, 0.0], [3.0, 2.9]], 5, from, to), middle, m)
-		Kit.put(n, Kit.lathe([[3.45, 2.75], [3.3, 3.0], [1.7, 4.3], [0.55, 6.2], [0.0, 6.9]], 5, from, to), middle, m)
-		var a := TAU * (i + 0.5) / 16.0
-		Kit.put(n, Kit.ball(0.3), middle + Vector3(cos(a) * 3.35, 2.72, sin(a) * 3.35), m, Vector3.ZERO, Vector3(1.6, 0.9, 1.6))
-		Kit.put(n, Kit.ball(0.11), middle + Vector3(cos(a) * 3.55, 2.98, sin(a) * 3.55), Kit.paint(Color("fff0b8"), 0, Color.WHITE, 1.0, 0.0, 0.5 + Kit.night * 1.6))
-	Kit.put(n, Kit.lathe([[0.05, 0.0], [0.05, 1.3]], 8), middle + Vector3(0, 6.8, 0), Kit.paint(Color("8a5f42")))
-	Kit.put(n, Kit.extrude(PackedVector2Array([Vector2(0, 0), Vector2(1.1, -0.3), Vector2(0, -0.62)]), 0.05, 0.015), middle + Vector3(0.04, 8.05, 0), Kit.paint(Color("d9554a")))
-	Kit.put(n, Kit.extrude(Kit.arch(2.3, 1.6, 1.0), 0.6, 0.1), Vector3(0, 0, -0.1), Kit.paint(Color("ffd88a")))
-	Kit.put(n, Kit.extrude(Kit.arch(1.6, 1.4, 0.75), 0.6, 0.04), Vector3(0, 0, -0.02), Kit.paint(Color("5b2a44"), 0, Color.WHITE, 1.0, 0.1, Kit.night * 0.35))
-	for x: float in [-1.0, 1.0]: # 入口の幕
-		Kit.put(n, Kit.extrude(PackedVector2Array([Vector2(0, 0), Vector2(x * 0.62, 0), Vector2(x * 0.72, 1.95), Vector2(x * -0.05, 2.05), Vector2(x * 0.36, 0.95)]), 0.1, 0.03), Vector3(x * 0.1, 0, 0.3), Kit.paint(Color("c4506a")))
-	for i in 9:
-		var a := PI * i / 8.0
-		Kit.put(n, Kit.ball(0.085), Vector3(cos(a) * 1.0, 1.65 + sin(a) * 0.86, 0.24), Kit.paint(Color("fff0b8"), 0, Color.WHITE, 1.0, 0.0, 0.5 + Kit.night * 1.6))
-	for i in 3:
-		var card := Node3D.new()
-		card.position = Vector3((i - 1) * 0.86, 3.35 - absf(i - 1) * 0.12, 0.5)
-		card.rotation_degrees.z = (1 - i) * 14.0
-		n.add_child(card)
-		Kit.put(card, Kit.block(Vector3(0.84, 1.16, 0.09), 0.08), Vector3.ZERO, Kit.paint(Color("fffaf0"), 0, Color.WHITE, 1.0, 0.03, Kit.night * 0.3))
-		suit(card, i, Vector3(0, 0, 0.07), 0.55)
-
-
 ## 0=ハート 1=スペード 2=ダイヤ
 static func suit(n: Node3D, kind: int, at: Vector3, size: float) -> void:
 	var m := Kit.paint(Color("d9455f") if kind != 1 else Color("3a3550"))

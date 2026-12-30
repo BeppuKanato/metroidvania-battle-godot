@@ -1,7 +1,7 @@
 class_name OpeningTrial
 extends EndTrial
 ## 見た目の確認用。起動してから、街を歩き始めるまで。
-## 題 → 舟で街に着く → 自分の部屋 → 鏡の前で姿を決める → 扉を開けて街へ → 穴のまわりは、ダンジョンの観戦で大盛り上がり。
+## 題 → 舟で街に着く → 自分の部屋 → 鏡の前で姿を決める → 扉を開けて街へ → 穴の前のシアターは、ダンジョンの観戦で大盛り上がり。
 ## 「はじめから」を押してから、姿を決める間を除いて約20秒。音は tools/make_opening_sound.py。
 
 const PICK_AT := 3.6
@@ -17,24 +17,18 @@ const MAKE_3 := 21.2
 const DECIDE := 22.6
 const DOOR_CUT := 23.8       ## 扉を開けて、街へ
 const WATCH_CUT := 27.6      ## 観戦の人たち
-const HIT_1 := 28.7
-const HIT_2 := 30.0
+const WON := 28.9            ## 幕の中で、赤い子が宝を取る
 const O_END := 33.0
 const COAT := { cloth = "8a7460", hat = "hood", tint = "735f4e", extra = "", skin = "43363f", eyes = "round" }
 const MINE := { skin = 8, head = 1, eyes = 4 }
-const LENS := Vector3(0, 5.2, -0.4)  ## 観戦の鏡
 
+var watch: WatchTrial        ## 街と、観戦のシアター
 var town: TownTrial
 var room: MyRoom
 var mirror: MirrorTrial
 var traveler: Doll           ## 旅のマントで、顔が見えない
 var title_card := OpeningCard.new()
 var _boat := Node3D.new()
-var _lens := Node3D.new()
-var _fighter: Doll
-var _golem: Node3D
-var _crowd: Array[Doll] = []
-var _arc: MeshInstance3D
 var _bag: Node3D
 var _sun: DirectionalLight3D
 var _place := ""
@@ -53,22 +47,19 @@ func _ready() -> void:
 	add_child(room)
 	room.me.visible = false
 	remove_child(room)
-	town = TownTrial.new()
-	add_child(town)
+	watch = WatchTrial.new()
+	add_child(watch)
+	watch.set_process(false) # カメラは、こちらで動かす
+	watch._full.visible = false
+	town = watch.town
 	_place = "town"
-	town.hero.queue_free()
 	for one in town.get_children():
 		if one is DirectionalLight3D:
 			_sun = one
-		elif one is Doll and one != town.hero and Vector2(one.position.x, one.position.z).length() < 6.2:
-			one.queue_free() # 穴のまわりは、観戦の人たちに替える
 		elif one is Doll and one.position.z > 21.0 and one.position.x > 4.0:
 			one.queue_free() # 桟橋は、着いた主人公のために空ける
 	town.add_child(_boat)
 	_make_boat()
-	town.add_child(_lens)
-	_make_lens()
-	_make_crowd()
 	traveler = _doll(COAT, 1.0)
 	for eye in traveler._eyes:
 		eye.visible = false
@@ -88,11 +79,10 @@ func _ready() -> void:
 			Kit.put(wing, Kit.block(Vector3(0.2, 0.05, 0.8), 0.02), Vector3(0, 0, s * 0.4), Kit.paint(Color("fffaf0"), 0, Color.WHITE, 1.0, 0.0, 0.3))
 		Kit.put(bird, Kit.ball(1.0), Vector3.ZERO, Kit.paint(Color("fffaf0"), 0, Color.WHITE, 1.0, 0.0, 0.3), Vector3.ZERO, Vector3(0.36, 0.13, 0.13))
 		_gulls.append(bird)
-	_confetti(80)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	layer.add_child(title_card)
-	title_card.title = "君はどう生活する？"
+	title_card.title = "アナポルカ"
 	title_card.pick = PICK_AT
 	title_card.press = PRESS
 	var night := Color("2f2540")
@@ -108,70 +98,19 @@ func _make_boat() -> void:
 	Kit.put(_boat, Kit.extrude(PackedVector2Array([Vector2(0, 0), Vector2(0, 3.1), Vector2(-2.0, 0.25)]), 0.08, 0.03), Vector3(0.4, 1.4, 0), Kit.paint(Color("fff4df")))
 
 
-## 観戦の鏡。穴の中の戦いが、街のみんなに見える
-func _make_lens() -> void:
-	_lens.position = LENS
-	var gold := Kit.paint(Color("f3c757"), 0, Color.WHITE, 1.0, 0.04, 0.2)
-	Kit.put(_lens, Kit.lathe([[0.0, -0.12], [2.75, -0.12], [2.75, 0.0], [0.0, 0.0]], 48), Vector3(0, 0, -0.75), Kit.paint(Color("54427c"), 1, Color("3f3166"), 0.9, 0.06, 0.35), Vector3(90, 0, 0))
-	var ring := TorusMesh.new()
-	ring.inner_radius = 2.62
-	ring.outer_radius = 3.02
-	ring.rings = 64
-	Kit.put(_lens, ring, Vector3(0, 0, -0.7), gold, Vector3(90, 0, 0))
-	for i in 8:
-		var a := TAU * i / 8.0
-		Kit.put(_lens, Kit.ball(0.19), Vector3(cos(a) * 2.83, sin(a) * 2.83, -0.5), Kit.paint([Color("ff8f9f"), Color("8fd8ff")][i % 2], 0, Color.WHITE, 1.0, 0.0, 0.9))
-	for s: float in [-1.0, 1.0]: # 浮かせる羽
-		for k in 3:
-			Kit.put(_lens, Kit.ball(1.0), Vector3(s * (3.35 + 0.3 * k), 0.55 - 0.42 * k, -0.75), Kit.paint(Color("fffaf0"), 0, Color.WHITE, 1.0, 0.03, 0.15), Vector3(0, 0, s * (28 - 20 * k)), Vector3(0.85 - 0.16 * k, 0.24, 0.12))
-	Kit.put(_lens, Kit.block(Vector3(4.1, 0.28, 0.7), 0.06), Vector3(0, -1.55, -0.38), Kit.paint(Color("e2b8a4"), 1, Color("b98a84"), 1.2, 0.08, 0.15))
-	_fighter = Doll.new()
-	_lens.add_child(_fighter)
-	_fighter.shine = 0.25
-	_fighter.dress({ cloth = "e58f86", hat = "helm", tint = "f0cf7a", extra = "", skin = "f3d274", head = "bear", eyes = "sharp" })
-	_fighter.scale = Vector3.ONE * 1.25
-	_fighter.hold("sword", "long")
-	_fighter.set_process(false)
-	_golem = SlotBeasts.golem(_lens)
-	_golem.scale = Vector3.ONE * 0.95
-	var glow := OmniLight3D.new()
-	glow.position = Vector3(0, 0.2, 2.0)
-	glow.light_color = Color("ffe4c4")
-	glow.light_energy = 1.1
-	glow.omni_range = 4.5
-	_lens.add_child(glow)
-	var outer := PackedVector2Array()
-	for i in 15:
-		outer.append(Vector2.from_angle(lerpf(-1.25, 1.25, i / 14.0)) * 1.35)
-	for i in range(1, 14):
-		var u := 1.0 - i / 14.0
-		outer.append(Vector2.from_angle(lerpf(-1.25, 1.25, u)) * (1.35 - 0.55 * sin(u * PI)))
-	_arc = Kit.put(_lens, Kit.extrude(outer, 0.02, 0.004), Vector3.ZERO, Kit.paint(Color("fff0b0"), 0, Color.WHITE, 1.0, 0.0, 1.8))
-
-
-func _make_crowd() -> void:
-	for i in 26: # 穴の手前を、3列で囲む
-		var line := i % 3
-		var a := lerpf(0.22, PI - 0.22, fposmod((i / 3 + 0.5 * line) / 8.7, 1.0))
-		var r := 4.7 + line * 1.15
-		var one := town._folk(Vector3(cos(a) * r, 0, sin(a) * r), Vector2(-cos(a), -sin(a)), town._anyone(i * 5 + 2), 0.74 if i % 7 == 3 else 1.0)
-		one.set_process(false)
-		_crowd.append(one)
-
-
 # ---- 動き ----
 
 func _go(where: String) -> void:
 	if where == _place:
 		return
-	var all := { "town": town, "room": room, "mirror": mirror }
+	var all := { "town": watch, "room": room, "mirror": mirror }
 	for kind: String in all:
 		if kind == where and not all[kind].get_parent():
 			add_child(all[kind])
 		elif kind != where and all[kind].get_parent():
 			remove_child(all[kind])
 	_place = where
-	(mirror._room.camera if where == "mirror" else all[where].camera).make_current()
+	(mirror._room.camera if where == "mirror" else (town.camera if where == "town" else room.camera)).make_current()
 
 
 func show_at(time: float, delta: float) -> void:
@@ -253,60 +192,14 @@ func _in_town(time: float, delta: float) -> void:
 		_cue(DOOR_CUT + 1.5, "wow", func() -> void: me.play(&"hop"))
 	else:
 		me.scale = Vector3.ONE * 1.12
-		_walk(me, [Vector3(-7.6, 0, 11.6), Vector3(-1.5, 0, 8.6)], (time - WATCH_CUT) / 2.0, 1.5)
-		if time > WATCH_CUT + 2.0:
+		_walk(me, [Vector3(-7.4, 0, 12.4), Vector3(-1.4, 0, 10.9)], (time - WATCH_CUT) / 1.7, 1.5)
+		if time > WATCH_CUT + 1.7:
 			me.way = Vector2(0.15, -1)
-		_cue(HIT_2 + 0.75, "me", func() -> void: me.play(&"cheer"))
-		_cue(HIT_2 + 2.0, "me2", func() -> void: me.play(&"clap"))
-	_show(time, delta)
+		_cue(WON + 0.35, "me", func() -> void: me.play(&"cheer"))
+		_cue(WON + 1.8, "me2", func() -> void: me.play(&"clap"))
+	# 街に出るまでは開演前。扉を開けてから、試合が始まる
+	watch.run(time - (WON - WatchTrial.GRAB) if time >= DOOR_CUT else time - 40.0, delta)
 	_view_town(time)
-
-
-## 鏡の中の戦いと、見ている人たち
-func _show(time: float, delta: float) -> void:
-	_lens.position = LENS + Vector3(0, 0.12 * sin(time * 1.6), 0)
-	var t := fposmod(time - HIT_1, 6.0) if time < WATCH_CUT else time - HIT_1
-	var down := time > HIT_2 + 0.7
-	_golem.position = Vector3(0.6, -1.4, -0.35)
-	_golem.rotation = Vector3(0, -0.4, 0.04 * sin(time * 3.0))
-	_golem.visible = true
-	if down: # 倒れる
-		var f := clampf((time - HIT_2 - 0.7) / 0.4, 0.0, 1.0)
-		_golem.rotation.z = -1.35 * f * f
-		_golem.position += Vector3(-0.25 * f, 0.1 * f, 0)
-	_fighter.position = Vector3(-0.95, -1.41, 0.0)
-	_fighter.way = Vector2(1, 0.5)
-	var near := minf(absf(time - HIT_1), absf(time - HIT_2 - 0.5))
-	_fighter.position.x += 0.35 * (1.0 - smoothstep(0.1, 0.5, near))
-	_cue(HIT_1 - 0.05, "h1", func() -> void: _fighter.play(&"slash_a"))
-	_cue(HIT_2, "h2", func() -> void: _fighter.play(&"slash_a"))
-	_cue(HIT_2 + 0.24, "h3", func() -> void: _fighter.play(&"slash_b"))
-	_cue(HIT_2 + 0.42, "h4", func() -> void: _fighter.play(&"slash_c"))
-	_cue(HIT_2 + 1.4, "h5", func() -> void: _fighter.play(&"raise"))
-	_fighter._process(delta)
-	_arc.visible = false
-	for at: float in [HIT_1, HIT_2 + 0.03, HIT_2 + 0.65]:
-		var a := time - at
-		if a > 0.0 and a < 0.18:
-			_arc.visible = true
-			_arc.position = _fighter.position + Vector3(0.35, 1.0, 0.45)
-			_arc.scale = Vector3(1, 1, 1) * (1.0 - 2.0 * a)
-			_arc.rotation.z = 0.5 - a * 5.0
-	for i in _crowd.size():
-		var one := _crowd[i]
-		one.position.y = 0.0
-		var beat := absf(sin(time * 5.0 + i * 1.7))
-		if time > HIT_1 and time < HIT_1 + 0.9 or down: # わっ、と跳ねる
-			one.position.y = (0.5 if down else 0.3) * beat
-		elif time > HIT_2 - 0.6 and time < HIT_2 + 0.6: # 身を乗り出して、待つ
-			one.position.y = 0.0
-		else:
-			one.position.y = 0.08 * beat * float(i % 3 == 0)
-		_cue(HIT_1 + 0.1 + 0.02 * (i % 6), "c%d" % i, func() -> void: one.play(&"hop"))
-		_cue(HIT_2 + 0.8 + 0.03 * (i % 7), "d%d" % i, func() -> void: one.play(&"cheer"))
-		_cue(HIT_2 + 2.0 + 0.04 * (i % 7), "e%d" % i, func() -> void: one.play(&"clap" if i % 3 else &"cheer"))
-		one._process(delta)
-	_burst(time, HIT_2 + 0.75, Vector3(0, 5.2, 2.0), 6.0)
 
 
 func _in_room(time: float) -> void:
@@ -341,7 +234,7 @@ func _view_town(time: float) -> void:
 		keys = [[DOOR_CUT, Vector3(-21.6, 1.9, 23.4), Vector3(-18.0, 1.5, 15.0)], [DOOR_CUT + 1.3, Vector3(-21.4, 2.5, 24.6), Vector3(-15.6, 2.1, 10.0)], [WATCH_CUT, Vector3(-20.8, 5.2, 27.4), Vector3(-11.4, 2.0, 5.0)]]
 	else:
 		wide = 38.0
-		keys = [[WATCH_CUT, Vector3(-2.0, 3.2, 18.6), Vector3(-0.8, 2.9, 0)], [HIT_2, Vector3(-0.6, 3.0, 17.0), Vector3(-0.2, 2.95, 0)], [HIT_2 + 1.2, Vector3(-0.4, 3.3, 18.4), Vector3(-0.2, 2.95, 0)], [O_END, Vector3(0.0, 11.0, 34.0), Vector3(0, 5.6, -6.0)]]
+		keys = [[WATCH_CUT, Vector3(-3.4, 4.7, 20.4), Vector3(-0.8, 2.0, 0)], [WON, Vector3(-2.2, 4.4, 18.6), Vector3(-0.4, 1.9, 0)], [WON + 1.4, Vector3(-2.2, 4.8, 19.6), Vector3(-0.4, 2.1, 0)], [O_END, Vector3(-6.0, 12.0, 32.0), Vector3(0, 5.4, -5.0)]]
 	for i in keys.size() - 1:
 		if time <= keys[i + 1][0] or i == keys.size() - 2:
 			var u := smoothstep(keys[i][0], keys[i + 1][0], time)

@@ -14,7 +14,7 @@ var cuts: Array = []         ## [真ん中の秒, 閉じる所, ひらく所, �
 func _draw() -> void:
 	if time < press + 0.6:
 		var gone := smoothstep(press + 0.1, press + 0.5, time)
-		Shout.draw(self, title, Vector2(640, 118 - 260 * gone), 84, time - 0.5, 99.0, Color("fff6e0"), Color("e0604c"), Color("5a3448"))
+		Shout.draw(self, title, Vector2(640, 122 - 280 * gone), 126, time - 0.5, 99.0, Color("ffd84a"), Color("fffaf0"), Color("7a3f8c"))
 		var up := smoothstep(1.5, 1.9, time) - gone
 		var push := smoothstep(press - 0.12, press - 0.02, time)
 		for i in MENU.size():

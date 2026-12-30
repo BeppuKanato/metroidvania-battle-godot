@@ -300,7 +300,8 @@ func _make_beam() -> void:
 
 # ---- 動き ----
 
-func show_at(time: float, delta: float) -> void:
+## 幕の中と客席だけを動かす。ほかの場面に置くときは、これだけを呼ぶ
+func run(time: float, delta: float) -> void:
 	clock = time
 	_play(time)
 	for one: Doll in [_red, _blue, _mine]:
@@ -309,10 +310,14 @@ func show_at(time: float, delta: float) -> void:
 		_red._left.position = Vector3(0.12, 1.32, 0.12)
 	_film_eye(time)
 	_audience(time, delta)
+	(_sheet.material_override as ShaderMaterial).set_shader_parameter("clock", time)
+
+
+func show_at(time: float, delta: float) -> void:
+	run(time, delta)
 	_view(time)
 	_full.visible = time > CAVE and time < HOME
 	town.visible = not _full.visible
-	(_sheet.material_override as ShaderMaterial).set_shader_parameter("clock", time)
 	_cuts.time = time
 	_cuts.queue_redraw()
 

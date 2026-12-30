@@ -34,11 +34,14 @@ def make_voice(put, gap0=0.13):
 
 
 def make_cheer(put):
-    def cheer(at, vol, n=16):  # 「わあー」。口が開くので、すこし明るい
-        for _ in range(n):
-            a, d = at + rng.uniform(0, 0.5), rng.uniform(0.32, 0.7)
+    def cheer(at, vol, n=16):  # 「わーい」「きゃー」。小さな子がはしゃぐ高さ
+        for k in range(n):
+            a, d = at + rng.uniform(0, 0.5), rng.uniform(0.28, 0.6)
             t = np.arange(int(SR * d)) / SR
-            f = rng.uniform(230, 470) * (1 + 0.20 * np.sin(np.pi * t / d) + 0.012 * np.sin(2 * np.pi * 7 * t))
-            x = _shape(_buzz(f), (560, 1080, 2300), (260, 330, 500), (1.0, 0.7, 0.25)) * np.sin(np.pi * t / d) ** 0.6
-            put(a, x / (np.abs(x).max() + 1e-9) * 1.3, vol, rng.uniform(-0.8, 0.8), 0.4)
+            u = t / d
+            top = rng.uniform(560, 980)
+            bend = (0.82 + 0.30 * np.sin(np.pi * u) if k % 3 else 0.78 + 0.42 * u)  # 山なり か、はね上がる
+            f = top * bend * (1 + 0.014 * np.sin(2 * np.pi * 7.5 * t))
+            x = _shape(_buzz(f), (900, 1650, 3100), (420, 520, 700), (1.0, 0.65, 0.22)) * np.sin(np.pi * u) ** 0.6
+            put(a, x / (np.abs(x).max() + 1e-9) * 1.15, vol, rng.uniform(-0.8, 0.8), 0.4)
     return cheer

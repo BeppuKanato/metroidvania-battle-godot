@@ -17,6 +17,10 @@ func _ready() -> void:
 		if AudioServer.get_bus_index(bus) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
+	if AudioServer.get_bus_effect_count(0) == 0: # 音が重なった瞬間に、割れないように上を抑える
+		var limit := AudioEffectHardLimiter.new()
+		limit.ceiling_db = -1.0
+		AudioServer.add_bus_effect(0, limit)
 	for song: String in SONGS:
 		var one := AudioStreamPlayer.new()
 		var stream: AudioStreamOggVorbis = load("res://music/%s.ogg" % SONGS[song])

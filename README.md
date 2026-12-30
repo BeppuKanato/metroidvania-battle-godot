@@ -253,3 +253,15 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 カジノに入って台に座るまでは `scenes/casino_trial.tscn`（`scripts/diorama/casino_trial.gd`）。外のテントは `casino_tent.gd`（街の場面でも同じ物を使う）、中の部屋は `casino_room.gd`、色を1個ずつ変えられる電球は `bulbs.gd`。大きな台の画面には `slot_walk.gd` をその場で映しているので、寄りきるとそのままスロットの画面になる。音は `python3 tools/make_casino_sound.py 出力.wav スロットの道中.wav`。
 
 食堂の中で住民の話を聞き、みんなにごちそうするまでは `scenes/diner_trial.tscn`（`scripts/diorama/diner_trial.gd`）。部屋と料理は `diner_room.gd`、ボタンと吹き出しは `diner_card.gd`。席と人は `SEATS` の表。台所は、破産のEDと同じタイルと鍋にしている。音は `python3 tools/make_diner_sound.py 出力.wav`。
+
+## 遊べる街（作り直し中のストーリー）
+`scenes/play.tscn` を開いて F6。矢印キー（スティック）で歩く、Shift（右トリガー）で走る、スペース（下のボタン）で決定。
+今は、夜の街を歩く、住民と話す、食堂に入る、席にすわって、ごはん（20枚）か、みんなにごちそう（200枚）を選ぶ、街に戻る、まで。ほかの店は名前だけ出る。
+
+- `scripts/play/play.gd` … 街と食堂の入れ替え、丸い幕、お金の表示
+- `play_place.gd` … 歩き、ひとことの吹き出しなど、共通の土台
+- `play_town.gd` … 街。店の場所は `DOORS`、住民の言葉は `LINES`
+- `play_diner.gd` … 食堂。話の中身は `_what_to_say`。食べた回数、ごちそうした回数、お金で変わる
+- `strider.gd` … 歩ける所の判定。街の家や木の表（`TownTrial.HOUSES` など）からそのまま作る
+- 音は `python3 tools/make_play_sound.py`（`music/play_*.ogg` と `sounds/play/*.wav`）
+- 検査は `tests/test_play_town.gd`。全部の店と住民まで歩いて行けるか、物の中に入りこまないか

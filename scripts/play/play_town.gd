@@ -80,6 +80,7 @@ func _ready() -> void:
 	_ready_card.arm = &"sword"
 	_ready_card.skills.assign([&"fire", &"shield"])
 	_ready_card.time = 0.0
+	_ready_card.lengths = DiveRun.LENGTH_NAMES
 	stand_at(&"home")
 
 
@@ -206,6 +207,8 @@ func tick(delta: float) -> void:
 	_ready_card.position.x = (_ready_card.get_viewport_rect().size.x - 1280.0) / 2.0
 	_ready_card.time = 1.6 + 0.4 * _ready_up
 	_ready_card.key = Buttons.label(&"jump")
+	_ready_card.length_key = Buttons.label(&"melee")
+	_ready_card.length = PlayState.length
 	_ready_card.queue_redraw()
 
 
@@ -367,6 +370,9 @@ func _walk_about(delta: float) -> void:
 		card.verb = "話す"
 		card.enter = true
 		card.place_at = on_screen(folk.position + Vector3(0, 1.75 * folk.scale.y, 0))
+	if door >= 0 and DOORS[door].key == &"hole" and not busy and Input.is_action_just_pressed(&"melee"): # 探索の長さを替える
+		PlayState.length = (PlayState.length + 1) % DiveRun.LENGTHS.size()
+		sound.hit("move")
 	if confirm():
 		if door >= 0 and DOORS[door].open:
 			me.way = toward(me.position, DOORS[door].at)
@@ -383,7 +389,7 @@ func _walk_about(delta: float) -> void:
 	_said = _said.filter(func(s: Array) -> bool: return s[0].position.distance_to(me.position) < 5.0) # 離れたら、話は終わり
 	card.bubbles = show_said(delta)
 	card.menu_up = 0.0
-	card.help = move_toward(card.help, 1.0 if _steps < 9.0 and clock > 0.8 else 0.0, delta * 4.0)
+	card.help = move_toward(card.help, 1.0 if _steps < 9.0 and clock > 0.8 and _ready_up == 0.0 else 0.0, delta * 4.0)
 	var far := me.position.distance_to(DOORS[4].at)
 	sound.song("town", 0.75)
 	sound.song("casino_far", clampf(1.0 - (far - 4.0) / 13.0, 0.0, 1.0) * 0.8)

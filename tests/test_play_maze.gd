@@ -53,6 +53,11 @@ func dive(turn: int) -> void:
 	town.me.position = Vector3(0, 0, 4.3)
 	town.me.way = Vector2(0, -1)
 	await process_frame
+	var want := posmod(turn * 2, 3) # 1回目は2分、2回目は3分
+	for i in 3:
+		if PlayState.length != want:
+			await press(&"melee")
+	check(PlayState.length == want, "穴のふちで、長さを%sに替えられる" % DiveRun.LENGTH_NAMES[want])
 	await press(&"ui_accept")
 	check(town.state == PlayTown.LEAP, "穴のふちで決定すると、飛び込む")
 	check(await until(func() -> bool: return play.now == maze and maze.state == PlayMaze.SHAFT), "縦穴の場面になる")
@@ -60,6 +65,7 @@ func dive(turn: int) -> void:
 	var run := maze.run
 	var me := run.me
 	check(run.treasures.filter(func(t: Dictionary) -> bool: return t.at == Hunt.At.FLOOR).size() == DiveRun.AT_START, "宝が%d個置いてある" % DiveRun.AT_START)
+	check(absf(run.left - DiveRun.LENGTHS[want] * 3600.0) < 30.0 and run.treasures.size() == run.total() and run.plan.size() == HuntEvents.per_round(run), "選んだ長さで始まる（残り%d秒、出来事%d回、宝は全部で%d個）" % [run.left / 60, run.plan.size(), run.treasures.size()])
 	# 本物のボタンで動くか
 	var from := me.x
 	await press(&"left", 25)

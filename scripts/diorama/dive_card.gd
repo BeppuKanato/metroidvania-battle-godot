@@ -10,6 +10,9 @@ var time := 0.0
 var black := 0.0
 var landed := 0.0
 var key := ""                ## 決定ボタンの名前。遊べる街でだけ出す
+var lengths: Array = []      ## 探索の長さの名前。空なら出さない
+var length := 0
+var length_key := ""         ## 長さを替えるボタンの名前
 var arm := &"mallet"
 var skills: Array[StringName] = [&"dash", &"fire"]
 var _font: Font
@@ -39,6 +42,8 @@ func _draw() -> void:
 	var rise := smoothstep(DiveTrial.WALK - 0.1, DiveTrial.WALK + 0.2, time) * (1.0 - smoothstep(DiveTrial.PRESS + 0.05, DiveTrial.PRESS + 0.25, time))
 	if rise > 0.0:
 		_draw_ready(Vector2(640, 720 - 176 * rise))
+	if rise > 0.0 and not lengths.is_empty():
+		_draw_lengths(Vector2(640, 720 - 214 * rise))
 	if black > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(Color("150f2b"), black))
 	if time > DiveTrial.DARK + 0.3 and landed == 0.0:
@@ -47,6 +52,22 @@ func _draw() -> void:
 		for i in 2:
 			draw_colored_polygon(PackedVector2Array([Vector2(1206 + i * 12, 667), Vector2(1218 + i * 12, 676), Vector2(1206 + i * 12, 685)]), INK)
 	Shout.draw(self, "はじめ！", Vector2(640, 220), 128, landed - 0.12 if landed > 0.0 else -1.0, 1.15)
+
+
+## 探索の長さ。ボタンを押すたびに、次の長さへ移る
+func _draw_lengths(at: Vector2) -> void:
+	_paper(Rect2(at + Vector2(-268, -24), Vector2(536, 54)), Color(0.3, 0.2, 0.2, 0.25), 27)
+	_paper(Rect2(at + Vector2(-270, -28), Vector2(540, 54)), PAPER, 27, Color("d9c4a6"), 3)
+	var wide := _font.get_string_size(length_key, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 22
+	_paper(Rect2(at + Vector2(-240 - wide / 2.0 + 8, -17), Vector2(wide, 32)), INK, 10)
+	_word(length_key, at + Vector2(-232, -1), 20, Color.WHITE)
+	_word("探索", at + Vector2(-172, -1), 23, INK)
+	for i in lengths.size():
+		var mid := at + Vector2(-60 + i * 130, -1)
+		var on := i == length
+		if on:
+			_paper(Rect2(mid - Vector2(61, 20), Vector2(122, 40)), PICK, 20)
+		_word(lengths[i], mid, 23, Color.WHITE if on else Color("a08a80"))
 
 
 ## at は紙の上の真ん中

@@ -156,6 +156,7 @@ func next() -> void:
 	_shaft = null
 	add_child(_air)
 	run = loom.run
+	run.set_minutes(DiveRun.LENGTHS[PlayState.length])
 	hud.run = run
 	hud.visible = true
 	run.events.clear()

@@ -6,7 +6,8 @@ extends Hunt
 ##   ・4人の強さはそろえる（見た目で強さを変えない）。必殺技も、今は全員が光の鎧
 ##   ・宝には種類と値段がある。換金すると、その額になる
 
-const MINUTES := 3.0
+const LENGTHS := [2.0, 2.5, 3.0]      ## 探索の長さ（分）。穴のふちで選ぶ
+const LENGTH_NAMES := ["2分", "2分30秒", "3分"]
 const AT_START := 5            ## 始めから置いてある宝。あとは、イベントのたびに1つ増える
 const SPECIAL := 2             ## Arms.LOOKS の番号。光の鎧
 const KINDS := [["cup", "金の杯", 120], ["gem", "赤い宝石", 90], ["vase", "古いつぼ", 60], ["orb", "青い玉", 160], ["crown", "王の冠", 200], ["gem", "赤い宝石", 90], ["cup", "金の杯", 120], ["vase", "古いつぼ", 60]]
@@ -17,9 +18,22 @@ var feats := { bosses = 0, steals = 0, chests = 0, kills = 0, mobs = 0 } ## 自�
 
 static func start(map: Maze, number: int, skills: Array) -> DiveRun:
 	var one := DiveRun.new()
-	one._setup(map, { mode = "B", people = 4, minutes = MINUTES, seed = number, level = 0, bring = skills, look = SPECIAL, arm = "sword" })
+	one._setup(map, { mode = "B", people = 4, minutes = LENGTHS[-1], seed = number, level = 0, bring = skills, look = SPECIAL, arm = "sword" })
 	one.next_round()
 	return one
+
+
+## 潜る直前に、選んだ長さに合わせる。迷宮は街を歩いている間に裏で組み終わっているので、一番長い時間で作っておき、
+## 短くした分だけ出来事と、それと一緒に現れる宝を減らす
+func set_minutes(much: float) -> void:
+	minutes = much
+	left = roundi(minutes * 3600.0)
+	var count := HuntEvents.per_round(self)
+	plan = plan.slice(0, count)
+	for i in plan.size():
+		plan[i].at = roundi(minutes * 3600.0 * (count - i) / (count + 1.0))
+	for t: Dictionary in treasures.filter(func(o: Dictionary) -> bool: return o.at == At.LATER).slice(count):
+		treasures.erase(t)
 
 
 func total() -> int:

@@ -8,6 +8,7 @@ const END := 15.0
 const PRICE := Life.PRICE    ## 高い物を強くしないため、全部同じ値段
 const AT := Vector3(13.0, 0, -4.6)  ## 街の中の、店の場所と向き
 const TURN := -34.0
+const STAND := Vector3(3.95, 0, 1.5)   ## 自分が立つ所
 const DUMMY := Vector3(6.35, 0, 1.5)
 
 ## 見て回る順。[秒, 品物]
@@ -40,7 +41,10 @@ const TEXT := {
 	"decoy": ["偽の宝", "触った相手を爆発させる", "触られるまで何も起きない"],
 }
 
+var home: TownTrial          ## 先に入れておくと、街を作らず、その街の店を使う（遊べる街）
+var look: Dictionary = DiveTrial.PARTY[DiveTrial.MINE]
 var clock := 0.0
+var from_at := Vector3(1.6, 0, 6.2)   ## 店へ歩いてくる、始まりの場所
 var cursor := -1
 var since := 0.0             ## 合わせてからの秒
 var owned := {}
@@ -49,6 +53,7 @@ var bought_at := -1.0
 var card: ShopCard
 var _hands := false          ## 自分で動かしているか
 var _town: TownTrial
+var _lights: Array[OmniLight3D] = []
 var _set := Node3D.new()     ## 店の前を原点にした場所
 var _wares: Array[Node3D] = []
 var _frame: Node3D
@@ -65,30 +70,17 @@ var _round := -1
 
 
 func _ready() -> void:
-	TownTrial.evening = true
-	Shops.shelf_empty = true
-	_town = TownTrial.new()
-	add_child(_town)
-	Shops.shelf_empty = false
 	add_child(_set)
 	_set.position = AT
 	_set.rotation_degrees.y = TURN
-	for one in _town.get_children():
-		if one is Doll:
-			var p: Vector3 = _set.transform.affine_inverse() * (one as Doll).position
-			if p.x > -4.0 and p.x < 9.5 and p.z > -1.0 and p.z < 12.0:
-				one.queue_free()
-		if one is OmniLight3D: # 遠くの灯りは消す。映らないのに、描く時間が半分近くかかっていた
-			(one as OmniLight3D).visible = (_set.transform.affine_inverse() * (one as OmniLight3D).position).length() < 16.0
-		if one is DirectionalLight3D: # 近くしか映さないので、影も近くだけ
-			(one as DirectionalLight3D).directional_shadow_max_distance = 45.0
+	_town = home if home else _make_town()
 	for i in Shops.WARES.size():
 		_wares.append(Shops.ware(_set, Shops.WARES[i]))
 	_make_frame()
 	_make_dummy()
 	_me = Doll.new()
 	_set.add_child(_me)
-	_me.dress(DiveTrial.PARTY[DiveTrial.MINE])
+	_me.dress(look)
 	_keeper = Doll.new()
 	_set.add_child(_keeper)
 	_keeper.dress({ cloth = "a9b6d8", hat = "cap", tint = "4f6f9a", extra = "apron", skin = "e8a45c", head = "bear", eyes = "smile" })
@@ -101,16 +93,41 @@ func _ready() -> void:
 		light.light_energy = one[1]
 		light.omni_range = one[2]
 		_set.add_child(light)
+		_lights.append(light)
 	for i in 10:
 		_stars.append(_plain(Kit.extrude(_star(0.13), 0.04, 0.01), Color("ffe28a"), 0.9))
 	for i in 8:
 		_coins.append(_plain(Kit.lathe([[0.0, 0.0], [0.12, 0.0], [0.12, 0.045], [0.0, 0.045]], 16), Color("f6c945"), 0.3))
 	var layer := CanvasLayer.new()
+	layer.layer = 0 if home else 1
 	add_child(layer)
-	card = ShopCard.new()
+	card = _make_card()
 	card.shop = self
 	layer.add_child(card)
 	_step(0.0)
+
+
+## 店のまわりだけの、軽い街
+func _make_town() -> TownTrial:
+	TownTrial.evening = true
+	Shops.shelf_empty = true
+	var town := TownTrial.new()
+	add_child(town)
+	Shops.shelf_empty = false
+	for one in town.get_children():
+		if one is Doll:
+			var p: Vector3 = _set.transform.affine_inverse() * (one as Doll).position
+			if p.x > -4.0 and p.x < 9.5 and p.z > -1.0 and p.z < 12.0:
+				one.queue_free()
+		if one is OmniLight3D: # 遠くの灯りは消す。映らないのに、描く時間が半分近くかかっていた
+			(one as OmniLight3D).visible = (_set.transform.affine_inverse() * (one as OmniLight3D).position).length() < 16.0
+		if one is DirectionalLight3D: # 近くしか映さないので、影も近くだけ
+			(one as DirectionalLight3D).directional_shadow_max_distance = 45.0
+	return town
+
+
+func _make_card() -> ShopCard:
+	return ShopCard.new()
 
 
 func _plain(mesh: Mesh, color: Color, glow: float) -> MeshInstance3D:
@@ -219,8 +236,8 @@ func _step(delta: float) -> void:
 	var glad := clock - bought_at if bought_at >= 0.0 else 99.0
 	if clock < ARRIVE:
 		var t := 1.0 - pow(1.0 - clock / ARRIVE, 1.5)
-		_me.position = Vector3(1.6, 0, 6.2).lerp(Vector3(3.95, 0, 1.5), t)
-		_me.way = Vector2(2.35, -4.7) if t < 0.95 else Vector2(1, 0.4)
+		_me.position = from_at.lerp(STAND, t)
+		_me.way = Vector2(STAND.x - from_at.x, STAND.z - from_at.z) if t < 0.95 else Vector2(1, 0.4)
 		_me.speed = 1.0 if t < 0.95 else 0.0
 	elif cursor >= 0 and glad > 1.7:
 		_try_out(delta)

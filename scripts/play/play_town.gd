@@ -1,17 +1,18 @@
 class_name PlayTown
 extends PlayPlace
 ## 歩ける夜の街。店の前で決定を押すと入る。人の前で押すと、ひとこと話す。
-## 今入れるのは食堂と、穴の底のダンジョンだけ。ほかの店は、近づくと名前だけが出る。
+## 今入れるのは食堂、道具屋、穴の底のダンジョン。ほかの店は、近づくと名前だけが出る。
+## 道具屋（SHOP）は、別の画面にせず、店の前へカメラが寄る（play_shop.gd）。
 ## 穴へ飛び込む所（LEAP）と、帰ってきて拍手で迎えられる所（BACK）も、同じ街の中で動かす。
 
-enum { WALK_ABOUT, LEAP, BACK }
+enum { WALK_ABOUT, LEAP, BACK, SHOP }
 
 
 ## 名前のある場所。at と turn は TownTrial._make_places と同じ
 const DOORS := [
 	{ key = &"diner", name = "食堂", at = Vector3(-17.0, 0, 6.4), turn = 62.0, out = 1.3, high = 3.4, open = true },
 	{ key = &"bakery", name = "パン屋", at = Vector3(-13.0, 0, -4.6), turn = 34.0, out = 1.8, high = 3.4, open = false },
-	{ key = &"tools", name = "道具屋", at = Vector3(13.0, 0, -4.6), turn = -34.0, out = 1.8, high = 3.8, open = false },
+	{ key = &"tools", name = "道具屋", at = Vector3(13.0, 0, -4.6), turn = -34.0, out = 1.8, high = 3.8, open = true },
 	{ key = &"guild", name = "ギルド", at = Vector3(7.9, 0, -8.3), turn = -12.0, out = 1.4, high = 3.4, open = false },
 	{ key = &"casino", name = "カジノ", at = Vector3(16.5, 0, 15.4), turn = -52.0, out = 2.0, high = 3.2, open = false },
 	{ key = &"home", name = "自分の部屋", at = Vector3(-19.4, 0, 17.6), turn = 40.0, out = 1.2, high = 2.7, open = false },
@@ -24,6 +25,7 @@ var town: TownTrial
 var _folks: Array[Doll] = []
 var _ways := {}
 var state := WALK_ABOUT
+var shop := PlayShop.new()
 var _since := 0.0
 var _party: Array[Doll] = []         ## 穴のふちで待っている、一緒に潜る3人
 var _crowd: Array[Doll] = []         ## 帰りを待っていてくれた人たち
@@ -47,11 +49,19 @@ func eye() -> Camera3D:
 func _ready() -> void:
 	TownTrial.evening = true
 	TownTrial.theater = false
+	Shops.shelf_empty = true # 道具屋の品物は、手に取れるように PlayShop が並べる
 	town = TownTrial.new()
 	add_child(town)
+	Shops.shelf_empty = false
+	shop.home = town
+	shop.look = HERO
+	shop.place = self
+	add_child(shop)
 	town.hero.queue_free()
 	for one in town.get_children():
-		if one is Doll and one != town.hero:
+		if one is Doll and one.position.distance_to(shop.keeper_at()) < 0.6: # 店番は、道具屋の人に代わる
+			one.queue_free()
+		elif one is Doll and one != town.hero:
 			_folks.append(one)
 			_ways[one] = one.way
 			add_smile(one)
@@ -77,8 +87,6 @@ func _ready() -> void:
 	layer.layer = 0
 	add_child(layer)
 	layer.add_child(_ready_card)
-	_ready_card.arm = &"sword"
-	_ready_card.skills.assign([&"fire", &"shield"])
 	_ready_card.time = 0.0
 	_ready_card.lengths = DiveRun.LENGTH_NAMES
 	stand_at(&"home")
@@ -124,6 +132,8 @@ func _mark_land() -> void:
 		land.wall(s * 3.55, -36.2, s * 62.0, -34.4)
 	land.wall(-62, 22.5, 4.45, 40) # 海。桟橋だけ、先まで行ける
 	land.wall(6.75, 22.5, 62, 40)
+	land.circle(shop.keeper_at(), 0.36)
+	land.circle(_local(2, ShopTrial.DUMMY), 0.5)
 	for one in _folks:
 		land.circle(one.position, 0.36 * one.scale.x)
 
@@ -198,6 +208,8 @@ func tick(delta: float) -> void:
 		card.help = 0.0
 		if state == LEAP:
 			_leap(delta)
+		elif state == SHOP:
+			_shopping(delta)
 		else:
 			_back(delta)
 	for one in _party:
@@ -205,7 +217,10 @@ func tick(delta: float) -> void:
 	_props.tick(delta)
 	_props.finish()
 	_ready_card.position.x = (_ready_card.get_viewport_rect().size.x - 1280.0) / 2.0
-	_ready_card.time = 1.6 + 0.4 * _ready_up
+	_ready_card.arm = StringName(PlayState.arm.get_slice("_", 0))
+	_ready_card.arm_name = ShopTrial.TEXT[PlayState.arm][0]
+	_ready_card.skills.assign(PlayState.skills)
+	_ready_card.time = DiveTrial.WALK - 0.1 + 0.4 * _ready_up
 	_ready_card.key = Buttons.label(&"jump")
 	_ready_card.length_key = Buttons.label(&"melee")
 	_ready_card.length = PlayState.length
@@ -217,6 +232,32 @@ func _once(name: String) -> bool:
 		return false
 	_fired[name] = true
 	return true
+
+
+# ---- 道具屋 ----
+
+func _go_shopping() -> void:
+	state = SHOP
+	_since = 0.0
+	_said.clear()
+	me.visible = false # 店の前では、試しに武器を振る方の体を使う
+	shop.open_up(me.position, _eye_at, _look_at)
+
+
+func _shopping(delta: float) -> void:
+	_ready_up = 0.0
+	sound.song("town", 0.5)
+	sound.song("casino_far", 0.0)
+	sound.song("diner", 0.0)
+	if shop.tick(delta):
+		return
+	state = WALK_ABOUT # 店を出る。立っている所から、そのまま歩き出す
+	me.position = shop.stand()
+	me.way = shop.way()
+	me.speed = 0.0
+	me.visible = true
+	_eye_at = shop.eye_at
+	_look_at = shop.look_at_now
 
 
 # ---- 穴へ飛び込む ----
@@ -361,7 +402,7 @@ func _walk_about(delta: float) -> void:
 	card.place = ""
 	card.enter = false
 	if door >= 0:
-		card.place = DOORS[door].name + ("に入る" if DOORS[door].open else "")
+		card.place = DOORS[door].name + ("を見る" if DOORS[door].key == &"tools" else "に入る" if DOORS[door].open else "")
 		if DOORS[door].key == &"hole": # 名前の代わりに、持っていく物の紙が出る
 			card.place = ""
 		card.enter = DOORS[door].open
@@ -378,6 +419,10 @@ func _walk_about(delta: float) -> void:
 			me.way = toward(me.position, DOORS[door].at)
 			if DOORS[door].key == &"hole":
 				_jump_in()
+				return
+			if DOORS[door].key == &"tools":
+				sound.hit("ok")
+				_go_shopping()
 				return
 			sound.hit("door")
 			leave.emit(DOORS[door].key)

@@ -15,6 +15,7 @@ var length := 0
 var length_key := ""         ## 長さを替えるボタンの名前
 var arm := &"mallet"
 var skills: Array[StringName] = [&"dash", &"fire"]
+var arm_name := ""           ## 空なら、武器の種類の名前
 var _font: Font
 
 
@@ -80,7 +81,7 @@ func _draw_ready(at: Vector2) -> void:
 	_paper(Rect2(at + Vector2(-392, 6), Vector2(792, 148)), Color(0.3, 0.2, 0.2, 0.25), 26)
 	_paper(Rect2(at + Vector2(-396, 0), Vector2(792, 148)), PAPER, 26, Color("d9c4a6"), 3)
 	# 持っていく物
-	var bring: Array = [[Arms.TYPES[arm].name, arm]]
+	var bring: Array = [[arm_name if arm_name != "" else str(Arms.TYPES[arm].name), arm]]
 	for one in skills:
 		bring.append([Skills.TABLE[one].name, one])
 	for i in bring.size():

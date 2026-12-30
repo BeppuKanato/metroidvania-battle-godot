@@ -256,7 +256,7 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 
 ## 遊べる街（作り直し中のストーリー）
 `scenes/play.tscn` を開いて F6。矢印キー（スティック）で歩く、Shift（右トリガー）で走る、スペース（下のボタン）で決定。
-今できるのは、夜の街を歩く、住民と話す、食堂でごはん（20枚）か、みんなにごちそう（200枚）、街の穴からダンジョンに潜る、帰って換金する、まで。ほかの店は名前だけ出る。
+今できるのは、夜の街を歩く、住民と話す、食堂でごはん（20枚）か、みんなにごちそう（200枚）、道具屋で武器とスキルを買う、街の穴からダンジョンに潜る、帰って換金する、まで。ほかの店は名前だけ出る。
 
 ダンジョンの操作: 矢印キーで走る、スペースで跳ぶ（空中でもう1回）、X で斬る、Z・C でスキル、S で必殺技（左上の輪がたまったら）、Shift でダッシュ、D で鎖、M を押している間だけ地図、Esc で一時停止。
 探索の長さは、穴のふちで X を押すと、2分・2分30秒・3分から選べる（`DiveRun.LENGTHS`）。宝は始めに5個、出来事のたびに1個増える。
@@ -271,6 +271,7 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 - `scripts/play/play.gd` … 街と食堂の入れ替え、丸い幕、お金の表示
 - `play_place.gd` … 歩き、ひとことの吹き出しなど、共通の土台
 - `play_town.gd` … 街。店の場所は `DOORS`、住民の言葉は `LINES`
+- `play_shop.gd`、`play_shop_card.gd` … 道具屋。棚と試しは `shop_trial.gd` と同じ物。買った物と持っている物は `play_state.gd` の `owned`・`arm`・`skills`。潜るときに `DiveRun.set_kit` で渡す
 - `play_diner.gd` … 食堂。話の中身は `_what_to_say`。食べた回数、ごちそうした回数、お金で変わる
 - `dive_run.gd` … 1回潜るときの決まり。長さ、宝の数と値段、いちばんの活躍の選び方。中身はモードBの探索（`hunt.gd`）と同じ
 - `play_maze.gd` … ダンジョンの見た目と音と操作。`maze_props.gd` は宝や火花などの細かい物、`dive_hud.gd` は画面表示と地図
@@ -279,4 +280,4 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 - `play_guild.gd`、`guild_card.gd` … 帰ってきて換金する窓口
 - `strider.gd` … 歩ける所の判定。街の家や木の表（`TownTrial.HOUSES` など）からそのまま作る
 - 音は `python3 tools/make_play_sound.py`（`music/play_*.ogg` と `sounds/play/*.wav`）
-- 検査は `tests/test_play_town.gd`。全部の店と住民まで歩いて行けるか、物の中に入りこまないか。`tests/test_play_maze.gd` は、潜って帰って換金するまでを2回続けて試す（`--fixed-fps 60` を付ける）。`tests/test_brawl_places.gd` は、試合の順位に4人が1回ずつ入るか
+- 検査は `tests/test_play_town.gd`。全部の店と住民まで歩いて行けるか、物の中に入りこまないか。`tests/test_play_maze.gd` は、潜って帰って換金するまでを2回続けて試す（`--fixed-fps 60` を付ける）。`tests/test_play_shop.gd` は、道具屋で買って持ち替えて潜るまでと、全部の武器とスキルがダンジョンで使えるか。`tests/test_brawl_places.gd` は、試合の順位に4人が1回ずつ入るか

@@ -69,6 +69,18 @@ func set_minutes(much: float) -> void:
 		treasures.erase(t)
 
 
+## 潜る直前に、街で選んだ武器とスキルを持つ。arm は「sword_std」のような、道具屋の名前
+func set_kit(arm: String, skills: Array[StringName]) -> void:
+	var part := arm.split("_")
+	me.gear = Arms.make(StringName(part[0]), &"arm_std", 0)
+	me.hands.assign([StringName("arm_" + part[1]), skills[0], skills[1], &"", &""])
+	refit(me)
+	me.hp = me.max_hp
+	me.reload = 0
+	me.arrows = me.gear.risk
+	me.run = me.fast
+
+
 func at_start() -> int:
 	return AT_START
 

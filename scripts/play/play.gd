@@ -100,7 +100,7 @@ func _process(delta: float) -> void:
 	now.tick(delta)
 	if card.iris < 1.0 and _to == &"":
 		card.iris_at = now.on_screen(now.focus())
-	card.purse = move_toward(card.purse, 1.0 if now in [town, diner] and town.state == PlayTown.WALK_ABOUT else 0.0, delta * 5.0)
+	card.purse = move_toward(card.purse, 1.0 if now in [town, diner] and town.state in [PlayTown.WALK_ABOUT, PlayTown.SHOP] else 0.0, delta * 5.0)
 	card.money_beat = maxf(0.0, card.money_beat - delta * 1.6)
 	card.money = int(move_toward(card.money, PlayState.money, maxf(1.0, delta * 420.0))) if card.money != 0 else PlayState.money
 	card.queue_redraw()

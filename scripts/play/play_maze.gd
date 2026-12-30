@@ -16,6 +16,7 @@ const SHOP_TIME := 15.0
 const FAST := 1.6            ## 動きの表を、この倍の速さで進める
 const FAR := 31.6            ## カメラの遠さ。横28マスが映る
 const ACTS := { &"melee": &"h0", &"magic1": &"h1", &"magic2": &"h2", &"throw2": &"h4", &"hook": &"hook", &"dash": &"dash" }
+const ARM_ICONS := { &"sword": &"combo", &"mallet": &"hammer", &"bow": &"bow" }
 const TINTS := { "attack": "ff8a4a", "move": "9a7ae0", "hold": "5fc0d8", "guard": "5fb0e8", "help": "7fce74" }
 
 var loom := MazeLoom.new()
@@ -55,6 +56,7 @@ var _ready_at := {}          ## スキル → 使えるようになった時刻
 var _event_age := 0.0
 var _rays := 0.0
 var _saw_help := false
+var _armed := {}             ## 人の番号 → 手に持たせた武器
 
 
 func eye() -> Camera3D:
@@ -78,7 +80,6 @@ func _ready() -> void:
 	_make_air()
 	for i in 4:
 		var one := add_doll(LOOKS[i], BIG)
-		one.hold("sword", "std")
 		_dolls.append(one)
 	me = _dolls[0]
 	add_child(arena)
@@ -157,7 +158,7 @@ func come_in() -> void:
 	_shaft = DiveTrial.new()
 	_shaft.only_deep = true
 	_shaft.party = [LOOKS[1], LOOKS[2], LOOKS[0], LOOKS[3]]
-	_shaft.tool = ["sword", "std"]
+	_shaft.tool = Array(PlayState.arm.split("_"))
 	_shaft.set_process(false)
 	_shaft.set_process_unhandled_input(false)
 	add_child(_shaft)
@@ -201,6 +202,9 @@ func next() -> void:
 	add_child(_air)
 	run = loom.run
 	run.set_minutes(DiveRun.LENGTHS[PlayState.length])
+	run.set_kit(PlayState.arm, PlayState.skills)
+	for i in 4:
+		_arm_doll(i)
 	hud.run = run
 	hud.visible = true
 	_camera.make_current()
@@ -232,6 +236,15 @@ func _begin() -> void:
 	_eye_at = _goal()
 	me.position = _foot(run.me.pos)
 	_follow(0.0)
+
+
+## 手に持つ武器を、計算の方と合わせる。途中で拾って替わることもある
+func _arm_doll(i: int) -> void:
+	var g := run.players[i].gear
+	var id := "%s_%s" % [g.type, str(g.variant).trim_prefix("arm_")]
+	if _armed.get(i, "") != id:
+		_armed[i] = id
+		_dolls[i].hold(g.type, str(g.variant).trim_prefix("arm_"))
 
 
 func _begin_match() -> void:
@@ -309,7 +322,7 @@ func _help(delta: float) -> void:
 		text = "ひとやすみ中　%sで もどる" % Buttons.label(&"pause")
 	else:
 		var move := "矢印キーで走る" if not Buttons.using_pad else "スティックで走る"
-		text = "%s　%s 跳ぶ　%s 斬る　%s・%s スキル　%s ダッシュ　%s 鎖　%s 地図" % [move, Buttons.label(&"jump"), Buttons.label(&"melee"), Buttons.label(&"magic1"), Buttons.label(&"magic2"), Buttons.label(&"dash"), Buttons.label(&"hook"), Buttons.label(&"map")]
+		text = "%s　%s 跳ぶ　%s 攻撃　%s・%s スキル　%s ダッシュ　%s 鎖　%s 地図" % [move, Buttons.label(&"jump"), Buttons.label(&"melee"), Buttons.label(&"magic1"), Buttons.label(&"magic2"), Buttons.label(&"dash"), Buttons.label(&"hook"), Buttons.label(&"map")]
 	card.help_text = text
 	card.help_y = 548.0 # 宝の数やスキルと重ならない高さ
 	var show := paused or state == DROP or state == ROAM and run.round_now == 1 and _since < (14.0 if PlayState.dives <= 1 else 5.0)
@@ -453,6 +466,7 @@ func _move_doll(b: Fighter, one: Doll, part: float, delta: float) -> void:
 	one.visible = b.hp > 0.0 and _near(b.pos)
 	if not one.visible:
 		return
+	_arm_doll(b.id)
 	one.position = _foot(_at(b, part))
 	one.way = Vector2(0, -1) if b.on_vine else Vector2(b.face, 0.45)
 	var runs := absf(b.vx) > 1.0
@@ -1120,7 +1134,10 @@ func _fill(delta: float) -> void:
 			hud.coin_pop = 1.0
 	_coins.assign(_coins.filter(func(o: Dictionary) -> bool: return o.t < 1.0))
 	hud.coins = maxi(0, b.coins - pending)
-	hud.arm = &"combo"
+	hud.arm = ARM_ICONS[b.gear.type]
+	hud.arrows_most = b.gear.risk if b.gear.type == &"bow" else 0
+	hud.arrows = b.arrows
+	hud.reload = float(b.reload) / Arms.RELOAD
 	hud.arm_button = Buttons.label(&"melee")
 	hud.special_button = Buttons.label(&"throw2")
 	hud.skills = []
@@ -1152,7 +1169,7 @@ func _fill(delta: float) -> void:
 		var o := b.on_orb
 		var rows := []
 		if Skills.kind(o.skill) == Skills.ARM:
-			rows = [[Buttons.label(&"melee"), &"combo"]]
+			rows = [[Buttons.label(&"melee"), ARM_ICONS[b.gear.type]]]
 		else:
 			rows = [[Buttons.label(&"magic1"), b.hands[1]], [Buttons.label(&"magic2"), b.hands[2]]]
 		hud.swap = { at = _spot(_foot(Vector2(o.x, o.y)) + Vector3(0, 2.9, 0)), new = run.icon_of(b, o.skill)[0], rows = rows }

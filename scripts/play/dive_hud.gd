@@ -10,6 +10,9 @@ var looks: Array = []
 var marks: Array = []        ## 玉の絵 [{ icon, big, tint, at, up: 拾うと強化になる }]
 var bars: Array = []         ## 体力 [{ at, part, wide }]
 var swap := {}               ## { at, new, rows: [[ボタン, 今の絵]] }
+var arrows_most := 0         ## 弓だけ。続けて撃てる矢の数
+var arrows := 0
+var reload := 0.0            ## 撃ち切ってから戻るまで。1→0
 var dark := 0.0
 var shout := ""
 var shout_age := -1.0
@@ -126,6 +129,25 @@ func _draw_racers(from: Vector2, s: float) -> void:
 			var at := from + b.pos * s
 			_disc(at, 17, PAPER if b == run.me else DARK)
 			face(self, at + Vector2(0, 3), 10.5, looks[i], false)
+
+
+## 弓の残りの矢。撃ち切ると、赤くなって、戻るまで左から満ちていく
+func _draw_skills() -> void:
+	super()
+	if arrows_most <= 0:
+		return
+	var gap := 13.0
+	var wide := gap * arrows_most + 14.0
+	var box := Rect2(minf(ARM_AT.x - wide / 2.0, 1054.0 - wide), ARM_AT.y - 66, wide, 28) # 右のスキルの丸に隠れない所
+	_paper(box, DARK, 14)
+	for i in arrows_most:
+		var at := Vector2(box.position.x + 7.0 + gap * (i + 0.5), box.get_center().y)
+		var on := i < arrows
+		var tint := GOLD if on else Color(1, 1, 1, 0.2)
+		if reload > 0.0:
+			tint = Color("ff8a5c") if (i + 0.5) / arrows_most < 1.0 - reload else Color(1, 1, 1, 0.2)
+		_paper(Rect2(at - Vector2(2, 5), Vector2(4, 14)), tint, 2)
+		draw_colored_polygon(PackedVector2Array([at + Vector2(-5, -4), at + Vector2(0, -11), at + Vector2(5, -4)]), tint)
 
 
 func _draw_time() -> void:

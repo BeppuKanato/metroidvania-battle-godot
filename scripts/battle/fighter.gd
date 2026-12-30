@@ -105,6 +105,7 @@ var armor := 0           ## ガルドの光の鎧の残りコマ
 var quake_wait := 0
 var dark := 0            ## ネロが明かりを消している残りコマ
 var robbed: Array[Fighter] = []
+var haste := 1.0         ## 攻撃全体の早回し（モードBで上げる）
 var act_rest := 0.0      ## 技を何コマ分進めるかの、端数
 var act_hold := 0        ## 直前のコマの動き方（Battle.Hold）
 
@@ -143,7 +144,7 @@ func attack_rate() -> float:
 func pace() -> float:
 	if act == &"dash" or act == &"hook":
 		return 1.0
-	return quick * (gear.quick if gear and act == gear.act else 1.0)
+	return quick * haste * (gear.quick if gear and act == gear.act else 1.0)
 
 
 ## 効果も入れた、今の走る速さと跳ぶ勢い（モードB）
@@ -217,7 +218,7 @@ func power(skill: StringName) -> float:
 
 func wait_of(skill: StringName) -> float:
 	if gear and skill == gear.act:
-		return gear.wait / (gear.quick * quick)
+		return gear.wait / (gear.quick * quick * haste)
 	if gear and Skills.HUNT.has(skill):
 		return Skills.HUNT[skill].wait * (1.0 - 0.1 * star(skill))
 	return Skills.TABLE[skill].wait * (1.0 - 0.12 * star(skill)) / quick

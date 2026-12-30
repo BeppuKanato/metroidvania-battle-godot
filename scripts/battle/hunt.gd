@@ -7,6 +7,10 @@ extends Match
 
 const SKILL_SLOTS := 2         ## 持てるスキルの数。増やすときは、ここだけ変える（4まで）
 
+# 速さ。地図の検査は Mover.RUN のままなので、ここを変えても地図は変わらない
+const TEMPO := 1.5             ## 走る速さの倍率（秒速9マス → 13.5マス）
+const HASTE := 1.4             ## 攻撃とスキルの早回し。外したときの隙の長さは変わらない
+
 # 宝
 const FIRST := 2               ## ラウンドの始めからある数。残りは、イベントのたびに1つ現れる
 const SHOWN_FROM := 3          ## これ以上持つと、居場所が全員の地図に出る
@@ -172,7 +176,8 @@ func refit(b: Fighter) -> void:
 	var before := b.gear
 	b.gear = Arms.make(b.gear.type, b.hands[0], b.star(b.hands[0]))
 	b.max_hp = l.hp + SHARDS.hp * b.shards.hp
-	b.fast = Mover.RUN * l.speed * b.gear.light * (1.0 + SHARDS.speed * b.shards.speed)
+	b.haste = HASTE
+	b.fast = Mover.RUN * TEMPO * l.speed * b.gear.light * (1.0 + SHARDS.speed * b.shards.speed)
 	b.spring = l.leap * (1.0 + SHARDS.jump * b.shards.jump)
 	b.quick = 1.0 + SHARDS.quick * b.shards.quick
 	if before.variant != b.gear.variant:
@@ -887,8 +892,31 @@ func _tick_body(b: Fighter, keys: Mover.Keys) -> void:
 		b.lean = dir
 		return
 	super(b, keys)
+	if b.is_cpu:
+		_hurry(b)
 	if b.dark > 0:
 		Special.rob(self, b)
+
+
+## 道をたどっているCPUを、人と同じだけ速く進める。
+## 行ける場所の表は元の速さ（Mover.RUN）で調べてあり、速く走ると着地する所がずれる。
+## そこで走る速さは変えず、同じ動きを早回しする。こうすると、地図も表も作り直さずに済む
+func _hurry(b: Fighter) -> void:
+	var a := b.mind
+	if not a.tracing or b.stun > 0 or b.act != &"" or b.hp <= 0.0 or not b.flight.is_empty() or b.crawling or b.on_vine:
+		a.ahead = 0.0
+		return
+	a.ahead += clampf(b.run_now() / Mover.RUN - 1.0, 0.0, 1.5)
+	while a.ahead >= 1.0:
+		a.ahead -= 1.0
+		var k := Cpu.think(self, b)
+		if not a.tracing or k.skill != &"" or b.crawling or b.on_vine:
+			return # 戦いや技に移るなら、次のコマから普通に動く
+		b.lean = k.dir
+		b.low = k.down
+		if k.dir != 0:
+			b.face = k.dir
+		b.step(k)
 
 
 func _tick_effects(b: Fighter) -> void:

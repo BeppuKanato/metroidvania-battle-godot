@@ -415,7 +415,7 @@ func _perform(b: Fighter) -> Hold:
 			b.vy = 0.0
 			if t >= 13:
 				b.act = &""
-				b.vx = b.face * Mover.RUN
+				b.vx = b.face * b.run
 			return Hold.FLOAT
 		&"hook": return _pull_hook(b, t)
 	b.act = &""
@@ -607,7 +607,7 @@ func _pull_hook(b: Fighter, t: int) -> Hold:
 func _leave_hook(b: Fighter, rise: float) -> Hold:
 	b.act = &""
 	b.vy = rise
-	b.vx = b.face * Mover.RUN if b.lean != 0 else 0.0
+	b.vx = b.face * b.run if b.lean != 0 else 0.0
 	b.jumped_twice = false
 	return Hold.NONE
 

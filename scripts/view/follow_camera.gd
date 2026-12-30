@@ -3,7 +3,7 @@ extends Camera2D
 ## 人を追うカメラ。演出のときだけ見せたいものへ寄り、乱闘の間は広間の全体を映す。
 
 @export var usual_zoom := 1.25
-@export var look_ahead := 60.0  ## 向いている側を、少し広く映す
+@export var look_ahead := 110.0  ## 向いている側を、少し広く映す
 @export var hall_zoom := 0.84
 @export var bar_space := 130.0  ## 画面の下の技の枠に、床が隠れないように空ける高さ
 @export_range(0.0, 1.5, 0.05) var impact_shake_scale := 0.85

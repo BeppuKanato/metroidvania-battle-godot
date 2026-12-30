@@ -23,6 +23,8 @@ class Mind:
 	var move_time := 0
 	var move_crawl := false
 	var out_at := -1
+	var tracing := false        ## 道をたどっているか
+	var ahead := 0.0            ## 早回しの端数（hunt.gd の _hurry）
 	# 戦い
 	var foe: Fighter
 	var fought := 0
@@ -34,6 +36,7 @@ class Mind:
 static func think(game: Match, b: Fighter) -> Mover.Keys:
 	var k := Mover.Keys.new()
 	var a := b.mind
+	a.tracing = false
 	if b.stun > 0:
 		a.move = []
 		a.path.clear()
@@ -67,6 +70,7 @@ static func think(game: Match, b: Fighter) -> Mover.Keys:
 	elif a.foe == null:
 		a.fought = 0
 	b.leap = 1.0
+	a.tracing = true
 	b.run = Mover.RUN # 行ける場所の表は元の速さで作ってあるので、道をたどる間は元の速さに戻す
 	_travel(game, b, k)
 	return k

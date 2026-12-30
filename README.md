@@ -199,6 +199,7 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 - `tests/test_balance.gd` … CPU同士を何百回も乱闘させて、技ごとの勝率を出す
 - `tests/test_match.gd` … CPUだけの試合を通して、得点や通貨を数える
 - `tests/test_hunt.gd`・`tests/test_hunt_match.gd`・`tests/test_hunt_play.gd` … モードBのルール、CPUだけの試合、画面の通し
+- `tests/test_tempo.gd` … モードBの走りと攻撃の速さ、CPUが詰まらないこと
 - `tests/test_sound.gd` … 使っている音が全部あるか、場面ごとの曲、知らせの音、音量
 - `tests/test_town.gd` … 夜市。お題の判定、報酬、賭けの勝率、着替え、街を歩いて全部の場所に行けるか
 - `tests/test_play.gd` … 本物の画面で、設定から結果まで通す
@@ -246,3 +247,5 @@ Godotで `scenes/main.tscn` を開き、左の一覧で選ぶと、右の「イ�
 
 ダンジョンに潜っている間の画面表示は `scenes/explore_trial.tscn`（表示は `scripts/diorama/explore_hud.gd`、見せるための一連の探索は `explore_trial.gd`）。表示の側は値を受け取って描くだけなので、実際のゲームにもそのままつなげられる。地図の部屋の並びは仮。音は `python3 tools/make_explore_sound.py 出力.wav`。
 映る広さは今のゲームに近い横28マス、走りは秒速13.5マス（`WAY` の表で決まる）。剣を振り切ったまま止まる動きの後は、走り出すときに `Doll.rest()` を呼んで姿勢を戻す。
+
+モードBの速さは `scripts/battle/hunt.gd` の `TEMPO`（走り）と `HASTE`（攻撃とスキル）で変える。地図の「届くか」の検査は元の `Mover.RUN` のままなので、速さを変えても地図は変わらない。道をたどるCPUは、同じ動きを早回しして人に合わせる（`_hurry`）。
